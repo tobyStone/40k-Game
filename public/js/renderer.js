@@ -1,11 +1,11 @@
 import { createSpriteSheet } from './sprites.js';
 
-export const TILE_SIZE = 16;
-export const WORLD_W = 256; // 16 tiles wide (classic NES 256px width in 16:9!)
-export const WORLD_H = 144; // 9 tiles tall
-export const WALL_PAD = 16;
+export const TILE_SIZE = 24;
+export const WORLD_W = 384; // 16 tiles wide (exact 5x integer scale on 1080p!)
+export const WORLD_H = 216; // 9 tiles tall
+export const WALL_PAD = 24;
 
-// Compact 3x5 8-bit bitmap font for crisp floating score & combat popups
+// Full compact 3x5 pixel bitmap font for crisp 16-bit floating combat popups
 const PIXEL_FONT = {
   '0': ['111', '101', '101', '101', '111'],
   '1': ['010', '110', '010', '010', '111'],
@@ -18,18 +18,31 @@ const PIXEL_FONT = {
   '8': ['111', '101', '111', '101', '111'],
   '9': ['111', '101', '111', '001', '111'],
   '+': ['000', '010', '111', '010', '000'],
+  '-': ['000', '000', '111', '000', '000'],
   '!': ['010', '010', '010', '000', '010'],
   'A': ['010', '101', '111', '101', '101'],
+  'B': ['110', '101', '110', '101', '110'],
+  'C': ['011', '100', '100', '100', '011'],
   'D': ['110', '101', '101', '101', '110'],
   'E': ['111', '100', '110', '100', '111'],
+  'F': ['111', '100', '110', '100', '100'],
+  'G': ['011', '100', '101', '101', '011'],
   'H': ['101', '101', '111', '101', '101'],
+  'I': ['111', '010', '010', '010', '111'],
+  'K': ['101', '101', '110', '101', '101'],
   'L': ['100', '100', '100', '100', '111'],
   'M': ['101', '111', '101', '101', '101'],
+  'N': ['110', '101', '101', '101', '101'],
   'O': ['111', '101', '101', '101', '111'],
   'P': ['111', '101', '111', '100', '100'],
   'R': ['110', '101', '110', '101', '101'],
+  'S': ['011', '100', '010', '001', '110'],
+  'T': ['111', '010', '010', '010', '010'],
+  'U': ['101', '101', '101', '101', '111'],
   'V': ['101', '101', '101', '101', '010'],
   'W': ['101', '101', '101', '111', '101'],
+  'X': ['101', '101', '010', '101', '101'],
+  'Y': ['101', '101', '010', '010', '010'],
   ' ': ['000', '000', '000', '000', '000'],
 };
 
@@ -40,6 +53,26 @@ function makeLayer(width, height) {
   const c = document.createElement('canvas');
   c.width = width;
   c.height = height;
+  return c;
+}
+
+// Bake crisp 16-bit stepped concentric glow sprite (used with 'lighter' blend)
+function bakeGlow(radius, r, g, b) {
+  const size = radius * 2;
+  const c = makeLayer(size, size);
+  const ctx = c.getContext('2d');
+  const steps = [
+    { frac: 1.0, alpha: 0.08 },
+    { frac: 0.72, alpha: 0.14 },
+    { frac: 0.45, alpha: 0.22 },
+    { frac: 0.22, alpha: 0.34 },
+  ];
+  for (const s of steps) {
+    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${s.alpha})`;
+    ctx.beginPath();
+    ctx.arc(radius, radius, Math.round(radius * s.frac), 0, Math.PI * 2);
+    ctx.fill();
+  }
   return c;
 }
 
@@ -56,17 +89,30 @@ export class PixelRenderer {
     this.decalLayer = makeLayer(WORLD_W, WORLD_H);
     this.decalCtx = this.decalLayer.getContext('2d');
     this.decalCtx.imageSmoothingEnabled = false;
+
+    this.grateCoords = [];
+
+    // Pre-baked 16-bit additive light pools (zero per-frame gradient allocations!)
+    this.glows = {
+      warm: bakeGlow(26, 255, 160, 50),
+      blast: bakeGlow(46, 255, 130, 35),
+      green: bakeGlow(22, 95, 255, 70),
+      purple: bakeGlow(24, 185, 80, 255),
+      red: bakeGlow(20, 255, 45, 65),
+      blue: bakeGlow(22, 90, 175, 255),
+    };
   }
 
   bakeArena(obstacles) {
     const ctx = this.floorLayer.getContext('2d');
     ctx.imageSmoothingEnabled = false;
+    this.grateCoords = [];
 
     const cols = WORLD_W / TILE_SIZE;
     const rows = WORLD_H / TILE_SIZE;
-    const { floorA, floorB, grate, wallTop, wallSide, wallBottom, crate } = this.sprites.tiles;
+    const { floorA, floorB, grate, wallTop, wallBottom, wallSide, crate } = this.sprites.tiles;
 
-    // 1. Lay 16x16 8-bit tiles across the 16x9 battlefield
+    // 1. Lay 24x24 16-bit beveled tiles across the 16x9 battlefield
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const x = c * TILE_SIZE;
@@ -82,45 +128,51 @@ export class PixelRenderer {
           const isGrate =
             ((r === 2 || r === 6) && (c === 6 || c === 9)) ||
             (r === 4 && (c === 3 || c === 12));
-          const tile = isGrate ? grate : (((r + c) & 1) === 0 ? floorA : floorB);
-          ctx.drawImage(tile, x, y);
+          if (isGrate) {
+            ctx.drawImage(grate, x, y);
+            this.grateCoords.push({ x: x + TILE_SIZE / 2, y: y + TILE_SIZE / 2 });
+          } else {
+            ctx.drawImage(((r + c) & 1) === 0 ? floorA : floorB, x, y);
+          }
         }
       }
     }
 
-    // 2. Inner crisp 1px dark rim around walkable deck
-    ctx.fillStyle = '#090a14';
+    // 2. Crisp dark recess edge framing the interior deck
+    ctx.fillStyle = '#080910';
     ctx.fillRect(WALL_PAD, WALL_PAD, WORLD_W - WALL_PAD * 2, 1);
     ctx.fillRect(WALL_PAD, WORLD_H - WALL_PAD - 1, WORLD_W - WALL_PAD * 2, 1);
     ctx.fillRect(WALL_PAD, WALL_PAD, 1, WORLD_H - WALL_PAD * 2);
     ctx.fillRect(WORLD_W - WALL_PAD - 1, WALL_PAD, 1, WORLD_H - WALL_PAD * 2);
 
-    // 3. Central Imperial drop-pad markings (pixel-crisp gold/steel emblem)
+    // 3. Central 16-bit Imperial Aquila drop-pad emblem
     const cx = WORLD_W >> 1;
     const cy = WORLD_H >> 1;
-    ctx.fillStyle = '#39486b';
-    // Outer corner brackets
-    ctx.fillRect(cx - 18, cy - 14, 6, 1);
-    ctx.fillRect(cx - 18, cy - 14, 1, 6);
-    ctx.fillRect(cx + 12, cy - 14, 6, 1);
-    ctx.fillRect(cx + 17, cy - 14, 1, 6);
-    ctx.fillRect(cx - 18, cy + 13, 6, 1);
-    ctx.fillRect(cx - 18, cy + 8, 1, 6);
-    ctx.fillRect(cx + 12, cy + 13, 6, 1);
-    ctx.fillRect(cx + 17, cy + 8, 1, 6);
-    // Subtle gold Imperial wing mark at center
-    ctx.fillStyle = '#6b5324';
-    ctx.fillRect(cx - 7, cy - 1, 14, 2);
-    ctx.fillRect(cx - 5, cy - 3, 10, 1);
-    ctx.fillRect(cx - 3, cy + 2, 6, 1);
-    ctx.fillRect(cx - 1, cy - 4, 2, 8);
+    ctx.fillStyle = '#3a4b66';
+    // Outer beveled brackets
+    ctx.fillRect(cx - 26, cy - 20, 9, 2);
+    ctx.fillRect(cx - 26, cy - 20, 2, 9);
+    ctx.fillRect(cx + 17, cy - 20, 9, 2);
+    ctx.fillRect(cx + 24, cy - 20, 2, 9);
+    ctx.fillRect(cx - 26, cy + 18, 9, 2);
+    ctx.fillRect(cx - 26, cy + 11, 2, 9);
+    ctx.fillRect(cx + 17, cy + 18, 9, 2);
+    ctx.fillRect(cx + 24, cy + 11, 2, 9);
+    // Tarnished brass Imperial wings
+    ctx.fillStyle = '#5e4319';
+    ctx.fillRect(cx - 12, cy - 3, 24, 2);
+    ctx.fillRect(cx - 10, cy - 1, 20, 2);
+    ctx.fillRect(cx - 7, cy + 1, 14, 2);
+    ctx.fillRect(cx - 2, cy - 6, 4, 12);
+    ctx.fillStyle = '#8f6928';
+    ctx.fillRect(cx - 11, cy - 3, 22, 1);
+    ctx.fillRect(cx - 1, cy - 5, 2, 10);
 
-    // 4. Armored Munitorum crates with 8-bit stepped shadow
+    // 4. 32x22 Armored Munitorum cover crates with crisp 16-bit drop shadows
     for (const obs of obstacles) {
-      // Crisp 8-bit dark shadow
-      ctx.fillStyle = '#090a14';
-      ctx.fillRect(obs.x + 2, obs.y + obs.h, obs.w - 1, 2);
-      ctx.fillRect(obs.x + obs.w, obs.y + 2, 2, obs.h);
+      ctx.fillStyle = '#080910';
+      ctx.fillRect(obs.x + 3, obs.y + obs.h, obs.w - 1, 3);
+      ctx.fillRect(obs.x + obs.w, obs.y + 3, 3, obs.h);
       ctx.drawImage(crate, obs.x, obs.y);
     }
 
@@ -131,31 +183,53 @@ export class PixelRenderer {
     this.decalCtx.clearRect(0, 0, WORLD_W, WORLD_H);
   }
 
-  stampIchor(x, y, primary = '#6a228f', highlight = '#a742db', count = 6) {
+  stampIchor(x, y, primary = '#5e1f85', highlight = '#b955eb', count = 8) {
     const ctx = this.decalCtx;
     const bx = Math.round(x);
     const by = Math.round(y);
-    // Center pixel splat
-    ctx.fillStyle = '#090a14';
-    ctx.fillRect(bx - 2, by - 1, 5, 3);
+    ctx.fillStyle = '#080910';
+    ctx.fillRect(bx - 3, by - 2, 7, 4);
     ctx.fillStyle = primary;
-    ctx.fillRect(bx - 1, by - 1, 3, 2);
+    ctx.fillRect(bx - 2, by - 1, 5, 3);
+    ctx.fillStyle = highlight;
+    ctx.fillRect(bx - 1, by - 1, 2, 1);
 
     for (let i = 0; i < count; i++) {
-      const dx = bx + Math.round((Math.random() - 0.5) * 10);
-      const dy = by + Math.round((Math.random() - 0.5) * 8);
+      const dx = bx + Math.round((Math.random() - 0.5) * 14);
+      const dy = by + Math.round((Math.random() - 0.5) * 11);
       ctx.fillStyle = i % 3 === 0 ? highlight : primary;
-      ctx.fillRect(dx, dy, i % 2 === 0 ? 2 : 1, 1);
+      ctx.fillRect(dx, dy, i % 2 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1);
     }
   }
 
-  stampCasing(x, y) {
+  stampScorch(x, y, radius = 14) {
+    const ctx = this.decalCtx;
+    const bx = Math.round(x);
+    const by = Math.round(y);
+    ctx.fillStyle = 'rgba(8, 9, 16, 0.72)';
+    ctx.fillRect(bx - radius + 3, by - Math.round(radius * 0.6), (radius - 3) * 2, Math.round(radius * 1.2));
+    ctx.fillRect(bx - Math.round(radius * 0.6), by - radius + 3, Math.round(radius * 1.2), (radius - 3) * 2);
+    ctx.fillStyle = '#241816';
+    ctx.fillRect(bx - 5, by - 4, 10, 8);
+    ctx.fillStyle = '#47271a';
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.fillRect(
+        bx + Math.round(Math.cos(a) * (radius * 0.65)),
+        by + Math.round(Math.sin(a) * (radius * 0.55)),
+        2,
+        1
+      );
+    }
+  }
+
+  stampCasing(x, y, color = '#d9a132') {
     const ctx = this.decalCtx;
     const cx = Math.round(x);
     const cy = Math.round(y);
-    ctx.fillStyle = '#090a14';
+    ctx.fillStyle = '#080910';
     ctx.fillRect(cx, cy + 1, 2, 1);
-    ctx.fillStyle = '#d49d35';
+    ctx.fillStyle = color;
     ctx.fillRect(cx, cy, 2, 1);
   }
 
@@ -169,120 +243,280 @@ export class PixelRenderer {
     ctx.save();
     ctx.translate(shakeX, shakeY);
 
-    // 1. Pre-baked 8-bit tilemap + battle decals
+    // 1. Pre-baked 16-bit Space Hulk tilemap + persistent battle decals
     ctx.drawImage(this.floorLayer, 0, 0);
     ctx.drawImage(this.decalLayer, 0, 0);
 
-    // 2. Animated top bulkhead alarm beacons
+    // 2. Top bulkhead animated breach alarm beacons
     const alarmOn = state.spawnQueue.length > 0 && ((Math.floor(state.time * 6) & 1) === 0);
-    for (const bx of [22, 126, 230]) {
-      ctx.fillStyle = '#090a14';
-      ctx.fillRect(bx - 1, 4, 6, 4);
-      ctx.fillStyle = alarmOn ? '#ff334b' : '#4a1820';
-      ctx.fillRect(bx, 5, 4, 2);
+    const beaconXs = [36, 192, 348];
+    for (const bx of beaconXs) {
+      ctx.fillStyle = '#080910';
+      ctx.fillRect(bx - 4, 6, 8, 5);
+      ctx.fillStyle = alarmOn ? '#ff334b' : '#4a1520';
+      ctx.fillRect(bx - 3, 7, 6, 3);
       if (alarmOn) {
-        ctx.fillStyle = '#ffd54a';
-        ctx.fillRect(bx + 1, 5, 2, 1);
+        ctx.fillStyle = '#fff4a3';
+        ctx.fillRect(bx - 1, 7, 2, 2);
       }
     }
 
-    // 3. Animated Tyranid bio-breach vents
+    // 3. Animated 24x24 Tyranid bio-breach pits
     for (const vent of state.spawnVents) {
-      const pulsing = vent.pulse > 0 && ((Math.floor(state.time * 14) & 1) === 0);
+      const pulsing = vent.pulse > 0 && ((Math.floor(state.time * 12) & 1) === 0);
       const sprite = this.sprites.tiles.vent[pulsing ? 1 : 0];
-      ctx.drawImage(sprite, Math.round(vent.x - 8), Math.round(vent.y - 8));
+      ctx.drawImage(sprite, Math.round(vent.x - 12), Math.round(vent.y - 12));
     }
 
-    // 4. Pickups (crisp bobbing 8-bit sprites with sparkle)
+    // 4. Stalker Sniper laser sight line (drawn cleanly on the deck floor under actors)
+    if (state.mode === 'playing' && state.player.weapon === 'sniper' && state.player.reloadTimer <= 0) {
+      this._drawLaserSight(ctx, state);
+    }
+
+    // 5. Pickups (bobbing 16-bit Med-Stims & Munitorum Ammo Crates)
     for (const item of state.pickups) {
-      const bob = (Math.floor(state.time * 5 + item.x) & 1) ? -1 : 0;
+      const bob = Math.round(Math.sin(state.time * 6 + item.x) * 1.3);
       const sprite = item.type === 'medkit' ? this.sprites.medkit : this.sprites.ammo;
       const ix = Math.round(item.x);
       const iy = Math.round(item.y);
-      this._drawPixelShadow(ctx, ix, iy + 5, 8);
-      ctx.drawImage(sprite, ix - 5, iy - 5 + bob);
+      this._drawPixelShadow(ctx, ix, iy + 5, 10);
+      ctx.drawImage(sprite, ix - (sprite.width >> 1), iy - (sprite.height >> 1) + bob);
     }
 
-    // 5. Crisp 8-bit dash afterimage ghosts (solid sky-blue silhouette)
+    // 6. Combat dash 16-bit cyan afterimage ghosts
     for (const ghost of state.dashGhosts) {
-      const blink = Math.floor(state.time * 30) & 1;
-      if (ghost.alpha > 0.35 || blink) {
-        const sprite = this.sprites.scout[ghost.facing].flash[0];
-        ctx.save();
-        ctx.globalAlpha = 0.35;
-        this._drawSprite(ctx, sprite, ghost.x, ghost.y, ghost.flip);
-        ctx.restore();
-      }
+      const sprite = this.sprites.scout[ghost.facing].flash[0];
+      ctx.save();
+      ctx.globalAlpha = ghost.alpha * 0.4;
+      this._drawSprite(ctx, sprite, ghost.x, ghost.y, ghost.flip);
+      ctx.restore();
     }
 
-    // 6. Depth-sorted actors (Space Marine Scout + Tyranids)
-    const actors = [...state.enemies, state.player];
-    actors.sort((a, b) => a.y - b.y);
+    // 7. Depth-sorted actors: Scout, Tyranids, and Explosive Promethium Barrels
+    const drawables = [
+      ...state.barrels.map((b) => ({ kind: 'barrel', y: b.y, obj: b })),
+      ...state.enemies.map((e) => ({ kind: 'enemy', y: e.y, obj: e })),
+      { kind: 'player', y: state.player.y, obj: state.player },
+    ];
+    drawables.sort((a, b) => a.y - b.y);
 
-    for (const actor of actors) {
-      if (actor === state.player) {
-        this._drawScout(ctx, actor, state);
+    for (const d of drawables) {
+      if (d.kind === 'player') {
+        this._drawScout(ctx, d.obj, state);
+      } else if (d.kind === 'enemy') {
+        this._drawTyranid(ctx, d.obj, state.time);
       } else {
-        this._drawTyranid(ctx, actor, state.time);
+        this._drawBarrel(ctx, d.obj, state.time);
       }
     }
 
-    // 7. Chunky 8-bit projectiles (zero anti-aliased strokes!)
+    // 8. Bouncing parabolic Frag Grenades
+    for (const g of state.grenades) {
+      const gx = Math.round(g.x);
+      const gy = Math.round(g.y);
+      const gz = Math.round(g.z);
+      this._drawPixelShadow(ctx, gx, gy + 3, Math.max(4, 8 - Math.round(gz * 0.15)));
+      ctx.drawImage(this.sprites.grenade, gx - 3, gy - 4 - gz);
+      // Blinking fuse indicator
+      if ((Math.floor(state.time * 18) & 1) === 0) {
+        ctx.fillStyle = '#ff334b';
+        ctx.fillRect(gx, gy - 3 - gz, 2, 1);
+      }
+    }
+
+    // 9. Crisp 16-bit projectiles (Bolter, Shotgun buckshot, Sniper rail beam, Tyranid acid)
     for (const b of state.bullets) {
-      const bx = Math.round(b.x);
-      const by = Math.round(b.y);
-      if (b.fromPlayer) {
-        // Stepped 8-bit glowing bolt trail
-        const tx = Math.round(b.x - b.vx * 0.014);
-        const ty = Math.round(b.y - b.vy * 0.014);
-        ctx.fillStyle = '#ff8a24';
-        ctx.fillRect(tx - 1, ty - 1, 2, 2);
-        // Dark 1px outline + gold/white core
-        ctx.fillStyle = '#090a14';
-        ctx.fillRect(bx - 2, by - 2, 4, 4);
-        ctx.fillStyle = '#ffd54a';
-        ctx.fillRect(bx - 1, by - 1, 3, 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(bx - 1, by - 1, 2, 1);
-      } else {
-        const frame = this.sprites.acid[Math.floor(state.time * 12) & 1];
-        ctx.drawImage(frame, bx - 2, by - 2);
-      }
+      this._drawBullet(ctx, b, state.time);
     }
 
-    // 8. 3-frame 8-bit pixel explosions
+    // 10. 5-frame 16-bit fiery fireball explosions
     for (const exp of state.explosions) {
-      const frameIdx = Math.min(2, Math.floor((1 - exp.life / exp.maxLife) * 3));
+      const progress = 1 - exp.life / exp.maxLife;
+      const frameIdx = Math.min(4, Math.floor(progress * 5));
       const sprite = this.sprites.boom[frameIdx];
-      ctx.drawImage(sprite, Math.round(exp.x - 4), Math.round(exp.y - 4));
+      const scale = exp.scale || 1;
+      const drawW = Math.round(sprite.width * scale);
+      const drawH = Math.round(sprite.height * scale);
+      ctx.drawImage(sprite, Math.round(exp.x - drawW / 2), Math.round(exp.y - drawH / 2), drawW, drawH);
     }
 
-    // 9. Crisp 1px & 2px square sparks/ichor particles
+    // 11. Crisp 16-bit sparks, brass & xenos ichor particles
     for (const p of state.particles) {
       const px = Math.round(p.x);
       const py = Math.round(p.y);
-      ctx.fillStyle = '#090a14';
+      ctx.fillStyle = '#080910';
       ctx.fillRect(px, py + p.size, p.size, 1);
       ctx.fillStyle = p.color;
       ctx.fillRect(px, py, p.size, p.size);
     }
 
-    // 10. Floating 8-bit arcade score & status popups
+    // 12. 16-Bit Additive Atmospheric Lighting Pass!
+    this._renderLightingPass(ctx, state, alarmOn, beaconXs);
+
+    // 13. Crisp 16-bit floating combat text popups (drawn above lighting!)
     for (const pop of state.popups) {
       this._drawPixelText(ctx, pop.text, Math.round(pop.x), Math.round(pop.y), pop.color);
     }
 
     ctx.restore();
 
-    // 11. Chunky 8-bit corner-bracket Auspex reticle
+    // 14. Crisp 16-bit Auspex corner-bracket reticle (unshaken)
     if (state.mode === 'playing') {
       this._drawReticle(ctx, state);
     }
   }
 
+  _renderLightingPass(ctx, state, alarmOn, beaconXs) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Subtle pulsing forge-grate warm underglow
+    const gratePulse = 0.42 + Math.sin(state.time * 3.2) * 0.14;
+    ctx.globalAlpha = gratePulse;
+    for (const g of this.grateCoords) {
+      this._stampGlow(ctx, this.glows.warm, g.x, g.y);
+    }
+
+    // Bio-breach vent eerie glow
+    for (const v of state.spawnVents) {
+      ctx.globalAlpha = v.pulse > 0 ? 0.95 : 0.35;
+      this._stampGlow(ctx, v.pulse > 0 ? this.glows.purple : this.glows.green, v.x, v.y);
+    }
+
+    // Top wall breach sirens
+    if (alarmOn) {
+      ctx.globalAlpha = 0.7;
+      for (const bx of beaconXs) {
+        this._stampGlow(ctx, this.glows.red, bx, 14);
+      }
+    }
+
+    // Scout weapon muzzle flash dynamic light!
+    if (state.player.muzzleTimer > 0) {
+      ctx.globalAlpha = 0.95;
+      const glow = state.player.weapon === 'sniper' ? this.glows.green : this.glows.warm;
+      const lx = state.player.x + Math.cos(state.player.aimAngle) * 12;
+      const ly = state.player.y + Math.sin(state.player.aimAngle) * 12;
+      this._stampGlow(ctx, glow, lx, ly);
+    }
+
+    // Dash thruster blue aura
+    if (state.player.dashTimer > 0) {
+      ctx.globalAlpha = 0.8;
+      this._stampGlow(ctx, this.glows.blue, state.player.x, state.player.y);
+    }
+
+    // Active fiery explosions light up the whole sector!
+    for (const exp of state.explosions) {
+      const pct = exp.life / exp.maxLife;
+      if (pct > 0.35) {
+        ctx.globalAlpha = pct * 0.9;
+        const glow = (exp.scale || 1) > 1.3 ? this.glows.blast : this.glows.warm;
+        this._stampGlow(ctx, glow, exp.x, exp.y);
+      }
+    }
+
+    // Glowing acid projectiles
+    ctx.globalAlpha = 0.5;
+    for (const b of state.bullets) {
+      if (!b.fromPlayer) {
+        this._stampGlow(ctx, this.glows.green, b.x, b.y);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  _stampGlow(ctx, glow, x, y) {
+    ctx.drawImage(glow, Math.round(x - glow.width / 2), Math.round(y - glow.height / 2));
+  }
+
+  _drawLaserSight(ctx, state) {
+    const p = state.player;
+    const dx = Math.cos(p.aimAngle);
+    const dy = Math.sin(p.aimAngle);
+    const maxLen = 200;
+    let x = p.x + dx * 10;
+    let y = p.y + dy * 10;
+
+    ctx.fillStyle = 'rgba(77, 255, 136, 0.42)';
+    for (let step = 0; step < maxLen; step += 2) {
+      x += dx * 2;
+      y += dy * 2;
+      if (x <= WALL_PAD || x >= WORLD_W - WALL_PAD || y <= WALL_PAD || y >= WORLD_H - WALL_PAD) break;
+      let blocked = false;
+      for (const obs of state.obstacles) {
+        if (x >= obs.x && x <= obs.x + obs.w && y >= obs.y && y <= obs.y + obs.h) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) break;
+      if ((step & 2) === 0) {
+        ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+      }
+    }
+  }
+
+  _drawBullet(ctx, b, time) {
+    const bx = Math.round(b.x);
+    const by = Math.round(b.y);
+    if (!b.fromPlayer) {
+      const frame = this.sprites.acid[Math.floor(time * 12) & 1];
+      ctx.drawImage(frame, bx - 3, by - 3);
+      return;
+    }
+
+    if (b.kind === 'sniper') {
+      // Piercing emerald 16-bit rail/needle beam
+      const len = Math.hypot(b.vx, b.vy) || 1;
+      const ux = b.vx / len;
+      const uy = b.vy / len;
+      for (let t = 0; t <= 12; t += 2) {
+        const px = Math.round(b.x - ux * t);
+        const py = Math.round(b.y - uy * t);
+        ctx.fillStyle = t < 4 ? '#f4f8ff' : t < 8 ? '#8fff24' : '#167a42';
+        ctx.fillRect(px - 1, py - 1, t < 4 ? 3 : 2, t < 4 ? 3 : 2);
+      }
+    } else if (b.kind === 'pellet') {
+      // Hot shotgun buckshot pellet
+      const tx = Math.round(b.x - b.vx * 0.012);
+      const ty = Math.round(b.y - b.vy * 0.012);
+      ctx.fillStyle = '#ff511c';
+      ctx.fillRect(tx, ty, 2, 2);
+      ctx.fillStyle = '#080910';
+      ctx.fillRect(bx - 1, by - 1, 3, 3);
+      ctx.fillStyle = '#ffd447';
+      ctx.fillRect(bx - 1, by - 1, 2, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx, by, 1, 1);
+    } else {
+      // Heavy Mk-IV Bolter shell
+      const tx = Math.round(b.x - b.vx * 0.015);
+      const ty = Math.round(b.y - b.vy * 0.015);
+      ctx.fillStyle = '#ff511c';
+      ctx.fillRect(tx - 1, ty - 1, 2, 2);
+      ctx.fillStyle = '#080910';
+      ctx.fillRect(bx - 2, by - 2, 4, 4);
+      ctx.fillStyle = '#ffd447';
+      ctx.fillRect(bx - 1, by - 1, 3, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx - 1, by - 1, 2, 1);
+    }
+  }
+
+  _drawBarrel(ctx, barrel, time) {
+    const px = Math.round(barrel.x);
+    const py = Math.round(barrel.y);
+    this._drawPixelShadow(ctx, px, py + 7, 12);
+    const dangerBlink = barrel.hp < barrel.maxHp && ((Math.floor(time * 16) & 1) === 0);
+    const sprite = (barrel.hitFlash > 0 || dangerBlink) ? this.sprites.barrelFlash : this.sprites.barrel;
+    ctx.drawImage(sprite, px - 7, py - 9);
+  }
+
   _drawPixelShadow(ctx, x, y, width) {
     const hw = width >> 1;
-    ctx.fillStyle = '#090a14';
+    ctx.fillStyle = 'rgba(8, 9, 16, 0.78)';
     ctx.fillRect(x - hw + 1, y - 1, width - 2, 3);
     ctx.fillRect(x - hw, y, width, 1);
   }
@@ -304,15 +538,13 @@ export class PixelRenderer {
   }
 
   _getAimOctant(angle) {
-    // Snap angle to 8 discrete 45-degree 8-bit directions (0=E, 1=SE, 2=S, 3=SW, 4=W, 5=NW, 6=N, 7=NE)
     return ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
   }
 
   _drawScout(ctx, player, state) {
     const px = Math.round(player.x);
     const py = Math.round(player.y);
-
-    this._drawPixelShadow(ctx, px, py + 6, 10);
+    this._drawPixelShadow(ctx, px, py + 8, 12);
 
     const octant = this._getAimOctant(player.aimAngle);
     const facing = octant === 6 ? 'up' : octant === 2 ? 'down' : 'side';
@@ -320,64 +552,67 @@ export class PixelRenderer {
     player.lastFacing = facing;
     player.lastFlip = flipBody;
 
-    const frameIdx = player.moving ? (Math.floor(state.time * 9) & 1) : 0;
+    const frameIdx = player.moving ? (Math.floor(state.time * 10) & 1) : 0;
     const sheet = this.sprites.scout[facing];
     const sprite = player.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
 
-    // Authentic 8-bit NES invulnerability flicker (skip drawing on alternating frames)
     const invulnSkip =
       player.invulnTimer > 0 &&
       player.dashTimer <= 0 &&
       player.hitFlash <= 0 &&
       ((Math.floor(state.time * 24) & 1) === 1);
 
-    const bolterBeforeBody = octant === 6 || octant === 5 || octant === 7;
-    if (bolterBeforeBody) {
-      this._drawBolter(ctx, px, py, octant, player.muzzleTimer > 0);
+    const weaponBeforeBody = octant === 5 || octant === 6 || octant === 7;
+    if (weaponBeforeBody) {
+      this._drawWeapon(ctx, px, py, octant, player);
     }
 
     if (!invulnSkip) {
       this._drawSprite(ctx, sprite, px, py, facing === 'side' && flipBody);
     }
 
-    if (!bolterBeforeBody) {
-      this._drawBolter(ctx, px, py, octant, player.muzzleTimer > 0);
+    if (!weaponBeforeBody) {
+      this._drawWeapon(ctx, px, py, octant, player);
     }
 
-    // Crisp 8-bit reload bar above Scout head
+    // Crisp 16-bit reload bar above Scout
     if (player.reloadTimer > 0) {
       const pct = 1 - player.reloadTimer / player.reloadDuration;
-      const bx = px - 7;
-      const by = py - 12;
-      ctx.fillStyle = '#090a14';
-      ctx.fillRect(bx, by, 14, 4);
-      ctx.fillStyle = '#26314a';
-      ctx.fillRect(bx + 1, by + 1, 12, 2);
-      ctx.fillStyle = '#ffd54a';
-      ctx.fillRect(bx + 1, by + 1, Math.round(12 * pct), 2);
+      const bx = px - 9;
+      const by = py - 14;
+      ctx.fillStyle = '#080910';
+      ctx.fillRect(bx, by, 18, 4);
+      ctx.fillStyle = '#263247';
+      ctx.fillRect(bx + 1, by + 1, 16, 2);
+      ctx.fillStyle = '#ffd447';
+      ctx.fillRect(bx + 1, by + 1, Math.round(16 * pct), 2);
     }
   }
 
-  _drawBolter(ctx, px, py, octant, firing) {
-    // 8 discrete pixel offsets + pre-baked sprite (zero blurry rotation!)
+  _drawWeapon(ctx, px, py, octant, player) {
+    const weaponSprites = this.sprites.weapons[player.weapon] || this.sprites.weapons.bolter;
+    const isSniper = player.weapon === 'sniper';
+    const reach = isSniper ? 2 : 0;
+    const firing = player.muzzleTimer > 0;
+
     const configs = [
-      { key: 'e', flip: false, ox: 5, oy: 1, mx: 10, my: 0, rx: -1, ry: 0 },   // 0: E
-      { key: 'se', flip: false, ox: 4, oy: 3, mx: 8, my: 7, rx: -1, ry: -1 }, // 1: SE
-      { key: 's', flip: false, ox: 0, oy: 5, mx: 0, my: 10, rx: 0, ry: -1 },  // 2: S
-      { key: 'se', flip: true, ox: -4, oy: 3, mx: -8, my: 7, rx: 1, ry: -1 }, // 3: SW
-      { key: 'e', flip: true, ox: -5, oy: 1, mx: -10, my: 0, rx: 1, ry: 0 },  // 4: W
-      { key: 'ne', flip: true, ox: -4, oy: -3, mx: -8, my: -7, rx: 1, ry: 1 },// 5: NW
-      { key: 'n', flip: false, ox: 0, oy: -5, mx: 0, my: -10, rx: 0, ry: 1 }, // 6: N
-      { key: 'ne', flip: false, ox: 4, oy: -3, mx: 8, my: -7, rx: -1, ry: 1 },// 7: NE
+      { key: 'e', flip: false, ox: 7 + reach, oy: 1, mx: 13 + reach, my: 0, rx: -2, ry: 0 },
+      { key: 'se', flip: false, ox: 5 + reach, oy: 4 + reach, mx: 10 + reach, my: 9 + reach, rx: -1, ry: -1 },
+      { key: 's', flip: false, ox: 0, oy: 7 + reach, mx: 0, my: 13 + reach, rx: 0, ry: -2 },
+      { key: 'se', flip: true, ox: -(5 + reach), oy: 4 + reach, mx: -(10 + reach), my: 9 + reach, rx: 1, ry: -1 },
+      { key: 'e', flip: true, ox: -(7 + reach), oy: 1, mx: -(13 + reach), my: 0, rx: 2, ry: 0 },
+      { key: 'ne', flip: true, ox: -(5 + reach), oy: -(4 + reach), mx: -(10 + reach), my: -(9 + reach), rx: 1, ry: 1 },
+      { key: 'n', flip: false, ox: 0, oy: -(7 + reach), mx: 0, my: -(13 + reach), rx: 0, ry: 2 },
+      { key: 'ne', flip: false, ox: 5 + reach, oy: -(4 + reach), mx: 10 + reach, my: -(9 + reach), rx: -1, ry: 1 },
     ];
     const cfg = configs[octant];
-    const bx = px + cfg.ox + (firing ? cfg.rx : 0);
-    const by = py + cfg.oy + (firing ? cfg.ry : 0);
+    const wx = px + cfg.ox + (firing ? cfg.rx : 0);
+    const wy = py + cfg.oy + (firing ? cfg.ry : 0);
 
-    this._drawSprite(ctx, this.sprites.bolter[cfg.key], bx, by, cfg.flip);
+    this._drawSprite(ctx, weaponSprites[cfg.key], wx, wy, cfg.flip);
 
     if (firing) {
-      ctx.drawImage(this.sprites.muzzle, px + cfg.mx - 3, py + cfg.my - 3);
+      ctx.drawImage(this.sprites.muzzle, px + cfg.mx - 4, py + cfg.my - 4);
     }
   }
 
@@ -387,21 +622,25 @@ export class PixelRenderer {
     const sheet = this.sprites[enemy.kind];
     const frameIdx = Math.floor(time * enemy.animSpeed + enemy.animOffset) & 1;
     const sprite = enemy.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
-    const isWarrior = enemy.kind === 'warrior';
 
-    this._drawPixelShadow(ctx, px, py + (isWarrior ? 8 : 6), isWarrior ? 14 : 10);
+    const isWarrior = enemy.kind === 'warrior';
+    const isStealer = enemy.kind === 'genestealer';
+    const shadowW = isWarrior ? 18 : isStealer ? 12 : 11;
+    const shadowY = isWarrior ? 10 : isStealer ? 8 : 7;
+
+    this._drawPixelShadow(ctx, px, py + shadowY, shadowW);
     this._drawSprite(ctx, sprite, px, py, enemy.facingLeft);
 
-    // Chunky 8-bit HP bar above damaged Warriors
-    if (enemy.hp < enemy.maxHp && isWarrior) {
-      const w = 16;
+    // 16-bit segmented health bar above damaged heavy enemies (Warriors & Genestealers)
+    if (enemy.hp < enemy.maxHp && (isWarrior || isStealer)) {
+      const w = isWarrior ? 22 : 14;
       const bx = px - (w >> 1);
-      const by = py - 14;
-      ctx.fillStyle = '#090a14';
+      const by = py - (isWarrior ? 17 : 13);
+      ctx.fillStyle = '#080910';
       ctx.fillRect(bx, by, w, 4);
-      ctx.fillStyle = '#3b1524';
+      ctx.fillStyle = '#3b1120';
       ctx.fillRect(bx + 1, by + 1, w - 2, 2);
-      ctx.fillStyle = '#ff334b';
+      ctx.fillStyle = isWarrior ? '#ff475c' : '#6284f0';
       ctx.fillRect(bx + 1, by + 1, Math.max(1, Math.round((w - 2) * (enemy.hp / enemy.maxHp))), 2);
     }
   }
@@ -417,7 +656,7 @@ export class PixelRenderer {
         const row = glyph[gy];
         for (let gx = 0; gx < 3; gx++) {
           if (row[gx] !== '1') continue;
-          ctx.fillStyle = '#090a14';
+          ctx.fillStyle = '#080910';
           ctx.fillRect(cursorX + gx + 1, y + gy + 1, 1, 1);
           ctx.fillStyle = color;
           ctx.fillRect(cursorX + gx, y + gy, 1, 1);
@@ -430,31 +669,33 @@ export class PixelRenderer {
   _drawReticle(ctx, state) {
     const mx = Math.round(state.mouse.x);
     const my = Math.round(state.mouse.y);
-    const r = state.player.muzzleTimer > 0 ? 5 : 4;
-    const color = state.player.reloadTimer > 0 ? '#ffd54a' : '#4dff88';
+    const isSniper = state.player.weapon === 'sniper';
+    const isShotgun = state.player.weapon === 'shotgun';
+    const baseR = isShotgun ? 7 : isSniper ? 4 : 5;
+    const r = state.player.muzzleTimer > 0 ? baseR + 2 : baseR;
+    const color = state.player.reloadTimer > 0
+      ? '#ffd447'
+      : isShotgun
+        ? '#ff8a24'
+        : '#3df57d';
 
-    // Dark pixel shadow for crisp visibility on bright tiles
-    ctx.fillStyle = '#090a14';
-    ctx.fillRect(mx - r, my - r + 1, 2, 1);
-    ctx.fillRect(mx + r - 1, my - r + 1, 2, 1);
-    ctx.fillRect(mx - r, my + r + 1, 2, 1);
-    ctx.fillRect(mx + r - 1, my + r + 1, 2, 1);
+    // Dark pixel shadow
+    ctx.fillStyle = '#080910';
+    ctx.fillRect(mx - r, my - r + 1, 3, 1);
+    ctx.fillRect(mx + r - 2, my - r + 1, 3, 1);
+    ctx.fillRect(mx - r, my + r + 1, 3, 1);
+    ctx.fillRect(mx + r - 2, my + r + 1, 3, 1);
 
-    // 4 crisp corner brackets + center dot
+    // 16-bit targeting brackets
     ctx.fillStyle = color;
-    // Top-left
-    ctx.fillRect(mx - r, my - r, 2, 1);
-    ctx.fillRect(mx - r, my - r, 1, 2);
-    // Top-right
-    ctx.fillRect(mx + r - 1, my - r, 2, 1);
-    ctx.fillRect(mx + r, my - r, 1, 2);
-    // Bottom-left
-    ctx.fillRect(mx - r, my + r, 2, 1);
-    ctx.fillRect(mx - r, my + r - 1, 1, 2);
-    // Bottom-right
-    ctx.fillRect(mx + r - 1, my + r, 2, 1);
-    ctx.fillRect(mx + r, my + r - 1, 1, 2);
-    // Center dot
+    ctx.fillRect(mx - r, my - r, 3, 1);
+    ctx.fillRect(mx - r, my - r, 1, 3);
+    ctx.fillRect(mx + r - 2, my - r, 3, 1);
+    ctx.fillRect(mx + r, my - r, 1, 3);
+    ctx.fillRect(mx - r, my + r, 3, 1);
+    ctx.fillRect(mx - r, my + r - 2, 1, 3);
+    ctx.fillRect(mx + r - 2, my + r, 3, 1);
+    ctx.fillRect(mx + r, my + r - 2, 1, 3);
     ctx.fillRect(mx, my, 1, 1);
   }
 }

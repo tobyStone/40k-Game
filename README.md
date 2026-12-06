@@ -1,6 +1,6 @@
-# SCOUT PERIMETER — 40k Retro Top-Down Shooter
+# SCOUT PERIMETER — 16-Bit 40k Top-Down Shooter
 
-A lightweight retro pixelated top-down shooter built with **Node.js**, **vanilla JavaScript (ES modules)**, **HTML5 Canvas**, and **CSS3** — deployed as a zero-build static web app on **Vercel**.
+A lightweight 16-bit pixelated top-down shooter (**Space Marine Scout vs. Hive Fleet Leviathan**) built with **Node.js**, **vanilla JavaScript (ES modules)**, **HTML5 Canvas (`384×216`)**, and **CSS3** — deployed as a zero-build static web app on **Vercel**.
 
 ## Run Locally
 
@@ -15,19 +15,16 @@ Then open `http://127.0.0.1:3000` in your browser.
 ## Controls
 
 - **Move:** `W` `A` `S` `D` or Arrow Keys
-- **Aim & Fire Bolter:** Mouse + Left Click
+- **Aim & Fire:** Mouse + Left Click
+- **Throw Frag Grenade:** Right Click or `G`
+- **Switch Weapons:** `1` Bolter · `2` Astartes Shotgun · `3` Stalker Sniper · `Q` / Mouse Wheel
 - **Combat Dash:** `Space` or `Shift`
 - **Reload:** `R`
-- **Pause:** `P` or `Esc`
-- **Mute SFX:** `M`
+- **Music / Mute / Pause:** `B` (BGM) · `M` (Mute) · `P` / `Esc` (Pause)
 
-## Project Structure
+## Features
 
-- `server.js` — Zero-dependency Node.js local static dev server
-- `vercel.json` — Tells Vercel to deploy the `public/` directory directly
-- `public/index.html` & `public/css/style.css` — Retro cogitator frame, HUD, and overlays
-- `public/js/sprites.js` — Procedural pixel-art sprite matrices cached to offscreen canvases
-- `public/js/renderer.js` — Crisp `320×180` virtual-resolution HTML5 2D Canvas renderer
-- `public/js/game.js` — Core Space Marine Scout vs. Tyranids wave logic and collisions
-- `public/js/audio.js` — Lightweight Web Audio API retro sound effects
-- `public/js/main.js` — Entry point, input bindings, HUD sync, and `requestAnimationFrame` loop
+- **16-Bit `384×216` Pixel Art & Lighting:** Multi-shade `24×24` Space Hulk tilemap, additive dynamic muzzle/explosion/reactor/bio-vent glow pass, persistent ichor splatters, shell casings, and scorch craters.
+- **3-Weapon Scout Arsenal + Frags:** Full-auto **Mk-IV Bolter**, 5-pellet **Astartes Shotgun**, armor-piercing **Stalker Sniper** (with laser sight & multi-pierce), and parabolic **Frag Grenades**.
+- **4 Tyranid Threats & Interactive Arena:** **Hormagaunts**, **Termagants**, flanking **Genestealers**, towering **Tyranid Warriors**, chain-reacting **Promethium Fuel Barrels**, and a `×1`–`×5` kill streak combo multiplier.
+- **16-Bit Web Audio Synth:** Zero-asset layered synth SFX and toggleable multi-track industrial battle BGM.

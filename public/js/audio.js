@@ -1,4 +1,4 @@
-// Authentic 8-bit NES-style pulse/triangle SFX + procedural chiptune battle loop
+// 16-Bit Sega Genesis / SNES inspired layered Web Audio synthesizer + multi-track BGM
 export class RetroAudio {
   constructor() {
     this.ctx = null;
@@ -56,40 +56,71 @@ export class RetroAudio {
 
   _startBgmClock() {
     if (this.bgmTimer || !this.ctx) return;
-    // 144 BPM sixteenth/eighth-note grimdark 8-bit chiptune loop (E minor Phrygian)
-    const bassLine = [
-      82.41, 82.41, 98.0, 82.41, 110.0, 82.41, 98.0, 87.31,
-      82.41, 82.41, 123.47, 110.0, 98.0, 87.31, 82.41, 73.42,
+    // 16-Bit Industrial Grimdark Synth Loop (146 BPM, D minor / Phrygian)
+    const bass = [
+      73.42, 73.42, 87.31, 73.42, 110.0, 73.42, 98.0, 82.41,
+      73.42, 73.42, 116.54, 110.0, 98.0, 87.31, 82.41, 65.41,
     ];
-    const leadLine = [
-      329.63, 0, 349.23, 329.63, 0, 293.66, 329.63, 0,
-      392.0, 0, 349.23, 329.63, 293.66, 0, 246.94, 0,
+    const lead = [
+      293.66, 0, 349.23, 329.63, 0, 293.66, 440.0, 0,
+      392.0, 0, 349.23, 329.63, 293.66, 261.63, 293.66, 0,
+    ];
+    const arp = [
+      146.83, 220.0, 293.66, 220.0, 174.61, 220.0, 349.23, 220.0,
+      146.83, 220.0, 293.66, 220.0, 164.81, 220.0, 329.63, 220.0,
     ];
 
-    const stepMs = 175;
     this.bgmTimer = setInterval(() => {
       if (this.muted || !this.bgmEnabled || !this.bgmPlaying || !this.ctx) return;
       if (this.ctx.state !== 'running') return;
 
-      const idx = this.bgmStep % bassLine.length;
-      const bass = bassLine[idx];
-      const lead = leadLine[idx];
+      const step = this.bgmStep % 16;
+      const bar = Math.floor(this.bgmStep / 16) % 4;
 
-      // NES Triangle bass pulse
-      if (bass > 0) {
-        this._steppedTone('triangle', [bass], 0.14, 0.055);
+      // 16-bit FM-style punchy filtered sawtooth bass
+      this._synthVoice({
+        type: 'sawtooth',
+        freq: bass[step],
+        duration: 0.14,
+        gain: 0.048,
+        cutoff: 420,
+      });
+
+      // Subtle 16-bit pulsing synth arp
+      if (bar >= 1) {
+        this._synthVoice({
+          type: 'triangle',
+          freq: arp[step],
+          duration: 0.1,
+          gain: 0.022,
+          cutoff: 1400,
+        });
       }
-      // NES Square lead arpeggio (plays every second bar for tension)
-      if (lead > 0 && Math.floor(this.bgmStep / 16) % 2 === 1) {
-        this._steppedTone('square', [lead], 0.11, 0.022);
+
+      // Heroic detuned dual-saw lead on bars 2 & 3
+      if (lead[step] > 0 && bar >= 2) {
+        this._synthVoice({
+          type: 'square',
+          freq: lead[step],
+          duration: 0.13,
+          gain: 0.019,
+          cutoff: 2000,
+          detune: 6,
+        });
       }
-      // Crisp 8-bit hi-hat tick on offbeats
-      if (idx % 2 === 1) {
-        this._noise(0.025, 0.018, 4200, 'highpass');
+
+      // 16-bit percussion: kick on 0/4/8/12, snappy snare on 4/12, hat on odd steps
+      if (step % 4 === 0) {
+        this._toneDrop('sine', 135, 42, 0.09, 0.065);
+      }
+      if (step === 4 || step === 12) {
+        this._noise(0.065, 0.036, 1800, 'bandpass');
+      } else if (step % 2 === 1) {
+        this._noise(0.02, 0.016, 5200, 'highpass');
       }
 
       this.bgmStep += 1;
-    }, stepMs);
+    }, 155);
   }
 
   _stopBgmClock() {
@@ -100,40 +131,56 @@ export class RetroAudio {
   }
 
   _createNoiseBuffer() {
-    // Low-rate stepped LFSR-like retro 8-bit noise buffer
-    const length = Math.floor(this.ctx.sampleRate * 0.25);
+    const length = Math.floor(this.ctx.sampleRate * 0.4);
     const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
     let held = 0;
     for (let i = 0; i < length; i++) {
-      if (i % 6 === 0) held = Math.random() > 0.5 ? 1 : -1;
+      if (i % 3 === 0) held = Math.random() * 2 - 1;
       data[i] = held;
     }
     return buffer;
   }
 
-  _steppedTone(type, freqs, stepDuration, gain = 0.065, startDelay = 0) {
+  _synthVoice({ type = 'sawtooth', freq, duration, gain = 0.05, cutoff = 1800, detune = 0, delay = 0 }) {
     if (this.muted || !this.ctx) return;
-    const now = this.ctx.currentTime + startDelay;
+    const now = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const amp = this.ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (detune) osc.detune.setValueAtTime(detune, now);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoff, now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(160, cutoff * 0.35), now + duration);
+
+    amp.gain.setValueAtTime(gain, now);
+    amp.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(filter).connect(amp).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.01);
+  }
+
+  _toneDrop(type, fStart, fEnd, duration, gain = 0.08, delay = 0) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const amp = this.ctx.createGain();
     osc.type = type;
-
-    freqs.forEach((f, i) => {
-      osc.frequency.setValueAtTime(f, now + i * stepDuration);
-    });
-
-    const totalDur = freqs.length * stepDuration;
+    osc.frequency.setValueAtTime(fStart, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(24, fEnd), now + duration);
     amp.gain.setValueAtTime(gain, now);
-    amp.gain.setValueAtTime(gain * 0.6, now + totalDur * 0.7);
-    amp.gain.exponentialRampToValueAtTime(0.001, now + totalDur);
-
+    amp.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(amp).connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + totalDur + 0.01);
+    osc.stop(now + duration + 0.01);
   }
 
-  _noise(duration, gain = 0.07, filterFreq = 1600, filterType = 'bandpass', delay = 0) {
+  _noise(duration, gain = 0.08, filterFreq = 1600, filterType = 'bandpass', delay = 0) {
     if (this.muted || !this.ctx || !this.noiseBuffer) return;
     const now = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
@@ -153,43 +200,77 @@ export class RetroAudio {
   }
 
   bolter() {
-    this._steppedTone('square', [260, 175, 95, 58], 0.018, 0.07);
-    this._noise(0.055, 0.07, 1900, 'bandpass');
+    this._toneDrop('sawtooth', 240, 56, 0.085, 0.075);
+    this._toneDrop('square', 140, 48, 0.07, 0.045);
+    this._noise(0.06, 0.08, 1750, 'bandpass');
+  }
+
+  shotgun() {
+    this._toneDrop('sawtooth', 165, 36, 0.19, 0.11);
+    this._toneDrop('triangle', 110, 32, 0.16, 0.09);
+    this._noise(0.18, 0.12, 950, 'lowpass');
+    this._noise(0.08, 0.08, 2400, 'bandpass', 0.02);
+  }
+
+  sniper() {
+    this._toneDrop('sawtooth', 980, 140, 0.18, 0.085);
+    this._toneDrop('square', 620, 90, 0.16, 0.05);
+    this._noise(0.14, 0.09, 2800, 'highpass');
+  }
+
+  weaponSwap() {
+    this._synthVoice({ type: 'square', freq: 520, duration: 0.04, gain: 0.04, cutoff: 2600 });
+    this._synthVoice({ type: 'square', freq: 740, duration: 0.045, gain: 0.04, cutoff: 2600, delay: 0.045 });
+  }
+
+  grenadeThrow() {
+    this._toneDrop('triangle', 280, 520, 0.09, 0.055);
+  }
+
+  explosion() {
+    this._toneDrop('sawtooth', 120, 26, 0.36, 0.14);
+    this._toneDrop('sine', 95, 24, 0.38, 0.13);
+    this._noise(0.36, 0.14, 520, 'lowpass');
+    this._noise(0.18, 0.09, 1400, 'bandpass', 0.03);
   }
 
   reload() {
-    this._steppedTone('square', [440, 330], 0.035, 0.05, 0);
-    this._steppedTone('square', [523, 784], 0.035, 0.055, 0.09);
+    this._synthVoice({ type: 'square', freq: 440, duration: 0.05, gain: 0.05, cutoff: 1800, delay: 0 });
+    this._synthVoice({ type: 'square', freq: 660, duration: 0.06, gain: 0.055, cutoff: 2200, delay: 0.085 });
   }
 
   dash() {
-    this._steppedTone('square', [240, 360, 520, 680], 0.022, 0.045);
-    this._noise(0.08, 0.05, 1100, 'highpass');
+    this._toneDrop('triangle', 220, 620, 0.11, 0.055);
+    this._noise(0.1, 0.065, 1300, 'highpass');
   }
 
   xenosHit() {
-    this._steppedTone('square', [390, 240, 160], 0.016, 0.05);
+    this._toneDrop('square', 360, 130, 0.055, 0.05);
   }
 
   xenosDie() {
-    this._steppedTone('square', [580, 420, 290, 180, 95], 0.025, 0.065);
-    this._noise(0.09, 0.06, 900, 'lowpass');
+    this._toneDrop('sawtooth', 540, 88, 0.16, 0.07);
+    this._noise(0.1, 0.06, 950, 'lowpass');
   }
 
   acidSpit() {
-    this._steppedTone('triangle', [720, 510, 340], 0.028, 0.06);
+    this._toneDrop('triangle', 740, 260, 0.1, 0.06);
   }
 
   playerHit() {
-    this._steppedTone('square', [160, 110, 82, 55], 0.04, 0.09);
-    this._noise(0.12, 0.08, 600, 'lowpass');
+    this._toneDrop('sawtooth', 160, 44, 0.2, 0.11);
+    this._noise(0.14, 0.09, 550, 'lowpass');
   }
 
   pickup() {
-    this._steppedTone('square', [523, 659, 784, 1046], 0.038, 0.055);
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      this._synthVoice({ type: 'square', freq: f, duration: 0.065, gain: 0.05, cutoff: 2600, delay: idx * 0.045 });
+    });
   }
 
   waveStart() {
-    this._steppedTone('square', [220, 261, 329, 440], 0.055, 0.06);
+    [220, 261.63, 329.63, 440].forEach((f, idx) => {
+      this._synthVoice({ type: 'sawtooth', freq: f, duration: 0.12, gain: 0.055, cutoff: 1600, delay: idx * 0.07 });
+    });
   }
 }

@@ -1,6 +1,6 @@
 import { RetroAudio } from './audio.js';
 import { PixelRenderer, WORLD_W, WORLD_H } from './renderer.js';
-import { GameEngine } from './game.js';
+import { GameEngine, WEAPON_DEFS } from './game.js';
 
 const canvas = document.getElementById('game-canvas');
 const viewportFrame = document.getElementById('viewport-frame');
@@ -8,11 +8,15 @@ const viewportFrame = document.getElementById('viewport-frame');
 const hud = {
   hpText: document.getElementById('hp-text'),
   hpFill: document.getElementById('hp-fill'),
+  weaponLabel: document.getElementById('weapon-label'),
   ammoText: document.getElementById('ammo-text'),
   ammoFill: document.getElementById('ammo-fill'),
   ammoMeter: document.querySelector('.meter-ammo'),
   dashText: document.getElementById('dash-text'),
   dashFill: document.getElementById('dash-fill'),
+  comboBadge: document.getElementById('combo-badge'),
+  comboValue: document.getElementById('combo-value'),
+  comboFill: document.getElementById('combo-fill'),
   waveValue: document.getElementById('wave-value'),
   remainingValue: document.getElementById('remaining-value'),
   scoreValue: document.getElementById('score-value'),
@@ -23,6 +27,10 @@ const hud = {
   finalKills: document.getElementById('final-kills'),
   finalScore: document.getElementById('final-score'),
   finalBest: document.getElementById('final-best'),
+  slotBolterAmmo: document.getElementById('slot-bolter-ammo'),
+  slotShotgunAmmo: document.getElementById('slot-shotgun-ammo'),
+  slotSniperAmmo: document.getElementById('slot-sniper-ammo'),
+  slotGrenadeCount: document.getElementById('slot-grenade-count'),
 };
 
 const overlays = {
@@ -39,18 +47,26 @@ const buttons = {
   bgm: document.getElementById('btn-bgm'),
   mute: document.getElementById('btn-mute'),
   pause: document.getElementById('btn-pause'),
+  grenade: document.getElementById('btn-grenade'),
 };
+
+const weaponSlotButtons = [...document.querySelectorAll('.weapon-slot[data-weapon]')];
 
 const audio = new RetroAudio();
 const renderer = new PixelRenderer(canvas);
 
-// Paint real 8-bit pixel sprites into the HTML Title Screen dossier cards!
-function renderDossierPreviews() {
+// Paint crisp 16-bit pixel sprites into the HTML Dossier and Weapon Dock!
+function renderHtmlSpritePreviews() {
   const map = {
     scout: renderer.sprites.scout.down.frames[0],
     hormagaunt: renderer.sprites.hormagaunt.frames[0],
     termagant: renderer.sprites.termagant.frames[0],
+    genestealer: renderer.sprites.genestealer.frames[0],
     warrior: renderer.sprites.warrior.frames[0],
+    bolter: renderer.sprites.weapons.bolter.e,
+    shotgun: renderer.sprites.weapons.shotgun.e,
+    sniper: renderer.sprites.weapons.sniper.e,
+    grenade: renderer.sprites.grenade,
   };
 
   for (const el of document.querySelectorAll('canvas[data-preview]')) {
@@ -65,7 +81,7 @@ function renderDossierPreviews() {
   }
 }
 
-renderDossierPreviews();
+renderHtmlSpritePreviews();
 
 let hitFlashTimeout = null;
 let bannerTimeout = null;
@@ -74,20 +90,27 @@ function padNumber(num, size) {
   return String(Math.max(0, Math.floor(num))).padStart(size, '0');
 }
 
+function fmtAmmo(slot) {
+  return slot.reserve === Infinity ? `${slot.mag}/INF` : `${slot.mag}/${slot.reserve}`;
+}
+
 function updateHud(state) {
   const p = state.player;
+  const activeSlot = p.arsenal[p.weapon];
   const hpPct = (p.hp / p.maxHp) * 100;
+
   hud.hpText.textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
   hud.hpFill.style.setProperty('--pct', `${hpPct.toFixed(1)}%`);
 
+  hud.weaponLabel.textContent = WEAPON_DEFS[p.weapon].label;
   if (p.reloadTimer > 0) {
     const reloadPct = (1 - p.reloadTimer / p.reloadDuration) * 100;
-    hud.ammoText.textContent = 'RLD';
+    hud.ammoText.textContent = 'RELOAD';
     hud.ammoFill.style.setProperty('--pct', `${reloadPct.toFixed(1)}%`);
     hud.ammoMeter.classList.add('is-reloading');
   } else {
-    const ammoPct = (p.mag / p.maxMag) * 100;
-    hud.ammoText.textContent = `${p.mag}/${p.maxMag}`;
+    const ammoPct = (activeSlot.mag / activeSlot.maxMag) * 100;
+    hud.ammoText.textContent = fmtAmmo(activeSlot);
     hud.ammoFill.style.setProperty('--pct', `${ammoPct.toFixed(1)}%`);
     hud.ammoMeter.classList.remove('is-reloading');
   }
@@ -97,6 +120,26 @@ function updateHud(state) {
     : 100;
   hud.dashText.textContent = p.dashCooldown > 0 ? 'CHG' : 'RDY';
   hud.dashFill.style.setProperty('--pct', `${dashPct.toFixed(1)}%`);
+
+  // Combo streak display
+  hud.comboValue.textContent = `x${state.combo}`;
+  const comboPct = state.comboTimer > 0 ? (state.comboTimer / state.comboMaxTime) * 100 : 0;
+  hud.comboFill.style.setProperty('--pct', `${comboPct.toFixed(1)}%`);
+  hud.comboBadge.classList.toggle('is-hot', state.combo >= 2);
+
+  // Weapon hotbar counts & active highlight
+  hud.slotBolterAmmo.textContent = fmtAmmo(p.arsenal.bolter);
+  hud.slotShotgunAmmo.textContent = fmtAmmo(p.arsenal.shotgun);
+  hud.slotSniperAmmo.textContent = fmtAmmo(p.arsenal.sniper);
+  hud.slotGrenadeCount.textContent = `x${p.grenades}`;
+  buttons.grenade.classList.toggle('is-empty', p.grenades <= 0);
+
+  for (const btn of weaponSlotButtons) {
+    const id = btn.dataset.weapon;
+    const slot = p.arsenal[id];
+    btn.classList.toggle('is-active', p.weapon === id);
+    btn.classList.toggle('is-empty', slot.mag === 0 && slot.reserve === 0);
+  }
 
   const remaining = state.enemies.length + state.spawnQueue.length;
   hud.waveValue.textContent = padNumber(state.wave, 2);
@@ -109,14 +152,14 @@ function showWaveBanner(waveNum) {
   const subtitle = waveNum === 1
     ? 'HORMAGAUNT SWARM'
     : waveNum === 2
-      ? 'TERMAGANTS INBOUND'
-      : 'SYNAPSE WARRIOR ALERT';
+      ? 'GENESTEALERS & TERMAGANTS'
+      : 'SYNAPSE WARRIOR BREACH';
   hud.waveBannerTitle.textContent = `WAVE ${padNumber(waveNum, 2)} - ${subtitle}`;
   hud.waveBanner.hidden = false;
   clearTimeout(bannerTimeout);
   bannerTimeout = setTimeout(() => {
     hud.waveBanner.hidden = true;
-  }, 2200);
+  }, 2400);
 }
 
 function handleModeChange(mode) {
@@ -169,15 +212,24 @@ function updateMousePos(event) {
 
 canvas.addEventListener('pointermove', updateMousePos);
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
   audio.unlock();
   updateMousePos(e);
-  engine.state.mouse.down = true;
+  if (e.button === 0) {
+    engine.state.mouse.down = true;
+  } else if (e.button === 2) {
+    engine.triggerGrenade();
+  }
 });
 
-window.addEventListener('pointerup', () => {
-  engine.state.mouse.down = false;
+window.addEventListener('pointerup', (e) => {
+  if (e.button === 0) engine.state.mouse.down = false;
 });
+
+canvas.addEventListener('wheel', (e) => {
+  if (engine.state.mode !== 'playing') return;
+  e.preventDefault();
+  engine.cycleWeapon(e.deltaY > 0 ? 1 : -1);
+}, { passive: false });
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -201,6 +253,16 @@ window.addEventListener('keydown', (e) => {
     engine.triggerDash();
   } else if (e.code === 'KeyR') {
     engine.triggerReload();
+  } else if (e.code === 'Digit1') {
+    engine.selectWeapon('bolter');
+  } else if (e.code === 'Digit2') {
+    engine.selectWeapon('shotgun');
+  } else if (e.code === 'Digit3') {
+    engine.selectWeapon('sniper');
+  } else if (e.code === 'KeyQ') {
+    engine.cycleWeapon(1);
+  } else if (e.code === 'KeyG') {
+    engine.triggerGrenade();
   } else if (e.code === 'KeyP' || e.code === 'Escape') {
     engine.togglePause();
   } else if (e.code === 'KeyM') {
@@ -222,6 +284,19 @@ window.addEventListener('blur', () => {
   if (engine.state.mode === 'playing') {
     engine.togglePause();
   }
+});
+
+// Weapon dock & UI buttons
+for (const btn of weaponSlotButtons) {
+  btn.addEventListener('click', () => {
+    audio.unlock();
+    engine.selectWeapon(btn.dataset.weapon);
+  });
+}
+
+buttons.grenade.addEventListener('click', () => {
+  audio.unlock();
+  engine.triggerGrenade();
 });
 
 buttons.start.addEventListener('click', () => {

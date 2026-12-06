@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SCOUT PERIMETER // 8-Bit Tyranid Incursion</title>
+  <title>SCOUT PERIMETER // 16-Bit Space Hulk Edition</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -18,7 +18,7 @@
       <div class="hud-group hud-vitals">
         <div class="stat-block">
           <div class="stat-label">
-            <span>HP</span>
+            <span>CARAPACE</span>
             <span id="hp-text">100/100</span>
           </div>
           <div class="meter meter-hp" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -28,10 +28,10 @@
 
         <div class="stat-block">
           <div class="stat-label">
-            <span>BOLTER</span>
-            <span id="ammo-text">24/24</span>
+            <span id="weapon-label">BOLTER</span>
+            <span id="ammo-text">24/INF</span>
           </div>
-          <div class="meter meter-ammo" role="progressbar" aria-label="Ammo" aria-valuemin="0" aria-valuemax="24" aria-valuenow="24">
+          <div class="meter meter-ammo" role="progressbar" aria-label="Magazine" aria-valuemin="0" aria-valuemax="24" aria-valuenow="24">
             <div class="meter-fill" id="ammo-fill" style="--pct: 100%"></div>
           </div>
         </div>
@@ -48,6 +48,10 @@
       </div>
 
       <div class="hud-group hud-telemetry">
+        <div class="combo-badge" id="combo-badge">
+          <span class="combo-value" id="combo-value">x1</span>
+          <div class="combo-bar"><div class="combo-bar-fill" id="combo-fill" style="--pct: 0%"></div></div>
+        </div>
         <div class="readout">
           <span class="readout-label">WAVE</span>
           <strong class="readout-value" id="wave-value">01</strong>
@@ -67,7 +71,7 @@
       </div>
 
       <div class="hud-group hud-actions">
-        <button id="btn-bgm" class="hud-btn" type="button" title="Toggle 8-Bit Music (B)">BGM:ON</button>
+        <button id="btn-bgm" class="hud-btn" type="button" title="Toggle 16-Bit Music (B)">BGM:ON</button>
         <button id="btn-mute" class="hud-btn" type="button" title="Toggle All Audio (M)">SFX:ON</button>
         <button id="btn-pause" class="hud-btn" type="button" title="Pause Game (P)">PAUSE</button>
       </div>
@@ -77,54 +81,61 @@
       <div class="viewport-frame" id="viewport-frame">
         <canvas
           id="game-canvas"
-          width="256"
-          height="144"
-          aria-label="Scout Perimeter 8-bit top-down battlefield"
+          width="384"
+          height="216"
+          aria-label="Scout Perimeter 16-bit top-down battlefield"
         ></canvas>
 
         <div class="wave-banner" id="wave-banner" aria-live="polite" hidden>
-          <span class="wave-banner-kicker">! AUSPEX ALERT !</span>
-          <strong class="wave-banner-title" id="wave-banner-title">WAVE 01 - BREACH</strong>
+          <span class="wave-banner-kicker">! AUSPEX BREACH ALERT !</span>
+          <strong class="wave-banner-title" id="wave-banner-title">WAVE 01 - HORMAGAUNT SWARM</strong>
         </div>
 
         <section class="overlay" id="overlay-title" aria-labelledby="title-heading">
           <div class="panel">
             <div class="title-emblem">
-              <canvas class="sprite-preview sprite-preview-hero" data-preview="scout" width="16" height="16"></canvas>
+              <canvas class="sprite-preview sprite-preview-hero" data-preview="scout" width="20" height="20"></canvas>
               <div>
-                <p class="panel-kicker">IMPERIUM 8-BIT COGITATOR</p>
+                <p class="panel-kicker">IMPERIUM 16-BIT TACTICAL FEED // DECK 09</p>
                 <h1 id="title-heading" class="game-title">SCOUT PERIMETER</h1>
               </div>
             </div>
 
-            <p class="panel-subtitle">PURGE THE TYRANID SWARM ON DECK 09</p>
+            <p class="panel-subtitle">BOLTER, SHOTGUN, STALKER SNIPER &amp; FRAGS VS. HIVE FLEET LEVIATHAN</p>
 
             <div class="dossier-grid">
               <div class="dossier-card">
-                <canvas class="sprite-preview" data-preview="hormagaunt" width="16" height="16"></canvas>
+                <canvas class="sprite-preview" data-preview="hormagaunt" width="18" height="18"></canvas>
                 <div>
                   <strong>HORMAGAUNT</strong>
-                  <small>FAST RUSHER</small>
+                  <small>PACK RUSHER</small>
                 </div>
               </div>
               <div class="dossier-card">
-                <canvas class="sprite-preview" data-preview="termagant" width="16" height="16"></canvas>
+                <canvas class="sprite-preview" data-preview="termagant" width="18" height="18"></canvas>
                 <div>
                   <strong>TERMAGANT</strong>
                   <small>ACID SPITTER</small>
                 </div>
               </div>
               <div class="dossier-card">
-                <canvas class="sprite-preview" data-preview="warrior" width="20" height="20"></canvas>
+                <canvas class="sprite-preview" data-preview="genestealer" width="20" height="20"></canvas>
+                <div>
+                  <strong>GENESTEALER</strong>
+                  <small>FAST FLANKER</small>
+                </div>
+              </div>
+              <div class="dossier-card">
+                <canvas class="sprite-preview" data-preview="warrior" width="26" height="26"></canvas>
                 <div>
                   <strong>WARRIOR</strong>
-                  <small>HEAVY BOSS</small>
+                  <small>SYNAPSE BOSS</small>
                 </div>
               </div>
             </div>
 
             <button id="btn-start" class="primary-btn" type="button">► DEPLOY SCOUT</button>
-            <p class="panel-hint blink-hint">PRESS <kbd>ENTER</kbd> OR CLICK TO START</p>
+            <p class="panel-hint blink-hint">PRESS <kbd>ENTER</kbd> OR CLICK TO BEGIN</p>
           </div>
         </section>
 
@@ -142,7 +153,7 @@
         <section class="overlay" id="overlay-gameover" aria-labelledby="gameover-heading" hidden>
           <div class="panel panel-compact">
             <p class="panel-kicker panel-kicker-danger">SIGNAL LOST // OVERRUN</p>
-            <h2 id="gameover-heading" class="panel-title">GAME OVER</h2>
+            <h2 id="gameover-heading" class="panel-title">SCOUT FALLEN</h2>
 
             <dl class="summary-stats">
               <div>
@@ -163,20 +174,59 @@
               </div>
             </dl>
 
-            <button id="btn-restart" class="primary-btn" type="button">► TRY AGAIN</button>
+            <button id="btn-restart" class="primary-btn" type="button">► REDEPLOY</button>
           </div>
         </section>
       </div>
     </main>
 
-    <footer class="controls-bar" aria-label="Controls">
-      <span><kbd>WASD</kbd> MOVE</span>
-      <span><kbd>MOUSE</kbd> AIM+FIRE</span>
-      <span><kbd>SPACE</kbd> DASH</span>
-      <span><kbd>R</kbd> RELOAD</span>
-      <span><kbd>B</kbd> BGM</span>
-      <span><kbd>M</kbd> MUTE</span>
-      <span><kbd>P</kbd> PAUSE</span>
+    <footer class="tactical-dock" aria-label="Arsenal and Controls">
+      <div class="weapon-dock" role="group" aria-label="Weapons">
+        <button class="weapon-slot is-active" data-weapon="bolter" type="button">
+          <span class="slot-key">1</span>
+          <canvas class="weapon-icon" data-preview="bolter" width="12" height="8"></canvas>
+          <div class="slot-meta">
+            <strong>BOLTER</strong>
+            <small id="slot-bolter-ammo">24/INF</small>
+          </div>
+        </button>
+
+        <button class="weapon-slot" data-weapon="shotgun" type="button">
+          <span class="slot-key">2</span>
+          <canvas class="weapon-icon" data-preview="shotgun" width="12" height="8"></canvas>
+          <div class="slot-meta">
+            <strong>SHOTGUN</strong>
+            <small id="slot-shotgun-ammo">8/24</small>
+          </div>
+        </button>
+
+        <button class="weapon-slot" data-weapon="sniper" type="button">
+          <span class="slot-key">3</span>
+          <canvas class="weapon-icon weapon-icon-wide" data-preview="sniper" width="16" height="8"></canvas>
+          <div class="slot-meta">
+            <strong>SNIPER</strong>
+            <small id="slot-sniper-ammo">6/18</small>
+          </div>
+        </button>
+
+        <button class="weapon-slot weapon-slot-frag" id="btn-grenade" type="button" title="Throw Frag Grenade (G or Right Click)">
+          <span class="slot-key">G</span>
+          <canvas class="weapon-icon weapon-icon-sq" data-preview="grenade" width="7" height="7"></canvas>
+          <div class="slot-meta">
+            <strong>FRAG</strong>
+            <small id="slot-grenade-count">x3</small>
+          </div>
+        </button>
+      </div>
+
+      <div class="controls-legend">
+        <span><kbd>WASD</kbd> MOVE</span>
+        <span><kbd>LMB</kbd> FIRE</span>
+        <span><kbd>RMB</kbd>/<kbd>G</kbd> FRAG</span>
+        <span><kbd>1-3</kbd>/<kbd>Q</kbd> WEAPON</span>
+        <span><kbd>SPACE</kbd> DASH</span>
+        <span><kbd>R</kbd> RELOAD</span>
+      </div>
     </footer>
   </div>
 

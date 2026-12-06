@@ -2,23 +2,87 @@ import { WORLD_W, WORLD_H, WALL_PAD } from './renderer.js';
 
 const HIGH_SCORE_KEY = '40k_scout_perimeter_best';
 
-// 4 symmetrical 24x16 armored Munitorum cover crates on the 256x144 (16x9 tile) deck
+// 4 symmetrical 32x22 armored Munitorum crates on the 384x216 (16x9 x 24px tile) deck
 const OBSTACLES = [
-  { x: 48, y: 34, w: 24, h: 16 },
-  { x: 184, y: 34, w: 24, h: 16 },
-  { x: 48, y: 94, w: 24, h: 16 },
-  { x: 184, y: 94, w: 24, h: 16 },
+  { x: 76, y: 50, w: 32, h: 22 },
+  { x: 276, y: 50, w: 32, h: 22 },
+  { x: 76, y: 144, w: 32, h: 22 },
+  { x: 276, y: 144, w: 32, h: 22 },
 ];
 
-// 4 cardinal 16x16 bio-breach vents aligned flush to the deck perimeter
+// Tactical explosive Promethium barrel spawn slots
+const BARREL_SLOTS = [
+  { x: 128, y: 74 },
+  { x: 256, y: 74 },
+  { x: 128, y: 142 },
+  { x: 256, y: 142 },
+];
+
+// 4 cardinal 24x24 bio-breach pits flush against inner perimeter
 function createSpawnVents() {
   return [
-    { x: 128, y: 24, pulse: 0 },
-    { x: 128, y: 120, pulse: 0 },
-    { x: 24, y: 72, pulse: 0 },
-    { x: 232, y: 72, pulse: 0 },
+    { x: 192, y: 36, pulse: 0 },
+    { x: 192, y: 180, pulse: 0 },
+    { x: 36, y: 108, pulse: 0 },
+    { x: 348, y: 108, pulse: 0 },
   ];
 }
+
+export const WEAPON_DEFS = {
+  bolter: {
+    id: 'bolter',
+    label: 'BOLTER',
+    magSize: 24,
+    startReserve: Infinity,
+    fireRate: 0.13,
+    reloadDuration: 0.95,
+    speed: 290,
+    damage: 24,
+    pellets: 1,
+    spread: 0.05,
+    knockback: 65,
+    pierce: 1,
+    shake: 1.3,
+    casingColor: '#d9a132',
+    bulletKind: 'bolt',
+  },
+  shotgun: {
+    id: 'shotgun',
+    label: 'SHOTGUN',
+    magSize: 8,
+    startReserve: 24,
+    fireRate: 0.44,
+    reloadDuration: 1.1,
+    speed: 265,
+    damage: 17,
+    pellets: 5,
+    spread: 0.34,
+    knockback: 115,
+    pierce: 1,
+    shake: 2.8,
+    casingColor: '#c92039',
+    bulletKind: 'pellet',
+  },
+  sniper: {
+    id: 'sniper',
+    label: 'SNIPER',
+    magSize: 6,
+    startReserve: 18,
+    fireRate: 0.56,
+    reloadDuration: 1.2,
+    speed: 470,
+    damage: 74,
+    pellets: 1,
+    spread: 0.008,
+    knockback: 95,
+    pierce: 4,
+    shake: 2.4,
+    casingColor: '#8fa6c9',
+    bulletKind: 'sniper',
+  },
+};
+
+export const WEAPON_ORDER = ['bolter', 'shotgun', 'sniper'];
 
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -71,7 +135,7 @@ function saveHighScore(score) {
   try {
     localStorage.setItem(HIGH_SCORE_KEY, String(score));
   } catch {
-    // Ignore storage errors in restricted contexts
+    // Ignore storage errors
   }
 }
 
@@ -95,14 +159,20 @@ export class GameEngine {
       score: 0,
       bestScore: loadHighScore(),
       kills: 0,
+      combo: 1,
+      comboTimer: 0,
+      comboMaxTime: 3.4,
+      obstacles: this.obstacles,
       spawnQueue: [],
       spawnTimer: 0,
       waveClearTimer: 0,
       spawnVents: createSpawnVents(),
-      mouse: { x: WORLD_W / 2 + 24, y: WORLD_H / 2, down: false },
+      mouse: { x: WORLD_W / 2 + 32, y: WORLD_H / 2, down: false },
       keys: new Set(),
       player: this._createPlayer(),
       enemies: [],
+      barrels: this._createBarrels(),
+      grenades: [],
       bullets: [],
       particles: [],
       explosions: [],
@@ -112,25 +182,49 @@ export class GameEngine {
     };
   }
 
+  _createBarrels() {
+    return BARREL_SLOTS.map((slot) => ({
+      x: slot.x,
+      y: slot.y,
+      radius: 7,
+      hp: 30,
+      maxHp: 30,
+      hitFlash: 0,
+    }));
+  }
+
   _createPlayer() {
+    const arsenal = {};
+    for (const id of WEAPON_ORDER) {
+      const def = WEAPON_DEFS[id];
+      arsenal[id] = {
+        mag: def.magSize,
+        maxMag: def.magSize,
+        reserve: def.startReserve,
+      };
+    }
+
     return {
       x: WORLD_W / 2,
       y: WORLD_H / 2,
-      radius: 5,
-      speed: 68,
+      radius: 6.5,
+      speed: 96,
       hp: 100,
       maxHp: 100,
-      mag: 24,
-      maxMag: 24,
+      weapon: 'bolter',
+      arsenal,
+      grenades: 3,
+      maxGrenades: 5,
+      grenadeCooldown: 0,
       fireCooldown: 0,
       reloadTimer: 0,
-      reloadDuration: 1.0,
+      reloadDuration: WEAPON_DEFS.bolter.reloadDuration,
       muzzleTimer: 0,
       hitFlash: 0,
       invulnTimer: 0,
       dashTimer: 0,
       dashCooldown: 0,
-      dashCooldownMax: 1.35,
+      dashCooldownMax: 1.3,
       dashVx: 0,
       dashVy: 0,
       dashGhostTimer: 0,
@@ -171,13 +265,68 @@ export class GameEngine {
     }
   }
 
+  selectWeapon(weaponId) {
+    if (this.state.mode !== 'playing') return;
+    if (!WEAPON_DEFS[weaponId]) return;
+    const p = this.state.player;
+    if (p.weapon === weaponId) return;
+
+    p.weapon = weaponId;
+    p.reloadTimer = 0;
+    p.reloadDuration = WEAPON_DEFS[weaponId].reloadDuration;
+    p.fireCooldown = Math.min(p.fireCooldown, 0.08);
+    this.audio.weaponSwap();
+    this._spawnPopup(p.x, p.y - 16, WEAPON_DEFS[weaponId].label, '#8cc4ff');
+    this.hooks.onHudUpdate(this.state);
+  }
+
+  cycleWeapon(dir = 1) {
+    const idx = WEAPON_ORDER.indexOf(this.state.player.weapon);
+    const next = WEAPON_ORDER[(idx + dir + WEAPON_ORDER.length) % WEAPON_ORDER.length];
+    this.selectWeapon(next);
+  }
+
   triggerReload() {
     if (this.state.mode !== 'playing') return;
     const p = this.state.player;
-    if (p.reloadTimer > 0 || p.mag >= p.maxMag) return;
+    const slot = p.arsenal[p.weapon];
+    if (p.reloadTimer > 0 || slot.mag >= slot.maxMag) return;
+    if (slot.reserve <= 0) {
+      this._spawnPopup(p.x, p.y - 16, 'NO AMMO', '#ff475c');
+      return;
+    }
+    p.reloadDuration = WEAPON_DEFS[p.weapon].reloadDuration;
     p.reloadTimer = p.reloadDuration;
     this.audio.reload();
-    this._spawnPopup(p.x, p.y - 12, 'RELOAD', '#ffd54a');
+    this._spawnPopup(p.x, p.y - 16, 'RELOAD', '#ffd447');
+  }
+
+  triggerGrenade() {
+    if (this.state.mode !== 'playing') return;
+    const s = this.state;
+    const p = s.player;
+    if (p.grenades <= 0 || p.grenadeCooldown > 0) return;
+
+    p.grenades -= 1;
+    p.grenadeCooldown = 0.55;
+
+    const dx = s.mouse.x - p.x;
+    const dy = s.mouse.y - p.y;
+    const dist = Math.min(130, Math.hypot(dx, dy));
+    const angle = Math.atan2(dy, dx);
+    const speed = Math.max(70, dist * 1.45);
+
+    s.grenades.push({
+      x: p.x + Math.cos(angle) * 8,
+      y: p.y + Math.sin(angle) * 8,
+      z: 6,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      vz: 88,
+      fuse: 0.78,
+    });
+    this.audio.grenadeThrow();
+    this.hooks.onHudUpdate(s);
   }
 
   triggerDash() {
@@ -193,37 +342,57 @@ export class GameEngine {
       dy = Math.sin(p.aimAngle);
     }
     const len = Math.hypot(dx, dy) || 1;
-    p.dashVx = (dx / len) * 185;
-    p.dashVy = (dy / len) * 185;
+    p.dashVx = (dx / len) * 265;
+    p.dashVy = (dy / len) * 265;
     p.dashTimer = 0.14;
     p.dashCooldown = p.dashCooldownMax;
-    p.invulnTimer = Math.max(p.invulnTimer, 0.24);
+    p.invulnTimer = Math.max(p.invulnTimer, 0.25);
     p.dashGhostTimer = 0;
 
     this.audio.dash();
-    this._spawnParticles(p.x, p.y + 3, '#6cb0ff', 6, 36);
+    this._spawnParticles(p.x, p.y + 4, '#8cc4ff', 8, 52);
   }
 
   _startWave(waveNum) {
-    this.state.wave = waveNum;
-    const total = 6 + waveNum * 3;
+    const s = this.state;
+    s.wave = waveNum;
+
+    // Restock missing Promethium barrels at the start of every new wave!
+    if (waveNum > 1) {
+      for (const slot of BARREL_SLOTS) {
+        const occupied =
+          s.barrels.some((b) => Math.hypot(b.x - slot.x, b.y - slot.y) < 12) ||
+          Math.hypot(s.player.x - slot.x, s.player.y - slot.y) < 20;
+        if (!occupied && Math.random() < 0.7) {
+          s.barrels.push({ x: slot.x, y: slot.y, radius: 7, hp: 30, maxHp: 30, hitFlash: 0 });
+        }
+      }
+      // Resupply special ammo & 1 frag grenade between waves
+      s.player.arsenal.shotgun.reserve = Math.min(48, s.player.arsenal.shotgun.reserve + 8);
+      s.player.arsenal.sniper.reserve = Math.min(36, s.player.arsenal.sniper.reserve + 6);
+      s.player.grenades = Math.min(s.player.maxGrenades, s.player.grenades + 1);
+    }
+
+    const total = 7 + waveNum * 4;
     const queue = [];
 
     for (let i = 0; i < total; i++) {
-      if (waveNum >= 3 && i > 0 && i % 7 === 0) {
+      if (waveNum >= 3 && i > 0 && i % 8 === 0) {
         queue.push('warrior');
-      } else if (waveNum >= 2 && Math.random() < Math.min(0.42, 0.22 + waveNum * 0.04)) {
+      } else if (waveNum >= 2 && i > 0 && i % 5 === 0) {
+        queue.push('genestealer');
+      } else if (waveNum >= 2 && Math.random() < Math.min(0.34, 0.18 + waveNum * 0.03)) {
         queue.push('termagant');
       } else {
         queue.push('hormagaunt');
       }
     }
 
-    this.state.spawnQueue = queue;
-    this.state.spawnTimer = 0.45;
+    s.spawnQueue = queue;
+    s.spawnTimer = 0.45;
     this.audio.waveStart();
     this.hooks.onWaveStart(waveNum);
-    this._spawnPopup(WORLD_W / 2, WORLD_H / 2 - 18, `WAVE ${waveNum}!`, '#ffd54a');
+    this._spawnPopup(WORLD_W / 2, WORLD_H / 2 - 22, `WAVE ${waveNum}!`, '#ffd447');
   }
 
   _getMoveInput() {
@@ -242,22 +411,33 @@ export class GameEngine {
     s.time += dt;
 
     if (s.mode !== 'playing') {
-      // Subtle ambient vent pulsing on title screen
       for (let i = 0; i < s.spawnVents.length; i++) {
-        s.spawnVents[i].pulse = Math.sin(s.time * 2 + i) > 0.7 ? 0.2 : 0;
+        s.spawnVents[i].pulse = Math.sin(s.time * 2.2 + i) > 0.65 ? 0.2 : 0;
       }
       return;
     }
 
-    s.shake = Math.max(0, s.shake - dt * 14);
+    s.shake = Math.max(0, s.shake - dt * 16);
+    if (s.comboTimer > 0) {
+      s.comboTimer -= dt;
+      if (s.comboTimer <= 0) {
+        s.comboTimer = 0;
+        s.combo = 1;
+      }
+    }
+
     for (const vent of s.spawnVents) {
       vent.pulse = Math.max(0, vent.pulse - dt);
+    }
+    for (const barrel of s.barrels) {
+      barrel.hitFlash = Math.max(0, barrel.hitFlash - dt);
     }
 
     this._updatePlayer(dt);
     this._updateSpawning(dt);
     this._updateEnemies(dt);
     this._updateBullets(dt);
+    this._updateGrenades(dt);
     this._updatePickups(dt);
     this._updateEffects(dt);
 
@@ -269,6 +449,7 @@ export class GameEngine {
     const p = s.player;
 
     p.fireCooldown = Math.max(0, p.fireCooldown - dt);
+    p.grenadeCooldown = Math.max(0, p.grenadeCooldown - dt);
     p.muzzleTimer = Math.max(0, p.muzzleTimer - dt);
     p.hitFlash = Math.max(0, p.hitFlash - dt);
     p.invulnTimer = Math.max(0, p.invulnTimer - dt);
@@ -278,7 +459,15 @@ export class GameEngine {
       p.reloadTimer -= dt;
       if (p.reloadTimer <= 0) {
         p.reloadTimer = 0;
-        p.mag = p.maxMag;
+        const slot = p.arsenal[p.weapon];
+        const needed = slot.maxMag - slot.mag;
+        if (slot.reserve === Infinity) {
+          slot.mag = slot.maxMag;
+        } else {
+          const loaded = Math.min(needed, slot.reserve);
+          slot.mag += loaded;
+          slot.reserve -= loaded;
+        }
       }
     }
 
@@ -292,7 +481,7 @@ export class GameEngine {
 
       p.dashGhostTimer -= dt;
       if (p.dashGhostTimer <= 0) {
-        p.dashGhostTimer = 0.032;
+        p.dashGhostTimer = 0.03;
         s.dashGhosts.push({
           x: p.x,
           y: p.y,
@@ -313,47 +502,67 @@ export class GameEngine {
 
     this._constrainEntity(p);
 
+    // Fire active weapon
     if (s.mouse.down && p.fireCooldown <= 0 && p.reloadTimer <= 0) {
-      if (p.mag > 0) {
-        this._fireBolter();
-      } else {
+      const slot = p.arsenal[p.weapon];
+      if (slot.mag > 0) {
+        this._fireActiveWeapon();
+      } else if (slot.reserve > 0) {
         this.triggerReload();
+      } else {
+        // Out of special ammo: auto-switch back to faithful Bolter!
+        this.selectWeapon('bolter');
       }
     }
   }
 
-  _fireBolter() {
+  _fireActiveWeapon() {
     const s = this.state;
     const p = s.player;
-    const spread = (Math.random() - 0.5) * 0.06;
-    const angle = p.aimAngle + spread;
-    const speed = 220;
+    const def = WEAPON_DEFS[p.weapon];
+    const slot = p.arsenal[p.weapon];
 
-    const muzzleX = p.x + Math.cos(p.aimAngle) * 9;
-    const muzzleY = p.y + Math.sin(p.aimAngle) * 9;
+    const muzzleX = p.x + Math.cos(p.aimAngle) * 12;
+    const muzzleY = p.y + Math.sin(p.aimAngle) * 12;
 
-    s.bullets.push({
-      x: muzzleX,
-      y: muzzleY,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      damage: 22,
-      fromPlayer: true,
-      life: 1.4,
-    });
+    for (let i = 0; i < def.pellets; i++) {
+      let angleOffset = (Math.random() - 0.5) * def.spread;
+      if (def.pellets > 1) {
+        const frac = i / (def.pellets - 1) - 0.5;
+        angleOffset = frac * def.spread + (Math.random() - 0.5) * 0.04;
+      }
+      const angle = p.aimAngle + angleOffset;
+      s.bullets.push({
+        x: muzzleX,
+        y: muzzleY,
+        vx: Math.cos(angle) * def.speed,
+        vy: Math.sin(angle) * def.speed,
+        damage: def.damage,
+        knockback: def.knockback,
+        pierce: def.pierce,
+        hitIds: new Set(),
+        kind: def.bulletKind,
+        fromPlayer: true,
+        life: 1.5,
+      });
+    }
 
-    p.mag -= 1;
-    p.fireCooldown = 0.13;
-    p.muzzleTimer = 0.05;
-    s.shake = Math.max(s.shake, 1.2);
-    this.audio.bolter();
+    slot.mag -= 1;
+    p.fireCooldown = def.fireRate;
+    p.muzzleTimer = 0.055;
+    s.shake = Math.max(s.shake, def.shake);
 
-    const perpAngle = p.aimAngle + Math.PI * 0.5;
-    const cx = p.x + Math.cos(perpAngle) * (4 + Math.random() * 4);
-    const cy = p.y + 4 + Math.sin(perpAngle) * (3 + Math.random() * 4);
-    this.renderer.stampCasing(cx, cy);
+    if (p.weapon === 'shotgun') this.audio.shotgun();
+    else if (p.weapon === 'sniper') this.audio.sniper();
+    else this.audio.bolter();
 
-    if (p.mag === 0) {
+    // Eject brass/shell casing onto the floor
+    const perp = p.aimAngle + Math.PI * 0.5;
+    const cx = p.x + Math.cos(perp) * (5 + Math.random() * 5);
+    const cy = p.y + 5 + Math.sin(perp) * (4 + Math.random() * 4);
+    this.renderer.stampCasing(cx, cy, def.casingColor);
+
+    if (slot.mag === 0 && slot.reserve > 0) {
       this.triggerReload();
     }
   }
@@ -363,18 +572,18 @@ export class GameEngine {
 
     if (s.spawnQueue.length > 0) {
       s.spawnTimer -= dt;
-      if (s.spawnTimer <= 0 && s.enemies.length < 22) {
+      if (s.spawnTimer <= 0 && s.enemies.length < 26) {
         const kind = s.spawnQueue.shift();
         this._spawnEnemy(kind);
-        s.spawnTimer = Math.max(0.32, 1.15 - s.wave * 0.08);
+        s.spawnTimer = Math.max(0.3, 1.05 - s.wave * 0.07);
       }
     } else if (s.enemies.length === 0) {
       if (s.waveClearTimer <= 0) {
-        s.waveClearTimer = 1.9;
-        const healed = Math.min(15, s.player.maxHp - s.player.hp);
+        s.waveClearTimer = 2.0;
+        const healed = Math.min(20, s.player.maxHp - s.player.hp);
         s.player.hp += healed;
         if (healed > 0) {
-          this._spawnPopup(s.player.x, s.player.y - 12, `+${Math.round(healed)}HP`, '#4dff88');
+          this._spawnPopup(s.player.x, s.player.y - 16, `+${Math.round(healed)}HP`, '#3df57d');
         }
       } else {
         s.waveClearTimer -= dt;
@@ -389,46 +598,56 @@ export class GameEngine {
     const s = this.state;
     const p = s.player;
 
-    const candidates = s.spawnVents.filter((v) => Math.hypot(v.x - p.x, v.y - p.y) > 48);
+    const candidates = s.spawnVents.filter((v) => Math.hypot(v.x - p.x, v.y - p.y) > 72);
     const pool = candidates.length > 0 ? candidates : s.spawnVents;
     const vent = pool[Math.floor(Math.random() * pool.length)];
-    vent.pulse = 0.75;
+    vent.pulse = 0.8;
 
     const wave = s.wave;
     const templates = {
       hormagaunt: {
-        hp: 24 + Math.floor(wave * 1.5),
-        speed: 38 + Math.min(22, wave * 1.7),
-        radius: 5,
+        hp: 26 + Math.floor(wave * 2),
+        speed: 56 + Math.min(30, wave * 2.4),
+        radius: 6.5,
         contactDamage: 14,
         score: 100,
-        animSpeed: 9,
+        animSpeed: 10,
       },
       termagant: {
-        hp: 34 + wave * 2,
-        speed: 29 + Math.min(15, wave * 1.1),
-        radius: 5,
+        hp: 38 + wave * 3,
+        speed: 44 + Math.min(20, wave * 1.5),
+        radius: 6.5,
         contactDamage: 12,
         score: 160,
-        animSpeed: 7,
+        animSpeed: 8,
         shootCooldown: 1.2 + Math.random() * 0.8,
       },
-      warrior: {
-        hp: 110 + wave * 14,
-        speed: 24 + Math.min(12, wave * 0.8),
+      genestealer: {
+        hp: 58 + wave * 5,
+        speed: 74 + Math.min(28, wave * 2.2),
         radius: 7.5,
-        contactDamage: 24,
-        score: 400,
+        contactDamage: 20,
+        score: 240,
+        animSpeed: 12,
+        weaveSign: Math.random() > 0.5 ? 1 : -1,
+      },
+      warrior: {
+        hp: 155 + wave * 20,
+        speed: 35 + Math.min(16, wave * 1.2),
+        radius: 10,
+        contactDamage: 26,
+        score: 500,
         animSpeed: 6,
-        shootCooldown: 2.0,
+        shootCooldown: 1.9,
       },
     };
 
     const cfg = templates[kind];
     s.enemies.push({
+      id: Math.random().toString(36).slice(2),
       kind,
-      x: vent.x + (Math.random() - 0.5) * 4,
-      y: vent.y + (Math.random() - 0.5) * 4,
+      x: vent.x + (Math.random() - 0.5) * 6,
+      y: vent.y + (Math.random() - 0.5) * 6,
       vx: 0,
       vy: 0,
       hp: cfg.hp,
@@ -440,6 +659,7 @@ export class GameEngine {
       animSpeed: cfg.animSpeed,
       animOffset: Math.random() * 10,
       shootCooldown: cfg.shootCooldown || 0,
+      weaveSign: cfg.weaveSign || 1,
       hitFlash: 0,
       facingLeft: vent.x > p.x,
     });
@@ -456,16 +676,25 @@ export class GameEngine {
       const dx = p.x - e.x;
       const dy = p.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
-      const dirX = dx / dist;
-      const dirY = dy / dist;
+      let dirX = dx / dist;
+      let dirY = dy / dist;
       e.facingLeft = dx < 0;
 
       let moveScale = 1;
       if (e.kind === 'termagant') {
-        if (dist < 52) moveScale = -0.55;
-        else if (dist < 78) moveScale = 0.15;
+        if (dist < 76) moveScale = -0.55;
+        else if (dist < 118) moveScale = 0.15;
+      } else if (e.kind === 'genestealer' && dist > 36) {
+        // Agile Space Hulk flanking weave!
+        const strafe = Math.sin(s.time * 5.5 + e.animOffset) * 0.55 * e.weaveSign;
+        const px = -dirY * strafe;
+        const py = dirX * strafe;
+        const nLen = Math.hypot(dirX + px, dirY + py) || 1;
+        dirX = (dirX + px) / nLen;
+        dirY = (dirY + py) / nLen;
       }
 
+      // Soft swarm separation
       let sepX = 0;
       let sepY = 0;
       for (let j = 0; j < s.enemies.length; j++) {
@@ -477,8 +706,8 @@ export class GameEngine {
         const dSq = sx * sx + sy * sy;
         if (dSq > 0.01 && dSq < minD * minD) {
           const d = Math.sqrt(dSq);
-          sepX += (sx / d) * (minD - d) * 3.5;
-          sepY += (sy / d) * (minD - d) * 3.5;
+          sepX += (sx / d) * (minD - d) * 3.8;
+          sepY += (sy / d) * (minD - d) * 3.8;
         }
       }
 
@@ -489,24 +718,25 @@ export class GameEngine {
 
       this._constrainEntity(e);
 
+      // Ranged bio-attacks
       if (e.kind === 'termagant' || e.kind === 'warrior') {
         e.shootCooldown -= dt;
-        if (e.shootCooldown <= 0 && dist < 145) {
+        if (e.shootCooldown <= 0 && dist < 215) {
           const baseAngle = Math.atan2(dy, dx);
           if (e.kind === 'termagant') {
-            this._fireAcid(e.x, e.y, baseAngle, 94, 13);
-            e.shootCooldown = 1.9 + Math.random() * 0.6;
+            this._fireAcid(e.x, e.y, baseAngle, 132, 13);
+            e.shootCooldown = 1.85 + Math.random() * 0.6;
           } else {
-            this._fireAcid(e.x, e.y, baseAngle - 0.14, 104, 16);
-            this._fireAcid(e.x, e.y, baseAngle + 0.14, 104, 16);
-            e.shootCooldown = 2.4 + Math.random() * 0.6;
+            this._fireAcid(e.x, e.y, baseAngle - 0.16, 148, 16);
+            this._fireAcid(e.x, e.y, baseAngle, 152, 16);
+            this._fireAcid(e.x, e.y, baseAngle + 0.16, 148, 16);
+            e.shootCooldown = 2.35 + Math.random() * 0.6;
           }
           this.audio.acidSpit();
         }
       }
 
-      const touchDist = e.radius + p.radius - 1;
-      if (Math.hypot(p.x - e.x, p.y - e.y) < touchDist) {
+      if (Math.hypot(p.x - e.x, p.y - e.y) < e.radius + p.radius - 1) {
         this._damagePlayer(e.contactDamage);
       }
     }
@@ -520,7 +750,7 @@ export class GameEngine {
       vy: Math.sin(angle) * speed,
       damage,
       fromPlayer: false,
-      life: 2.2,
+      life: 2.3,
     });
   }
 
@@ -541,58 +771,183 @@ export class GameEngine {
         b.y < WALL_PAD ||
         b.y > WORLD_H - WALL_PAD
       ) {
-        this._spawnParticles(b.x, b.y, b.fromPlayer ? '#ffd54a' : '#8fff24', 3, 38);
+        this._spawnParticles(b.x, b.y, b.fromPlayer ? '#ffd447' : '#a8ff33', 4, 48);
         s.bullets.splice(i, 1);
         continue;
       }
 
       let hitWall = false;
       for (const obs of this.obstacles) {
-        if (circleIntersectsRect(b.x, b.y, 1.5, obs)) {
+        if (circleIntersectsRect(b.x, b.y, 1.8, obs)) {
           hitWall = true;
           break;
         }
       }
       if (hitWall) {
-        this._spawnParticles(b.x, b.y, b.fromPlayer ? '#ffd54a' : '#8fff24', 4, 44);
-        this._spawnExplosion(b.x, b.y, 0.14);
+        this._spawnParticles(b.x, b.y, b.fromPlayer ? '#ffd447' : '#a8ff33', 5, 55);
+        this._spawnExplosion(b.x, b.y, 0.16, 0.65);
         s.bullets.splice(i, 1);
         continue;
       }
 
+      // Check explosive Promethium barrels!
       if (b.fromPlayer) {
-        let hitEnemy = false;
-        for (let j = s.enemies.length - 1; j >= 0; j--) {
-          const e = s.enemies[j];
-          if (Math.hypot(b.x - e.x, b.y - e.y) <= e.radius + 2.5) {
-            e.hp -= b.damage;
-            e.hitFlash = 0.08;
-            const len = Math.hypot(b.vx, b.vy) || 1;
-            const kb = e.kind === 'warrior' ? 24 : 58;
-            e.vx += (b.vx / len) * kb;
-            e.vy += (b.vy / len) * kb;
-
-            this._spawnParticles(b.x, b.y, '#e070ff', 4, 50);
-            hitEnemy = true;
-
-            if (e.hp <= 0) {
-              this._killEnemy(j);
+        let hitBarrel = false;
+        for (let bi = s.barrels.length - 1; bi >= 0; bi--) {
+          const barrel = s.barrels[bi];
+          if (Math.hypot(b.x - barrel.x, b.y - barrel.y) <= barrel.radius + 2.5) {
+            barrel.hp -= b.damage;
+            barrel.hitFlash = 0.08;
+            this._spawnParticles(b.x, b.y, '#ff511c', 5, 65);
+            hitBarrel = true;
+            if (barrel.hp <= 0) {
+              this._detonateBarrel(bi);
             } else {
               this.audio.xenosHit();
             }
             break;
           }
         }
-        if (hitEnemy) {
+        if (hitBarrel) {
+          s.bullets.splice(i, 1);
+          continue;
+        }
+
+        // Player shots vs Tyranids (supports Stalker Sniper multi-pierce!)
+        let removeBullet = false;
+        for (let j = s.enemies.length - 1; j >= 0; j--) {
+          const e = s.enemies[j];
+          if (b.hitIds.has(e.id)) continue;
+          if (Math.hypot(b.x - e.x, b.y - e.y) <= e.radius + 3) {
+            b.hitIds.add(e.id);
+            const isCrit = b.kind === 'sniper' && e.kind === 'warrior';
+            const dmg = isCrit ? Math.round(b.damage * 1.35) : b.damage;
+            e.hp -= dmg;
+            e.hitFlash = 0.08;
+
+            const len = Math.hypot(b.vx, b.vy) || 1;
+            const kbScale = e.kind === 'warrior' ? 0.35 : 1;
+            e.vx += (b.vx / len) * (b.knockback || 60) * kbScale;
+            e.vy += (b.vy / len) * (b.knockback || 60) * kbScale;
+
+            const sparkColor = e.kind === 'genestealer' ? '#6284f0' : '#eb8cff';
+            this._spawnParticles(b.x, b.y, sparkColor, 5, 65);
+            if (isCrit) {
+              this._spawnPopup(e.x, e.y - 14, 'CRIT!', '#8fff24');
+            } else if (b.kind === 'sniper' && b.hitIds.size >= 2) {
+              this._spawnPopup(e.x, e.y - 14, 'PIERCE!', '#3df57d');
+            }
+
+            if (e.hp <= 0) {
+              this._killEnemy(j);
+            } else {
+              this.audio.xenosHit();
+            }
+
+            b.pierce -= 1;
+            if (b.pierce <= 0) {
+              removeBullet = true;
+              break;
+            }
+          }
+        }
+        if (removeBullet) {
           s.bullets.splice(i, 1);
         }
       } else {
-        if (Math.hypot(b.x - p.x, b.y - p.y) <= p.radius + 2) {
+        if (Math.hypot(b.x - p.x, b.y - p.y) <= p.radius + 2.5) {
           this._damagePlayer(b.damage);
-          this._spawnParticles(b.x, b.y, '#8fff24', 5, 45);
-          this._spawnExplosion(b.x, b.y, 0.16);
+          this._spawnParticles(b.x, b.y, '#a8ff33', 6, 55);
+          this._spawnExplosion(b.x, b.y, 0.18, 0.75);
           s.bullets.splice(i, 1);
         }
+      }
+    }
+  }
+
+  _updateGrenades(dt) {
+    const s = this.state;
+    for (let i = s.grenades.length - 1; i >= 0; i--) {
+      const g = s.grenades[i];
+      g.fuse -= dt;
+      g.x += g.vx * dt;
+      g.y += g.vy * dt;
+      g.vz -= 290 * dt;
+      g.z += g.vz * dt;
+
+      if (g.z <= 0) {
+        g.z = 0;
+        g.vz = Math.abs(g.vz) * 0.42;
+        g.vx *= 0.62;
+        g.vy *= 0.62;
+      }
+
+      // Bounce cleanly off walls & crates
+      if (g.x < WALL_PAD + 3 || g.x > WORLD_W - WALL_PAD - 3) {
+        g.x = clamp(g.x, WALL_PAD + 3, WORLD_W - WALL_PAD - 3);
+        g.vx *= -0.5;
+      }
+      if (g.y < WALL_PAD + 3 || g.y > WORLD_H - WALL_PAD - 3) {
+        g.y = clamp(g.y, WALL_PAD + 3, WORLD_H - WALL_PAD - 3);
+        g.vy *= -0.5;
+      }
+      for (const obs of this.obstacles) {
+        if (circleIntersectsRect(g.x, g.y, 3, obs)) {
+          g.vx *= -0.5;
+          g.vy *= -0.5;
+        }
+      }
+
+      if (g.fuse <= 0) {
+        const gx = g.x;
+        const gy = g.y;
+        s.grenades.splice(i, 1);
+        this._detonateAoE(gx, gy, 56, 95, 'FRAG!');
+      }
+    }
+  }
+
+  _detonateBarrel(index) {
+    const barrel = this.state.barrels[index];
+    if (!barrel) return;
+    this.state.barrels.splice(index, 1);
+    this._detonateAoE(barrel.x, barrel.y, 64, 120, 'BOOM!');
+  }
+
+  _detonateAoE(x, y, radius, damage, label) {
+    const s = this.state;
+    this.audio.explosion();
+    this.renderer.stampScorch(x, y, Math.round(radius * 0.28));
+    this._spawnExplosion(x, y, 0.36, 2.2);
+    this._spawnExplosion(x - 10, y - 6, 0.28, 1.3);
+    this._spawnExplosion(x + 10, y + 6, 0.3, 1.3);
+    this._spawnParticles(x, y, '#ffd447', 16, 120);
+    this._spawnParticles(x, y, '#ff511c', 14, 95);
+    this._spawnPopup(x, y - 14, label, '#ffd447');
+    s.shake = Math.max(s.shake, 5.5);
+
+    // Damage all Tyranids inside blast radius
+    for (let j = s.enemies.length - 1; j >= 0; j--) {
+      const e = s.enemies[j];
+      const d = Math.hypot(e.x - x, e.y - y);
+      if (d <= radius + e.radius) {
+        const falloff = 1 - (d / (radius + e.radius)) * 0.45;
+        e.hp -= Math.round(damage * falloff);
+        e.hitFlash = 0.12;
+        const push = Math.max(1, d);
+        e.vx += ((e.x - x) / push) * 140;
+        e.vy += ((e.y - y) / push) * 140;
+        if (e.hp <= 0) {
+          this._killEnemy(j);
+        }
+      }
+    }
+
+    // Chain-reaction nearby Promethium barrels!
+    for (let bi = s.barrels.length - 1; bi >= 0; bi--) {
+      const b = s.barrels[bi];
+      if (Math.hypot(b.x - x, b.y - y) <= radius + 8) {
+        this._detonateBarrel(bi);
       }
     }
   }
@@ -602,31 +957,43 @@ export class GameEngine {
     const e = s.enemies[index];
     s.enemies.splice(index, 1);
 
+    // Update combo streak!
+    if (s.comboTimer > 0) {
+      s.combo = Math.min(5, s.combo + 1);
+    } else {
+      s.combo = 1;
+    }
+    s.comboTimer = s.comboMaxTime;
+
+    const gained = e.score * s.combo;
     s.kills += 1;
-    s.score += e.score;
+    s.score += gained;
     if (s.score > s.bestScore) {
       s.bestScore = s.score;
       saveHighScore(s.bestScore);
     }
 
-    const isAcid = e.kind === 'termagant';
-    this.renderer.stampIchor(
-      e.x,
-      e.y,
-      isAcid ? '#389c14' : '#6a228f',
-      isAcid ? '#8fff24' : '#e070ff',
-      e.kind === 'warrior' ? 12 : 6
-    );
-    this._spawnExplosion(e.x, e.y, e.kind === 'warrior' ? 0.28 : 0.2);
-    this._spawnParticles(e.x, e.y, isAcid ? '#8fff24' : '#e070ff', e.kind === 'warrior' ? 12 : 7, 65);
-    this._spawnPopup(e.x, e.y - 8, `+${e.score}`, e.kind === 'warrior' ? '#ffd54a' : '#ffffff');
-    s.shake = Math.max(s.shake, e.kind === 'warrior' ? 3.5 : 1.8);
+    const ichorColors = {
+      hormagaunt: ['#5e1f85', '#b955eb'],
+      termagant: ['#2d7a10', '#a8ff33'],
+      genestealer: ['#1c2b66', '#6284f0'],
+      warrior: ['#6b1448', '#ff475c'],
+    };
+    const [ichorMain, ichorHi] = ichorColors[e.kind] || ichorColors.hormagaunt;
+
+    this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, e.kind === 'warrior' ? 14 : 8);
+    this._spawnExplosion(e.x, e.y, e.kind === 'warrior' ? 0.34 : 0.24, e.kind === 'warrior' ? 1.6 : 1.0);
+    this._spawnParticles(e.x, e.y, ichorHi, e.kind === 'warrior' ? 14 : 8, 85);
+
+    const scoreLabel = s.combo >= 3 ? `+${gained} X${s.combo}` : `+${gained}`;
+    this._spawnPopup(e.x, e.y - 10, scoreLabel, s.combo >= 3 || e.kind === 'warrior' ? '#ffd447' : '#f4f8ff');
+    s.shake = Math.max(s.shake, e.kind === 'warrior' ? 4.0 : 2.0);
     this.audio.xenosDie();
 
     const lowHp = s.player.hp < 55;
-    if (e.kind === 'warrior' || Math.random() < (lowHp ? 0.22 : 0.15)) {
-      const type = (lowHp && Math.random() < 0.72) || Math.random() < 0.5 ? 'medkit' : 'ammo';
-      s.pickups.push({ x: e.x, y: e.y, type, life: 12 });
+    if (e.kind === 'warrior' || Math.random() < (lowHp ? 0.26 : 0.18)) {
+      const type = (lowHp && Math.random() < 0.68) || Math.random() < 0.45 ? 'medkit' : 'ammo';
+      s.pickups.push({ x: e.x, y: e.y, type, life: 13 });
     }
   }
 
@@ -638,11 +1005,13 @@ export class GameEngine {
     p.hp = Math.max(0, p.hp - amount);
     p.hitFlash = 0.14;
     p.invulnTimer = 0.55;
-    s.shake = Math.max(s.shake, 4.0);
+    s.combo = 1;
+    s.comboTimer = 0;
+    s.shake = Math.max(s.shake, 4.5);
 
     this.audio.playerHit();
     this.hooks.onPlayerHit();
-    this._spawnParticles(p.x, p.y, '#ff334b', 8, 58);
+    this._spawnParticles(p.x, p.y, '#ff475c', 10, 72);
 
     if (p.hp <= 0) {
       s.mode = 'gameover';
@@ -668,22 +1037,25 @@ export class GameEngine {
       const dy = p.y - item.y;
       const dist = Math.hypot(dx, dy);
 
-      if (dist < 24 && dist > 0.1) {
-        item.x += (dx / dist) * 65 * dt;
-        item.y += (dy / dist) * 65 * dt;
+      if (dist < 34 && dist > 0.1) {
+        item.x += (dx / dist) * 95 * dt;
+        item.y += (dy / dist) * 95 * dt;
       }
 
-      if (dist < p.radius + 5) {
+      if (dist < p.radius + 7) {
         if (item.type === 'medkit') {
           p.hp = Math.min(p.maxHp, p.hp + 25);
-          this._spawnParticles(p.x, p.y, '#4dff88', 6, 42);
-          this._spawnPopup(p.x, p.y - 10, '+25HP', '#4dff88');
+          this._spawnParticles(p.x, p.y, '#3df57d', 8, 55);
+          this._spawnPopup(p.x, p.y - 14, '+25HP', '#3df57d');
         } else {
-          p.mag = p.maxMag;
+          p.arsenal.bolter.mag = p.arsenal.bolter.maxMag;
+          p.arsenal.shotgun.reserve = Math.min(48, p.arsenal.shotgun.reserve + 12);
+          p.arsenal.sniper.reserve = Math.min(36, p.arsenal.sniper.reserve + 8);
+          p.grenades = Math.min(p.maxGrenades, p.grenades + 1);
           p.reloadTimer = 0;
-          s.score += 50;
-          this._spawnParticles(p.x, p.y, '#ffd54a', 6, 42);
-          this._spawnPopup(p.x, p.y - 10, 'AMMO!', '#ffd54a');
+          s.score += 100;
+          this._spawnParticles(p.x, p.y, '#ffd447', 8, 55);
+          this._spawnPopup(p.x, p.y - 14, 'RESUPPLY!', '#ffd447');
         }
         this.audio.pickup();
         s.pickups.splice(i, 1);
@@ -711,7 +1083,7 @@ export class GameEngine {
 
     for (let i = s.popups.length - 1; i >= 0; i--) {
       const pop = s.popups[i];
-      pop.y -= 16 * dt;
+      pop.y -= 20 * dt;
       pop.life -= dt;
       if (pop.life <= 0) s.popups.splice(i, 1);
     }
@@ -723,12 +1095,12 @@ export class GameEngine {
     }
   }
 
-  _spawnExplosion(x, y, duration = 0.2) {
-    this.state.explosions.push({ x, y, life: duration, maxLife: duration });
+  _spawnExplosion(x, y, duration = 0.25, scale = 1.0) {
+    this.state.explosions.push({ x, y, life: duration, maxLife: duration, scale });
   }
 
-  _spawnPopup(x, y, text, color = '#ffffff') {
-    this.state.popups.push({ x, y, text, color, life: 0.65 });
+  _spawnPopup(x, y, text, color = '#f4f8ff') {
+    this.state.popups.push({ x, y, text, color, life: 0.72 });
   }
 
   _spawnParticles(x, y, color, count, speed) {
@@ -741,8 +1113,8 @@ export class GameEngine {
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
         color,
-        size: Math.random() > 0.55 ? 2 : 1,
-        life: 0.16 + Math.random() * 0.2,
+        size: Math.random() > 0.5 ? 2 : 1,
+        life: 0.18 + Math.random() * 0.24,
       });
     }
   }
@@ -752,6 +1124,18 @@ export class GameEngine {
     entity.y = clamp(entity.y, WALL_PAD + entity.radius, WORLD_H - WALL_PAD - entity.radius);
     for (const obs of this.obstacles) {
       resolveCircleRect(entity, obs);
+    }
+    for (const barrel of this.state.barrels) {
+      const dx = entity.x - barrel.x;
+      const dy = entity.y - barrel.y;
+      const minD = entity.radius + barrel.radius;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > 0.001 && dSq < minD * minD) {
+        const d = Math.sqrt(dSq);
+        const push = minD - d;
+        entity.x += (dx / d) * push;
+        entity.y += (dy / d) * push;
+      }
     }
   }
 }
