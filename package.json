@@ -1,0 +1,14 @@
+{
+  "name": "40k-scout-tyranids",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Retro top-down pixel-art shooter: Space Marine Scout vs. Tyranids",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

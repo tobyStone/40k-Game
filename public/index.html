@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCOUT PERIMETER // Tyranid Incursion</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="cabinet">
+    <header class="hud" aria-label="Scout Tactical HUD">
+      <div class="hud-group hud-vitals">
+        <div class="stat-block">
+          <div class="stat-label">
+            <span>CARAPACE</span>
+            <span id="hp-text">100/100</span>
+          </div>
+          <div class="meter meter-hp" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div class="meter-fill" id="hp-fill" style="--pct: 100%"></div>
+          </div>
+        </div>
+
+        <div class="stat-block">
+          <div class="stat-label">
+            <span>BOLTER</span>
+            <span id="ammo-text">24/24</span>
+          </div>
+          <div class="meter meter-ammo" role="progressbar" aria-label="Ammo" aria-valuemin="0" aria-valuemax="24" aria-valuenow="24">
+            <div class="meter-fill" id="ammo-fill" style="--pct: 100%"></div>
+          </div>
+        </div>
+
+        <div class="stat-block stat-dash">
+          <div class="stat-label">
+            <span>DASH</span>
+            <span id="dash-text">READY</span>
+          </div>
+          <div class="meter meter-dash" role="progressbar" aria-label="Dash Charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div class="meter-fill" id="dash-fill" style="--pct: 100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-telemetry">
+        <div class="readout">
+          <span class="readout-label">WAVE</span>
+          <strong class="readout-value" id="wave-value">01</strong>
+        </div>
+        <div class="readout">
+          <span class="readout-label">XENOS</span>
+          <strong class="readout-value readout-alert" id="remaining-value">00</strong>
+        </div>
+        <div class="readout">
+          <span class="readout-label">SCORE</span>
+          <strong class="readout-value" id="score-value">00000</strong>
+        </div>
+        <div class="readout">
+          <span class="readout-label">BEST</span>
+          <strong class="readout-value readout-gold" id="best-value">00000</strong>
+        </div>
+      </div>
+
+      <div class="hud-group hud-actions">
+        <button id="btn-mute" class="hud-btn" type="button" title="Toggle Sound (M)">SFX: ON</button>
+        <button id="btn-pause" class="hud-btn" type="button" title="Pause Game (P)">PAUSE</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <div class="viewport-frame" id="viewport-frame">
+        <canvas
+          id="game-canvas"
+          width="320"
+          height="180"
+          aria-label="Scout Perimeter top-down battlefield"
+        ></canvas>
+
+        <div class="wave-banner" id="wave-banner" aria-live="polite" hidden>
+          <span class="wave-banner-kicker">AUSPEX ALERT</span>
+          <strong class="wave-banner-title" id="wave-banner-title">WAVE 01 // BREACH DETECTED</strong>
+        </div>
+
+        <section class="overlay" id="overlay-title" aria-labelledby="title-heading">
+          <div class="panel">
+            <p class="panel-kicker">IMPERIUM OUTPOST // COGITATOR FEED 40K-09</p>
+            <h1 id="title-heading" class="game-title">SCOUT PERIMETER</h1>
+            <p class="panel-subtitle">Hold the forward deck against the Tyranid swarm.</p>
+
+            <div class="dossier-grid">
+              <div class="dossier-card">
+                <span class="dot dot-gaunt"></span>
+                <div>
+                  <strong>HORMAGAUNT</strong>
+                  <small>Fast melee rusher</small>
+                </div>
+              </div>
+              <div class="dossier-card">
+                <span class="dot dot-termagant"></span>
+                <div>
+                  <strong>TERMAGANT</strong>
+                  <small>Acid bio-spitter</small>
+                </div>
+              </div>
+              <div class="dossier-card">
+                <span class="dot dot-warrior"></span>
+                <div>
+                  <strong>WARRIOR</strong>
+                  <small>Armored synapse threat</small>
+                </div>
+              </div>
+            </div>
+
+            <button id="btn-start" class="primary-btn" type="button">DEPLOY SCOUT</button>
+            <p class="panel-hint">Click inside the arena or press <kbd>Enter</kbd> to deploy</p>
+          </div>
+        </section>
+
+        <section class="overlay" id="overlay-pause" aria-labelledby="pause-heading" hidden>
+          <div class="panel panel-compact">
+            <p class="panel-kicker">TACTICAL STANDBY</p>
+            <h2 id="pause-heading" class="panel-title">PAUSED</h2>
+            <div class="button-row">
+              <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+              <button id="btn-restart-pause" class="secondary-btn" type="button">REDEPLOY</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="overlay" id="overlay-gameover" aria-labelledby="gameover-heading" hidden>
+          <div class="panel panel-compact">
+            <p class="panel-kicker panel-kicker-danger">SIGNAL LOST // OVERRUN</p>
+            <h2 id="gameover-heading" class="panel-title">SCOUT FALLEN</h2>
+
+            <dl class="summary-stats">
+              <div>
+                <dt>WAVE REACHED</dt>
+                <dd id="final-wave">01</dd>
+              </div>
+              <div>
+                <dt>XENOS PURGED</dt>
+                <dd id="final-kills">0</dd>
+              </div>
+              <div>
+                <dt>FINAL SCORE</dt>
+                <dd id="final-score">00000</dd>
+              </div>
+              <div>
+                <dt>HIGH SCORE</dt>
+                <dd id="final-best">00000</dd>
+              </div>
+            </dl>
+
+            <button id="btn-restart" class="primary-btn" type="button">REDEPLOY SCOUT</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="controls-bar" aria-label="Controls">
+      <span><kbd>WASD</kbd> / <kbd>ARROWS</kbd> Move</span>
+      <span><kbd>MOUSE</kbd> Aim &amp; Fire</span>
+      <span><kbd>SPACE</kbd> / <kbd>SHIFT</kbd> Combat Dash</span>
+      <span><kbd>R</kbd> Reload</span>
+      <span><kbd>P</kbd> Pause</span>
+      <span><kbd>M</kbd> Mute</span>
+    </footer>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

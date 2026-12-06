@@ -1,0 +1,10 @@
+# Dependencies & local tooling
+node_modules/
+.vercel/
+.env
+.env.*
+
+# Logs & OS clutter
+*.log
+.DS_Store
+Thumbs.db
