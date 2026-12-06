@@ -36,12 +36,36 @@ const buttons = {
   resume: document.getElementById('btn-resume'),
   restart: document.getElementById('btn-restart'),
   restartPause: document.getElementById('btn-restart-pause'),
+  bgm: document.getElementById('btn-bgm'),
   mute: document.getElementById('btn-mute'),
   pause: document.getElementById('btn-pause'),
 };
 
 const audio = new RetroAudio();
 const renderer = new PixelRenderer(canvas);
+
+// Paint real 8-bit pixel sprites into the HTML Title Screen dossier cards!
+function renderDossierPreviews() {
+  const map = {
+    scout: renderer.sprites.scout.down.frames[0],
+    hormagaunt: renderer.sprites.hormagaunt.frames[0],
+    termagant: renderer.sprites.termagant.frames[0],
+    warrior: renderer.sprites.warrior.frames[0],
+  };
+
+  for (const el of document.querySelectorAll('canvas[data-preview]')) {
+    const sprite = map[el.dataset.preview];
+    if (!sprite) continue;
+    const ctx = el.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, el.width, el.height);
+    const ox = Math.floor((el.width - sprite.width) / 2);
+    const oy = Math.floor((el.height - sprite.height) / 2);
+    ctx.drawImage(sprite, ox, oy);
+  }
+}
+
+renderDossierPreviews();
 
 let hitFlashTimeout = null;
 let bannerTimeout = null;
@@ -58,7 +82,7 @@ function updateHud(state) {
 
   if (p.reloadTimer > 0) {
     const reloadPct = (1 - p.reloadTimer / p.reloadDuration) * 100;
-    hud.ammoText.textContent = 'RELOAD';
+    hud.ammoText.textContent = 'RLD';
     hud.ammoFill.style.setProperty('--pct', `${reloadPct.toFixed(1)}%`);
     hud.ammoMeter.classList.add('is-reloading');
   } else {
@@ -71,7 +95,7 @@ function updateHud(state) {
   const dashPct = p.dashCooldown > 0
     ? (1 - p.dashCooldown / p.dashCooldownMax) * 100
     : 100;
-  hud.dashText.textContent = p.dashCooldown > 0 ? 'CHARGE' : 'READY';
+  hud.dashText.textContent = p.dashCooldown > 0 ? 'CHG' : 'RDY';
   hud.dashFill.style.setProperty('--pct', `${dashPct.toFixed(1)}%`);
 
   const remaining = state.enemies.length + state.spawnQueue.length;
@@ -85,9 +109,9 @@ function showWaveBanner(waveNum) {
   const subtitle = waveNum === 1
     ? 'HORMAGAUNT SWARM'
     : waveNum === 2
-      ? 'TERMAGANTS DETECTED'
-      : 'SYNAPSE WARRIOR INBOUND';
-  hud.waveBannerTitle.textContent = `WAVE ${padNumber(waveNum, 2)} // ${subtitle}`;
+      ? 'TERMAGANTS INBOUND'
+      : 'SYNAPSE WARRIOR ALERT';
+  hud.waveBannerTitle.textContent = `WAVE ${padNumber(waveNum, 2)} - ${subtitle}`;
   hud.waveBanner.hidden = false;
   clearTimeout(bannerTimeout);
   bannerTimeout = setTimeout(() => {
@@ -100,7 +124,7 @@ function handleModeChange(mode) {
   overlays.pause.hidden = mode !== 'paused';
   overlays.gameover.hidden = mode !== 'gameover';
   viewportFrame.classList.toggle('is-playing', mode === 'playing');
-  buttons.pause.textContent = mode === 'paused' ? 'RESUME' : 'PAUSE';
+  buttons.pause.textContent = mode === 'paused' ? 'PLAY' : 'PAUSE';
 
   if (mode === 'gameover') {
     const s = engine.state;
@@ -130,7 +154,6 @@ const engine = new GameEngine({
   },
 });
 
-// Initial HUD hydration
 updateHud(engine.state);
 handleModeChange('title');
 
@@ -158,6 +181,14 @@ window.addEventListener('pointerup', () => {
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+function syncBgmButton(enabled) {
+  buttons.bgm.textContent = enabled ? 'BGM:ON' : 'BGM:OFF';
+}
+
+function syncMuteButton(muted) {
+  buttons.mute.textContent = muted ? 'SFX:OFF' : 'SFX:ON';
+}
+
 window.addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
     e.preventDefault();
@@ -173,8 +204,9 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyP' || e.code === 'Escape') {
     engine.togglePause();
   } else if (e.code === 'KeyM') {
-    const muted = audio.toggleMute();
-    buttons.mute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
+    syncMuteButton(audio.toggleMute());
+  } else if (e.code === 'KeyB') {
+    syncBgmButton(audio.toggleBgm());
   } else if (e.code === 'Enter' && (engine.state.mode === 'title' || engine.state.mode === 'gameover')) {
     engine.startNewGame();
   }
@@ -192,7 +224,6 @@ window.addEventListener('blur', () => {
   }
 });
 
-// UI Buttons
 buttons.start.addEventListener('click', () => {
   audio.unlock();
   engine.startNewGame();
@@ -218,9 +249,13 @@ buttons.pause.addEventListener('click', () => {
   engine.togglePause();
 });
 
+buttons.bgm.addEventListener('click', () => {
+  audio.unlock();
+  syncBgmButton(audio.toggleBgm());
+});
+
 buttons.mute.addEventListener('click', () => {
-  const muted = audio.toggleMute();
-  buttons.mute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
+  syncMuteButton(audio.toggleMute());
 });
 
 // ---------- MAIN ANIMATION LOOP ----------
