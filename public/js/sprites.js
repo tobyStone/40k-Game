@@ -638,6 +638,21 @@ const AMMO_CRATE = [
   '.KKKKKKKKKKK.',
 ];
 
+// 11x11 Collectable Tyranid Xenos Skull (violet chitin crest, ivory skull, hollow sockets, fangs)
+const TYRANID_SKULL = [
+  '...KKKKK...',
+  '..KMmPmMK..',
+  '.KPqqqqqPK.',
+  '.KqqqqqqqK.',
+  '.KqKKqKKqK.',
+  '.KqqqKqqqK.',
+  '..KqqNqqK..',
+  '..KqKqKqK..',
+  '...KqNqK...',
+  '....KKK....',
+  '...........',
+];
+
 // 14x18 Explosive Promethium Fuel Barrel (shoot to detonate!)
 const BARREL = [
   '...KKKKKKKK...',
@@ -1052,7 +1067,7 @@ export const RAW_SPRITES = {
   TERMAGANT_0, TERMAGANT_1,
   STEALER_0, STEALER_1,
   WARRIOR_0, WARRIOR_1,
-  MEDKIT, AMMO_CRATE, BARREL, GRENADE,
+  MEDKIT, AMMO_CRATE, TYRANID_SKULL, BARREL, GRENADE,
   MUZZLE_FLASH, ACID_0, ACID_1,
   BOOM_0, BOOM_1, BOOM_2, BOOM_3, BOOM_4,
   TILE_FLOOR_A, TILE_FLOOR_B, TILE_GRATE,
@@ -1097,6 +1112,7 @@ export function createSpriteSheet() {
     warrior: bakeAnim([WARRIOR_0, WARRIOR_1]),
     medkit: bakeSprite(MEDKIT),
     ammo: bakeSprite(AMMO_CRATE),
+    skull: bakeSprite(TYRANID_SKULL),
     barrel: bakeSprite(BARREL),
     barrelFlash: bakeSprite(BARREL, '#fff8e6'),
     grenade: bakeSprite(GRENADE),

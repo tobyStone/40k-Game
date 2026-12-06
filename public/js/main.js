@@ -19,12 +19,16 @@ const hud = {
   comboFill: document.getElementById('combo-fill'),
   waveValue: document.getElementById('wave-value'),
   remainingValue: document.getElementById('remaining-value'),
+  creditsValue: document.getElementById('credits-value'),
+  skullsValue: document.getElementById('skulls-value'),
   scoreValue: document.getElementById('score-value'),
   bestValue: document.getElementById('best-value'),
   waveBanner: document.getElementById('wave-banner'),
   waveBannerTitle: document.getElementById('wave-banner-title'),
   finalWave: document.getElementById('final-wave'),
   finalKills: document.getElementById('final-kills'),
+  finalCredits: document.getElementById('final-credits'),
+  finalSkulls: document.getElementById('final-skulls'),
   finalScore: document.getElementById('final-score'),
   finalBest: document.getElementById('final-best'),
   slotBolterAmmo: document.getElementById('slot-bolter-ammo'),
@@ -67,6 +71,7 @@ function renderHtmlSpritePreviews() {
     shotgun: renderer.sprites.weapons.shotgun.e,
     sniper: renderer.sprites.weapons.sniper.e,
     grenade: renderer.sprites.grenade,
+    skull: renderer.sprites.skull,
   };
 
   for (const el of document.querySelectorAll('canvas[data-preview]')) {
@@ -144,6 +149,8 @@ function updateHud(state) {
   const remaining = state.enemies.length + state.spawnQueue.length;
   hud.waveValue.textContent = padNumber(state.wave, 2);
   hud.remainingValue.textContent = padNumber(remaining, 2);
+  hud.creditsValue.textContent = String(state.credits);
+  hud.skullsValue.textContent = String(state.skulls);
   hud.scoreValue.textContent = padNumber(state.score, 5);
   hud.bestValue.textContent = padNumber(state.bestScore, 5);
 }
@@ -173,6 +180,8 @@ function handleModeChange(mode) {
     const s = engine.state;
     hud.finalWave.textContent = padNumber(s.wave, 2);
     hud.finalKills.textContent = String(s.kills);
+    hud.finalCredits.textContent = String(s.credits);
+    hud.finalSkulls.textContent = String(s.skulls);
     hud.finalScore.textContent = padNumber(s.score, 5);
     hud.finalBest.textContent = padNumber(s.bestScore, 5);
   }

@@ -159,6 +159,8 @@ export class GameEngine {
       score: 0,
       bestScore: loadHighScore(),
       kills: 0,
+      credits: 0,
+      skulls: 0,
       combo: 1,
       comboTimer: 0,
       comboMaxTime: 3.4,
@@ -1042,6 +1044,7 @@ export class GameEngine {
 
     const gained = e.score * s.combo;
     s.kills += 1;
+    s.credits += 20;
     s.score += gained;
     if (s.score > s.bestScore) {
       s.bestScore = s.score;
@@ -1061,14 +1064,29 @@ export class GameEngine {
     this._spawnParticles(e.x, e.y, ichorHi, e.kind === 'warrior' ? 14 : 8, 85);
 
     const scoreLabel = s.combo >= 3 ? `+${gained} X${s.combo}` : `+${gained}`;
-    this._spawnPopup(e.x, e.y - 10, scoreLabel, s.combo >= 3 || e.kind === 'warrior' ? '#ffd447' : '#f4f8ff');
+    this._spawnPopup(e.x, e.y - 12, scoreLabel, s.combo >= 3 || e.kind === 'warrior' ? '#ffd447' : '#f4f8ff');
+    this._spawnPopup(e.x, e.y - 4, '+20CR', '#f5c747');
     s.shake = Math.max(s.shake, e.kind === 'warrior' ? 4.0 : 2.0);
     this.audio.xenosDie();
+
+    // 55% chance to drop a physical Tyranid Skull that the player must collect manually
+    const droppedSkull = Math.random() < 0.55;
+    if (droppedSkull) {
+      const sx = clamp(e.x + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_W - WALL_PAD - 8);
+      const sy = clamp(e.y + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_H - WALL_PAD - 8);
+      s.pickups.push({ x: sx, y: sy, type: 'skull', life: 20 });
+    }
 
     const lowHp = s.player.hp < 130;
     if (e.kind === 'warrior' || Math.random() < (lowHp ? 0.26 : 0.18)) {
       const type = (lowHp && Math.random() < 0.68) || Math.random() < 0.45 ? 'medkit' : 'ammo';
-      s.pickups.push({ x: e.x, y: e.y, type, life: 13 });
+      const ox = droppedSkull ? 8 : 0;
+      s.pickups.push({
+        x: clamp(e.x + ox, WALL_PAD + 8, WORLD_W - WALL_PAD - 8),
+        y: clamp(e.y, WALL_PAD + 8, WORLD_H - WALL_PAD - 8),
+        type,
+        life: 13,
+      });
     }
   }
 
@@ -1113,16 +1131,25 @@ export class GameEngine {
       const dy = p.y - item.y;
       const dist = Math.hypot(dx, dy);
 
-      if (dist < 34 && dist > 0.1) {
+      // Med-stims and ammo lightly magnetize when nearby; Tyranid skulls must be walked over directly
+      if (item.type !== 'skull' && dist < 34 && dist > 0.1) {
         item.x += (dx / dist) * 95 * dt;
         item.y += (dy / dist) * 95 * dt;
       }
 
-      if (dist < p.radius + 7) {
+      const collectRadius = item.type === 'skull' ? p.radius + 6 : p.radius + 7;
+      if (dist < collectRadius) {
         if (item.type === 'medkit') {
           p.hp = Math.min(p.maxHp, p.hp + 50);
           this._spawnParticles(p.x, p.y, '#3df57d', 8, 55);
           this._spawnPopup(p.x, p.y - 14, '+50HP', '#3df57d');
+          this.audio.pickup();
+        } else if (item.type === 'skull') {
+          s.skulls += 1;
+          this._spawnParticles(p.x, p.y, '#f2e4c4', 8, 55);
+          this._spawnParticles(p.x, p.y, '#eb8cff', 4, 42);
+          this._spawnPopup(p.x, p.y - 14, '+1 SKULL!', '#f2e4c4');
+          this.audio.skullPickup();
         } else {
           p.arsenal.bolter.mag = p.arsenal.bolter.maxMag;
           p.arsenal.shotgun.reserve = Math.min(48, p.arsenal.shotgun.reserve + 12);
@@ -1132,8 +1159,8 @@ export class GameEngine {
           s.score += 100;
           this._spawnParticles(p.x, p.y, '#ffd447', 8, 55);
           this._spawnPopup(p.x, p.y - 14, 'RESUPPLY!', '#ffd447');
+          this.audio.pickup();
         }
-        this.audio.pickup();
         s.pickups.splice(i, 1);
       }
     }

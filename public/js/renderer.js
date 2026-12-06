@@ -273,14 +273,27 @@ export class PixelRenderer {
       this._drawLaserSight(ctx, state);
     }
 
-    // 5. Pickups (bobbing 16-bit Med-Stims & Munitorum Ammo Crates)
+    // 5. Pickups (bobbing 16-bit Med-Stims, Ammo Crates, and Tyranid Skulls)
     for (const item of state.pickups) {
+      // Classic 16-bit expiry blink during final 3 seconds
+      if (item.life < 3 && (Math.floor(state.time * 16) & 1) === 0) continue;
+
       const bob = Math.round(Math.sin(state.time * 6 + item.x) * 1.3);
-      const sprite = item.type === 'medkit' ? this.sprites.medkit : this.sprites.ammo;
+      const sprite = item.type === 'medkit'
+        ? this.sprites.medkit
+        : item.type === 'skull'
+          ? this.sprites.skull
+          : this.sprites.ammo;
       const ix = Math.round(item.x);
       const iy = Math.round(item.y);
-      this._drawPixelShadow(ctx, ix, iy + 5, 10);
+      this._drawPixelShadow(ctx, ix, iy + 5, item.type === 'skull' ? 8 : 10);
       ctx.drawImage(sprite, ix - (sprite.width >> 1), iy - (sprite.height >> 1) + bob);
+
+      // Subtle gleaming sparkle on dropped Tyranid skulls so they stand out clearly
+      if (item.type === 'skull' && ((Math.floor(state.time * 6 + item.x) % 4) === 0)) {
+        ctx.fillStyle = '#f4f8ff';
+        ctx.fillRect(ix + 3, iy - 5 + bob, 1, 1);
+      }
     }
 
     // 6. Combat dash 16-bit cyan afterimage ghosts
