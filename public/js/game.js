@@ -209,8 +209,8 @@ export class GameEngine {
       y: WORLD_H / 2,
       radius: 6.5,
       speed: 96,
-      hp: 100,
-      maxHp: 100,
+      hp: 250,
+      maxHp: 250,
       weapon: 'bolter',
       arsenal,
       grenades: 3,
@@ -436,6 +436,7 @@ export class GameEngine {
     this._updatePlayer(dt);
     this._updateSpawning(dt);
     this._updateEnemies(dt);
+    this._resolveActorCollisions();
     this._updateBullets(dt);
     this._updateGrenades(dt);
     this._updatePickups(dt);
@@ -580,7 +581,7 @@ export class GameEngine {
     } else if (s.enemies.length === 0) {
       if (s.waveClearTimer <= 0) {
         s.waveClearTimer = 2.0;
-        const healed = Math.min(20, s.player.maxHp - s.player.hp);
+        const healed = Math.min(40, s.player.maxHp - s.player.hp);
         s.player.hp += healed;
         if (healed > 0) {
           this._spawnPopup(s.player.x, s.player.y - 16, `+${Math.round(healed)}HP`, '#3df57d');
@@ -736,8 +737,82 @@ export class GameEngine {
         }
       }
 
-      if (Math.hypot(p.x - e.x, p.y - e.y) < e.radius + p.radius - 1) {
-        this._damagePlayer(e.contactDamage);
+      // Melee strike when right at personal contact distance
+      if (Math.hypot(p.x - e.x, p.y - e.y) <= e.radius + p.radius + 2.5) {
+        const hitLanded = this._damagePlayer(e.contactDamage);
+        if (hitLanded) {
+          const pushDist = Math.hypot(e.x - p.x, e.y - p.y) || 1;
+          e.vx += ((e.x - p.x) / pushDist) * 85;
+          e.vy += ((e.y - p.y) / pushDist) * 85;
+        }
+      }
+    }
+  }
+
+  _resolveActorCollisions() {
+    const s = this.state;
+    const p = s.player;
+    const enemies = s.enemies;
+
+    // Two solver passes prevent crowded swarms from ever pushing an enemy inside the player
+    for (let pass = 0; pass < 2; pass++) {
+      // 1. Solid enemy-vs-enemy separation
+      for (let i = 0; i < enemies.length; i++) {
+        const a = enemies[i];
+        for (let j = i + 1; j < enemies.length; j++) {
+          const b = enemies[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const minD = a.radius + b.radius;
+          const dSq = dx * dx + dy * dy;
+          if (dSq < minD * minD) {
+            const d = Math.sqrt(dSq);
+            const nx = d > 0.001 ? dx / d : Math.cos(a.animOffset);
+            const ny = d > 0.001 ? dy / d : Math.sin(a.animOffset);
+            const halfPush = (minD - d) * 0.5;
+            a.x -= nx * halfPush;
+            a.y -= ny * halfPush;
+            b.x += nx * halfPush;
+            b.y += ny * halfPush;
+            this._constrainEntity(a);
+            this._constrainEntity(b);
+          }
+        }
+      }
+
+      // 2. Solid enemy-vs-player non-overlap (dash allows brief tactical slip-through)
+      if (p.dashTimer <= 0) {
+        for (let i = 0; i < enemies.length; i++) {
+          const e = enemies[i];
+          const minD = e.radius + p.radius + 2;
+          let dx = e.x - p.x;
+          let dy = e.y - p.y;
+          let dSq = dx * dx + dy * dy;
+          if (dSq < minD * minD) {
+            let d = Math.sqrt(dSq);
+            const nx = d > 0.001 ? dx / d : Math.cos(e.animOffset);
+            const ny = d > 0.001 ? dy / d : Math.sin(e.animOffset);
+            const overlap = minD - d;
+
+            // Push enemy cleanly outside player space first
+            e.x += nx * overlap;
+            e.y += ny * overlap;
+            this._constrainEntity(e);
+
+            // If enemy was pinned against a wall/crate, push player out of remaining overlap
+            dx = e.x - p.x;
+            dy = e.y - p.y;
+            d = Math.hypot(dx, dy);
+            if (d < minD) {
+              const rem = minD - d;
+              const rnx = d > 0.001 ? dx / d : nx;
+              const rny = d > 0.001 ? dy / d : ny;
+              p.x -= rnx * rem;
+              p.y -= rny * rem;
+              this._constrainEntity(p);
+            }
+          }
+        }
       }
     }
   }
@@ -990,7 +1065,7 @@ export class GameEngine {
     s.shake = Math.max(s.shake, e.kind === 'warrior' ? 4.0 : 2.0);
     this.audio.xenosDie();
 
-    const lowHp = s.player.hp < 55;
+    const lowHp = s.player.hp < 130;
     if (e.kind === 'warrior' || Math.random() < (lowHp ? 0.26 : 0.18)) {
       const type = (lowHp && Math.random() < 0.68) || Math.random() < 0.45 ? 'medkit' : 'ammo';
       s.pickups.push({ x: e.x, y: e.y, type, life: 13 });
@@ -1000,7 +1075,7 @@ export class GameEngine {
   _damagePlayer(amount) {
     const s = this.state;
     const p = s.player;
-    if (p.invulnTimer > 0 || s.mode !== 'playing') return;
+    if (p.invulnTimer > 0 || s.mode !== 'playing') return false;
 
     p.hp = Math.max(0, p.hp - amount);
     p.hitFlash = 0.14;
@@ -1019,6 +1094,7 @@ export class GameEngine {
       this.hooks.onHudUpdate(s);
       this.hooks.onModeChange('gameover');
     }
+    return true;
   }
 
   _updatePickups(dt) {
@@ -1044,9 +1120,9 @@ export class GameEngine {
 
       if (dist < p.radius + 7) {
         if (item.type === 'medkit') {
-          p.hp = Math.min(p.maxHp, p.hp + 25);
+          p.hp = Math.min(p.maxHp, p.hp + 50);
           this._spawnParticles(p.x, p.y, '#3df57d', 8, 55);
-          this._spawnPopup(p.x, p.y - 14, '+25HP', '#3df57d');
+          this._spawnPopup(p.x, p.y - 14, '+50HP', '#3df57d');
         } else {
           p.arsenal.bolter.mag = p.arsenal.bolter.maxMag;
           p.arsenal.shotgun.reserve = Math.min(48, p.arsenal.shotgun.reserve + 12);
