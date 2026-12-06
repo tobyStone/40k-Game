@@ -1,6 +1,6 @@
 import { RetroAudio } from './audio.js';
 import { PixelRenderer, WORLD_W, WORLD_H } from './renderer.js';
-import { GameEngine, WEAPON_DEFS } from './game.js';
+import { GameEngine, WEAPON_DEFS, UPGRADE_DEFS } from './game.js';
 
 const canvas = document.getElementById('game-canvas');
 const viewportFrame = document.getElementById('viewport-frame');
@@ -31,6 +31,9 @@ const hud = {
   finalSkulls: document.getElementById('final-skulls'),
   finalScore: document.getElementById('final-score'),
   finalBest: document.getElementById('final-best'),
+  armouryCredits: document.getElementById('armoury-credits'),
+  armourySkulls: document.getElementById('armoury-skulls'),
+  armouryList: document.getElementById('armoury-list'),
   slotBolterAmmo: document.getElementById('slot-bolter-ammo'),
   slotShotgunAmmo: document.getElementById('slot-shotgun-ammo'),
   slotSniperAmmo: document.getElementById('slot-sniper-ammo'),
@@ -41,10 +44,16 @@ const overlays = {
   title: document.getElementById('overlay-title'),
   pause: document.getElementById('overlay-pause'),
   gameover: document.getElementById('overlay-gameover'),
+  armoury: document.getElementById('overlay-armoury'),
+  employment: document.getElementById('overlay-employment'),
 };
 
 const buttons = {
   start: document.getElementById('btn-start'),
+  gloriaTitle: document.getElementById('btn-gloria-title'),
+  gloriaDeath: document.getElementById('btn-gloria-death'),
+  armouryClose: document.getElementById('btn-armoury-close'),
+  employmentClose: document.getElementById('btn-employment-close'),
   resume: document.getElementById('btn-resume'),
   restart: document.getElementById('btn-restart'),
   restartPause: document.getElementById('btn-restart-pause'),
@@ -169,10 +178,64 @@ function showWaveBanner(waveNum) {
   }, 2400);
 }
 
+function renderArmouryShop(state) {
+  hud.armouryCredits.textContent = String(state.credits);
+  hud.armourySkulls.textContent = String(state.skulls);
+  hud.armouryList.innerHTML = '';
+
+  for (const def of UPGRADE_DEFS) {
+    const rank = state.upgrades[def.id] || 0;
+    const maxed = rank >= def.maxRank;
+    const crCost = maxed ? 0 : def.creditCosts[rank];
+    const skCost = maxed ? 0 : def.skullCosts[rank];
+    const canAfford = !maxed && state.credits >= crCost && state.skulls >= skCost;
+
+    const card = document.createElement('div');
+    card.className = 'upgrade-card';
+
+    const pips = Array.from({ length: def.maxRank }, (_, i) =>
+      `<span class="rank-pip${i < rank ? ' is-filled' : ''}"></span>`
+    ).join('');
+
+    const costText = maxed
+      ? 'MAX RANK'
+      : skCost > 0
+        ? `${crCost} CR + ${skCost} SKULL${skCost > 1 ? 'S' : ''}`
+        : `${crCost} CR`;
+
+    card.innerHTML = `
+      <div>
+        <strong>${def.name}</strong>
+        <small>${def.desc}</small>
+        <div class="upgrade-ranks">${pips}</div>
+      </div>
+      <div class="upgrade-footer">
+        <span class="upgrade-cost">${costText}</span>
+        <button class="upgrade-buy-btn" type="button" data-upgrade="${def.id}" ${canAfford ? '' : 'disabled'}>
+          ${maxed ? 'MAXED' : 'UPGRADE'}
+        </button>
+      </div>
+    `;
+    hud.armouryList.appendChild(card);
+  }
+}
+
+function handleShipModalChange(modal) {
+  overlays.armoury.hidden = modal !== 'armoury';
+  overlays.employment.hidden = modal !== 'employment';
+  if (modal === 'armoury') {
+    renderArmouryShop(engine.state);
+  }
+}
+
 function handleModeChange(mode) {
   overlays.title.hidden = mode !== 'title';
   overlays.pause.hidden = mode !== 'paused';
   overlays.gameover.hidden = mode !== 'gameover';
+  if (mode !== 'ship') {
+    overlays.armoury.hidden = true;
+    overlays.employment.hidden = true;
+  }
   viewportFrame.classList.toggle('is-playing', mode === 'playing');
   buttons.pause.textContent = mode === 'paused' ? 'PLAY' : 'PAUSE';
 
@@ -203,6 +266,7 @@ const engine = new GameEngine({
     onWaveStart: showWaveBanner,
     onPlayerHit: handlePlayerHit,
     onModeChange: handleModeChange,
+    onShipModalChange: handleShipModalChange,
   },
 });
 
@@ -223,6 +287,12 @@ canvas.addEventListener('pointermove', updateMousePos);
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
   updateMousePos(e);
+  if (engine.state.mode === 'ship') {
+    if (e.button === 0 && engine.state.activeShipZone && !engine.state.shipModal) {
+      engine.interactShipZone();
+    }
+    return;
+  }
   if (e.button === 0) {
     engine.state.mouse.down = true;
   } else if (e.button === 2) {
@@ -258,7 +328,11 @@ window.addEventListener('keydown', (e) => {
   audio.unlock();
   engine.state.keys.add(e.code);
 
-  if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+  if (e.code === 'KeyE' && engine.state.mode === 'ship') {
+    engine.interactShipZone();
+  } else if (e.code === 'Escape' && engine.state.mode === 'ship' && engine.state.shipModal) {
+    engine.closeShipModal();
+  } else if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
     engine.triggerDash();
   } else if (e.code === 'KeyR') {
     engine.triggerReload();
@@ -278,8 +352,12 @@ window.addEventListener('keydown', (e) => {
     syncMuteButton(audio.toggleMute());
   } else if (e.code === 'KeyB') {
     syncBgmButton(audio.toggleBgm());
-  } else if (e.code === 'Enter' && (engine.state.mode === 'title' || engine.state.mode === 'gameover')) {
-    engine.startNewGame();
+  } else if (e.code === 'Enter') {
+    if (engine.state.mode === 'title' || engine.state.mode === 'gameover') {
+      engine.startNewGame();
+    } else if (engine.state.mode === 'ship' && !engine.state.shipModal) {
+      engine.interactShipZone();
+    }
   }
 });
 
@@ -311,6 +389,31 @@ buttons.grenade.addEventListener('click', () => {
 buttons.start.addEventListener('click', () => {
   audio.unlock();
   engine.startNewGame();
+});
+
+buttons.gloriaTitle.addEventListener('click', () => {
+  audio.unlock();
+  engine.enterGloriaShip();
+});
+
+buttons.gloriaDeath.addEventListener('click', () => {
+  audio.unlock();
+  engine.enterGloriaShip();
+});
+
+buttons.armouryClose.addEventListener('click', () => {
+  engine.closeShipModal();
+});
+
+buttons.employmentClose.addEventListener('click', () => {
+  engine.closeShipModal();
+});
+
+hud.armouryList.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-upgrade]');
+  if (!btn) return;
+  audio.unlock();
+  engine.purchaseUpgrade(btn.dataset.upgrade);
 });
 
 buttons.resume.addEventListener('click', () => {

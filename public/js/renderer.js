@@ -4,8 +4,10 @@ export const TILE_SIZE = 24;
 export const WORLD_W = 384; // 16 tiles wide (exact 5x integer scale on 1080p!)
 export const WORLD_H = 216; // 9 tiles tall
 export const WALL_PAD = 24;
+export const SHIP_W = 768;  // 32 tiles wide — wide Gloria-X cruiser hub deck!
+export const SHIP_H = 216;  // 9 tiles tall
 
-// Full compact 3x5 pixel bitmap font for crisp 16-bit floating combat popups
+// Full compact 3x5 pixel bitmap font for crisp 16-bit floating combat & ship popups
 const PIXEL_FONT = {
   '0': ['111', '101', '101', '101', '111'],
   '1': ['010', '110', '010', '010', '111'],
@@ -20,6 +22,11 @@ const PIXEL_FONT = {
   '+': ['000', '010', '111', '010', '000'],
   '-': ['000', '000', '111', '000', '000'],
   '!': ['010', '010', '010', '000', '010'],
+  '[': ['110', '100', '100', '100', '110'],
+  ']': ['011', '001', '001', '001', '011'],
+  '<': ['001', '010', '100', '010', '001'],
+  '>': ['100', '010', '001', '010', '100'],
+  ':': ['000', '010', '000', '010', '000'],
   'A': ['010', '101', '111', '101', '101'],
   'B': ['110', '101', '110', '101', '110'],
   'C': ['011', '100', '100', '100', '011'],
@@ -29,12 +36,14 @@ const PIXEL_FONT = {
   'G': ['011', '100', '101', '101', '011'],
   'H': ['101', '101', '111', '101', '101'],
   'I': ['111', '010', '010', '010', '111'],
+  'J': ['001', '001', '001', '101', '010'],
   'K': ['101', '101', '110', '101', '101'],
   'L': ['100', '100', '100', '100', '111'],
   'M': ['101', '111', '101', '101', '101'],
   'N': ['110', '101', '101', '101', '101'],
   'O': ['111', '101', '101', '101', '111'],
   'P': ['111', '101', '111', '100', '100'],
+  'Q': ['111', '101', '101', '111', '001'],
   'R': ['110', '101', '110', '101', '101'],
   'S': ['011', '100', '010', '001', '110'],
   'T': ['111', '010', '010', '010', '010'],
@@ -43,6 +52,7 @@ const PIXEL_FONT = {
   'W': ['101', '101', '101', '111', '101'],
   'X': ['101', '101', '010', '101', '101'],
   'Y': ['101', '101', '010', '010', '010'],
+  'Z': ['111', '001', '010', '100', '111'],
   ' ': ['000', '000', '000', '000', '000'],
 };
 
@@ -89,6 +99,14 @@ export class PixelRenderer {
     this.decalLayer = makeLayer(WORLD_W, WORLD_H);
     this.decalCtx = this.decalLayer.getContext('2d');
     this.decalCtx.imageSmoothingEnabled = false;
+
+    this.shipFloorLayer = makeLayer(SHIP_W, SHIP_H);
+    this.stars = Array.from({ length: 70 }, (_, idx) => ({
+      x: (idx * 73) % SHIP_W,
+      y: 2 + ((idx * 17) % 16),
+      speed: 3 + (idx % 3) * 3,
+      color: idx % 5 === 0 ? '#ffd447' : idx % 3 === 0 ? '#8cc4ff' : '#f4f8ff',
+    }));
 
     this.grateCoords = [];
 
@@ -179,6 +197,103 @@ export class PixelRenderer {
     this.clearDecals();
   }
 
+  bakeGloriaShip(shipObstacles) {
+    const ctx = this.shipFloorLayer.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, SHIP_W, SHIP_H);
+
+    const cols = SHIP_W / TILE_SIZE; // 32 tiles wide!
+    const rows = SHIP_H / TILE_SIZE; // 9 tiles tall
+    const { floorA, floorB, grate, wallTop, wallBottom, wallSide, shipWindow, crate } = this.sprites.tiles;
+
+    // 1. Lay 32x9 wide cruiser deck with space viewport windows along top bulkhead
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = c * TILE_SIZE;
+        const y = r * TILE_SIZE;
+        if (r === 0) {
+          const isWindow = c >= 2 && c <= cols - 3 && (c % 2 === 0);
+          ctx.drawImage(isWindow ? shipWindow : wallTop, x, y);
+        } else if (r === rows - 1) {
+          ctx.drawImage(wallBottom, x, y);
+        } else if (c === 0 || c === cols - 1) {
+          ctx.drawImage(wallSide, x, y);
+        } else {
+          const isGrate = (r === 2 || r === 6) && (c === 2 || c === 9 || c === 22 || c === 29);
+          ctx.drawImage(isGrate ? grate : (((r + c) & 1) === 0 ? floorA : floorB), x, y);
+        }
+      }
+    }
+
+    // 2. Wing divider bulkhead pillars (wide open central corridor rows 3..6)
+    for (const divX of [252, 504]) {
+      ctx.fillStyle = '#080910';
+      ctx.fillRect(divX, 24, 12, 42);
+      ctx.fillRect(divX, 150, 12, 42);
+      ctx.fillStyle = '#3a4b66';
+      ctx.fillRect(divX + 1, 25, 10, 40);
+      ctx.fillRect(divX + 1, 151, 10, 40);
+      ctx.fillStyle = '#5a6f91';
+      ctx.fillRect(divX + 2, 26, 8, 2);
+      ctx.fillRect(divX + 2, 152, 8, 2);
+      ctx.fillStyle = '#f5c747';
+      ctx.fillRect(divX + 2, 62, 8, 2);
+      ctx.fillRect(divX + 2, 150, 8, 2);
+    }
+
+    // 3. Central golden-trimmed Imperial command walkway runner across the full ship
+    ctx.fillStyle = 'rgba(245, 199, 71, 0.22)';
+    ctx.fillRect(36, 114, SHIP_W - 72, 2);
+    ctx.fillRect(36, 136, SHIP_W - 72, 2);
+    ctx.fillStyle = 'rgba(42, 66, 105, 0.35)';
+    ctx.fillRect(36, 116, SHIP_W - 72, 20);
+
+    // 4. Wing floor accent mats + deck stenciling
+    // Left Wing: ARMOURY (Mechanicus crimson trim)
+    ctx.fillStyle = 'rgba(201, 32, 57, 0.28)';
+    ctx.fillRect(72, 52, 120, 62);
+    ctx.strokeStyle = '#c92039';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(72.5, 52.5, 119, 61);
+    this._drawPixelText(ctx, 'ARMOURY', 132, 40, '#ff475c');
+
+    // Center Bay: DEPLOYMENT ZONE (Emerald & Gold launch deck)
+    ctx.fillStyle = 'rgba(61, 245, 125, 0.12)';
+    ctx.fillRect(320, 48, 128, 86);
+    ctx.strokeStyle = '#3df57d';
+    ctx.strokeRect(320.5, 48.5, 127, 85);
+    this._drawPixelText(ctx, 'DEPLOYMENT ZONE', 384, 38, '#3df57d');
+    this._drawPixelText(ctx, '< ARMOURY', 298, 123, '#ff8c9a');
+    this._drawPixelText(ctx, 'EMPLOYMENT >', 474, 123, '#8cc4ff');
+
+    // Right Wing: EMPLOYMENT (Administratum cobalt & brass trim)
+    ctx.fillStyle = 'rgba(61, 124, 240, 0.22)';
+    ctx.fillRect(576, 52, 120, 62);
+    ctx.strokeStyle = '#6284f0';
+    ctx.strokeRect(576.5, 52.5, 119, 61);
+    this._drawPixelText(ctx, 'EMPLOYMENT', 636, 40, '#8cc4ff');
+
+    // 5. Central Drop-Pod Launch Platform
+    ctx.drawImage(this.sprites.ship.dropPad, 384 - 20, 88 - 14);
+
+    // 6. Ship furniture / obstacles (crates, armoury counter, employment desk)
+    for (const obs of shipObstacles) {
+      if (obs.visual === 'armoury') {
+        ctx.fillStyle = '#080910';
+        ctx.fillRect(obs.x + 2, obs.y + obs.h, obs.w, 3);
+        ctx.drawImage(this.sprites.ship.armouryBench, obs.x, obs.y);
+      } else if (obs.visual === 'employment') {
+        ctx.fillStyle = '#080910';
+        ctx.fillRect(obs.x + 2, obs.y + obs.h, obs.w, 3);
+        ctx.drawImage(this.sprites.ship.employDesk, obs.x, obs.y);
+      } else if (obs.visual === 'crate') {
+        ctx.fillStyle = '#080910';
+        ctx.fillRect(obs.x + 3, obs.y + obs.h, obs.w - 1, 3);
+        ctx.drawImage(crate, obs.x, obs.y);
+      }
+    }
+  }
+
   clearDecals() {
     this.decalCtx.clearRect(0, 0, WORLD_W, WORLD_H);
   }
@@ -234,6 +349,11 @@ export class PixelRenderer {
   }
 
   render(state) {
+    if (state.mode === 'ship') {
+      this._renderGloriaShip(state);
+      return;
+    }
+
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
 
@@ -377,6 +497,133 @@ export class PixelRenderer {
     if (state.mode === 'playing') {
       this._drawReticle(ctx, state);
     }
+  }
+
+  _renderGloriaShip(state) {
+    const ctx = this.ctx;
+    ctx.imageSmoothingEnabled = false;
+
+    const camX = Math.round(state.cameraX || 0);
+
+    // 1. Deep space backdrop + live scrolling parallax starfield behind hull windows
+    ctx.fillStyle = '#050712';
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    for (const star of this.stars) {
+      const sx = ((star.x - state.time * star.speed - camX * 0.35) % WORLD_W + WORLD_W) % WORLD_W;
+      ctx.fillStyle = star.color;
+      ctx.fillRect(Math.round(sx), star.y, 1, 1);
+    }
+
+    ctx.save();
+    ctx.translate(-camX, 0);
+
+    // 2. Wide 768x216 cruiser deck
+    ctx.drawImage(this.shipFloorLayer, 0, 0);
+
+    // 3. Animated NPCs standing behind their terminals
+    const bobA = (Math.floor(state.time * 2.5) & 1) ? -1 : 0;
+    const bobB = (Math.floor(state.time * 2.1 + 1) & 1) ? -1 : 0;
+    ctx.drawImage(this.sprites.ship.armourer, 132 - 9, 55 - 10 + bobA);
+    ctx.drawImage(this.sprites.ship.officer, 636 - 9, 55 - 10 + bobB);
+
+    // 4. Interactive glowing floor rings on all 3 stations
+    for (const zone of state.shipZones) {
+      const active = state.activeShipZone && state.activeShipZone.id === zone.id;
+      const pulse = 0.55 + Math.sin(state.time * 5) * 0.25;
+      ctx.strokeStyle = active ? '#ffd447' : zone.color;
+      ctx.globalAlpha = active ? 0.95 : pulse * 0.6;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(
+        Math.round(zone.x - zone.rx) + 0.5,
+        Math.round(zone.y - zone.ry) + 0.5,
+        zone.rx * 2,
+        zone.ry * 2
+      );
+      ctx.globalAlpha = 1;
+    }
+
+    // 5. Dash ghosts inside ship
+    for (const ghost of state.dashGhosts) {
+      const sprite = this.sprites.scout[ghost.facing].flash[0];
+      ctx.save();
+      ctx.globalAlpha = ghost.alpha * 0.4;
+      this._drawSprite(ctx, sprite, ghost.x, ghost.y, ghost.flip);
+      ctx.restore();
+    }
+
+    // 6. Space Marine Scout (holstered peaceful walk around Gloria-X)
+    const p = state.player;
+    const px = Math.round(p.x);
+    const py = Math.round(p.y);
+    this._drawPixelShadow(ctx, px, py + 8, 12);
+    const frameIdx = p.moving ? (Math.floor(state.time * 9) & 1) : 0;
+    const facing = p.lastFacing || 'down';
+    const sprite = this.sprites.scout[facing].frames[frameIdx];
+    this._drawSprite(ctx, sprite, px, py, facing === 'side' && p.lastFlip);
+
+    // 7. Ambient 16-bit additive ship lighting (Drop Pad glow, Armoury forge glow, Cogitator glow)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.55 + Math.sin(state.time * 3.5) * 0.15;
+    this._stampGlow(ctx, this.glows.green, 384, 88);
+    ctx.globalAlpha = 0.5;
+    this._stampGlow(ctx, this.glows.red, 132, 74);
+    ctx.globalAlpha = 0.45;
+    this._stampGlow(ctx, this.glows.blue, 636, 74);
+    ctx.restore();
+
+    // 8. Floating [E] interaction prompt above active station
+    if (state.activeShipZone) {
+      const z = state.activeShipZone;
+      const promptY = Math.round(z.y - z.ry - 14 + Math.sin(state.time * 6) * 1.5);
+      const text = `[E] ${z.prompt}`;
+      const boxW = text.length * 4 + 10;
+      const bx = Math.round(z.x - boxW / 2);
+      ctx.fillStyle = '#080910';
+      ctx.fillRect(bx - 1, promptY - 3, boxW + 2, 11);
+      ctx.fillStyle = '#182033';
+      ctx.fillRect(bx, promptY - 2, boxW, 9);
+      ctx.strokeStyle = '#ffd447';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, promptY - 1.5, boxW - 1, 8);
+      this._drawPixelText(ctx, text, Math.round(z.x), promptY, '#ffd447');
+    }
+
+    // Floating ship popups (e.g., UPGRADE PURCHASED!)
+    for (const pop of state.popups) {
+      this._drawPixelText(ctx, pop.text, Math.round(pop.x), Math.round(pop.y), pop.color);
+    }
+
+    ctx.restore();
+
+    // 9. Crisp top-center 16-bit GLORIA-X Deck Locator Bar (unscrolled screen-space)
+    const barW = 148;
+    const barX = (WORLD_W - barW) >> 1;
+    const barY = 5;
+    ctx.fillStyle = 'rgba(8, 9, 16, 0.88)';
+    ctx.fillRect(barX - 2, barY - 1, barW + 4, 15);
+    ctx.strokeStyle = '#f5c747';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX - 1.5, barY - 0.5, barW + 3, 14);
+    this._drawPixelText(ctx, 'GLORIA-X CRUISER', WORLD_W >> 1, barY + 1, '#ffd447');
+
+    // Mini ship progress track showing Scout's horizontal position across the wide deck
+    const trackX = barX + 6;
+    const trackW = barW - 12;
+    const trackY = barY + 9;
+    ctx.fillStyle = '#263247';
+    ctx.fillRect(trackX, trackY, trackW, 2);
+    // Wing markers: Armoury (red), Deploy (green), Employment (blue)
+    ctx.fillStyle = '#ff475c';
+    ctx.fillRect(trackX + Math.round((132 / SHIP_W) * trackW) - 2, trackY - 1, 4, 4);
+    ctx.fillStyle = '#3df57d';
+    ctx.fillRect(trackX + Math.round((384 / SHIP_W) * trackW) - 2, trackY - 1, 4, 4);
+    ctx.fillStyle = '#6284f0';
+    ctx.fillRect(trackX + Math.round((636 / SHIP_W) * trackW) - 2, trackY - 1, 4, 4);
+    // Live Scout blip
+    const blipX = trackX + Math.round((p.x / SHIP_W) * trackW);
+    ctx.fillStyle = '#f4f8ff';
+    ctx.fillRect(blipX - 1, trackY - 1, 3, 4);
   }
 
   _renderLightingPass(ctx, state, alarmOn, beaconXs) {

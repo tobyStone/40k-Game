@@ -1,6 +1,7 @@
-import { WORLD_W, WORLD_H, WALL_PAD } from './renderer.js';
+import { WORLD_W, WORLD_H, WALL_PAD, SHIP_W, SHIP_H } from './renderer.js';
 
 const HIGH_SCORE_KEY = '40k_scout_perimeter_best';
+const SAVE_PROFILE_KEY = '40k_scout_gloria_profile_v1';
 
 // 4 symmetrical 32x22 armored Munitorum crates on the 384x216 (16x9 x 24px tile) deck
 const OBSTACLES = [
@@ -8,6 +9,60 @@ const OBSTACLES = [
   { x: 276, y: 50, w: 32, h: 22 },
   { x: 76, y: 144, w: 32, h: 22 },
   { x: 276, y: 144, w: 32, h: 22 },
+];
+
+// Wide Gloria-X Cruiser Hub obstacles (dividers, Armoury counter, Employment desk, supply crates)
+const SHIP_OBSTACLES = [
+  { x: 252, y: 24, w: 12, h: 42 },
+  { x: 252, y: 150, w: 12, h: 42 },
+  { x: 504, y: 24, w: 12, h: 42 },
+  { x: 504, y: 150, w: 12, h: 42 },
+  { x: 116, y: 66, w: 32, h: 18, visual: 'armoury' },
+  { x: 620, y: 66, w: 32, h: 18, visual: 'employment' },
+  { x: 116, y: 162, w: 32, h: 22, visual: 'crate' },
+  { x: 620, y: 162, w: 32, h: 22, visual: 'crate' },
+];
+
+// Interactive zones aboard Gloria-X
+const SHIP_ZONES = [
+  { id: 'armoury', x: 132, y: 98, rx: 24, ry: 13, color: '#ff475c', prompt: 'OPEN ARMOURY' },
+  { id: 'deploy', x: 384, y: 88, rx: 24, ry: 17, color: '#3df57d', prompt: 'DEPLOY TO DECK 09' },
+  { id: 'employment', x: 636, y: 98, rx: 24, ry: 13, color: '#6284f0', prompt: 'EMPLOYMENT OFFICE' },
+];
+
+export const UPGRADE_DEFS = [
+  {
+    id: 'carapace',
+    name: 'REINFORCED CARAPACE',
+    desc: '+25 MAX HP PER RANK',
+    maxRank: 4,
+    creditCosts: [80, 160, 260, 400],
+    skullCosts: [0, 2, 4, 8],
+  },
+  {
+    id: 'firepower',
+    name: 'BOLT OVERCHARGE',
+    desc: '+15% WEAPON DAMAGE',
+    maxRank: 4,
+    creditCosts: [100, 200, 320, 480],
+    skullCosts: [1, 3, 6, 10],
+  },
+  {
+    id: 'munitions',
+    name: 'MUNITIONS RIG',
+    desc: '+50% SPECIAL AMMO & +1 FRAG',
+    maxRank: 3,
+    creditCosts: [120, 240, 380],
+    skullCosts: [2, 5, 9],
+  },
+  {
+    id: 'servo',
+    name: 'SERVO-BOOSTERS',
+    desc: '+10% SPEED & FASTER DASH',
+    maxRank: 3,
+    creditCosts: [100, 220, 360],
+    skullCosts: [1, 4, 8],
+  },
 ];
 
 // Tactical explosive Promethium barrel spawn slots
@@ -139,6 +194,39 @@ function saveHighScore(score) {
   }
 }
 
+function loadProfile() {
+  const defaults = {
+    credits: 0,
+    skulls: 0,
+    upgrades: { carapace: 0, firepower: 0, munitions: 0, servo: 0 },
+  };
+  try {
+    const raw = localStorage.getItem(SAVE_PROFILE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      credits: Math.max(0, Number(parsed.credits) || 0),
+      skulls: Math.max(0, Number(parsed.skulls) || 0),
+      upgrades: {
+        carapace: Math.max(0, Math.min(4, Number(parsed.upgrades?.carapace) || 0)),
+        firepower: Math.max(0, Math.min(4, Number(parsed.upgrades?.firepower) || 0)),
+        munitions: Math.max(0, Math.min(3, Number(parsed.upgrades?.munitions) || 0)),
+        servo: Math.max(0, Math.min(3, Number(parsed.upgrades?.servo) || 0)),
+      },
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+function saveProfile(profile) {
+  try {
+    localStorage.setItem(SAVE_PROFILE_KEY, JSON.stringify(profile));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export class GameEngine {
   constructor({ audio, renderer, hooks }) {
     this.audio = audio;
@@ -146,21 +234,31 @@ export class GameEngine {
     this.hooks = hooks;
 
     this.obstacles = OBSTACLES;
+    this.shipObstacles = SHIP_OBSTACLES;
+    this.profile = loadProfile();
     this.state = this._createInitialState();
     this.renderer.bakeArena(this.obstacles);
+    if (this.renderer.bakeGloriaShip) {
+      this.renderer.bakeGloriaShip(this.shipObstacles);
+    }
   }
 
   _createInitialState() {
     return {
-      mode: 'title', // 'title' | 'playing' | 'paused' | 'gameover'
+      mode: 'title', // 'title' | 'ship' | 'playing' | 'paused' | 'gameover'
+      shipModal: null, // null | 'armoury' | 'employment'
+      cameraX: (SHIP_W - WORLD_W) / 2,
+      shipZones: SHIP_ZONES,
+      activeShipZone: null,
       time: 0,
       shake: 0,
       wave: 1,
       score: 0,
       bestScore: loadHighScore(),
       kills: 0,
-      credits: 0,
-      skulls: 0,
+      credits: this.profile.credits,
+      skulls: this.profile.skulls,
+      upgrades: { ...this.profile.upgrades },
       combo: 1,
       comboTimer: 0,
       comboMaxTime: 3.4,
@@ -196,13 +294,16 @@ export class GameEngine {
   }
 
   _createPlayer() {
+    const up = this.profile.upgrades;
+    const munitionsMult = 1 + up.munitions * 0.5;
+    const maxHp = 250 + up.carapace * 25;
     const arsenal = {};
     for (const id of WEAPON_ORDER) {
       const def = WEAPON_DEFS[id];
       arsenal[id] = {
         mag: def.magSize,
         maxMag: def.magSize,
-        reserve: def.startReserve,
+        reserve: def.startReserve === Infinity ? Infinity : Math.round(def.startReserve * munitionsMult),
       };
     }
 
@@ -210,13 +311,14 @@ export class GameEngine {
       x: WORLD_W / 2,
       y: WORLD_H / 2,
       radius: 6.5,
-      speed: 96,
-      hp: 250,
-      maxHp: 250,
+      speed: Math.round(96 * (1 + up.servo * 0.1)),
+      damageMult: 1 + up.firepower * 0.15,
+      hp: maxHp,
+      maxHp,
       weapon: 'bolter',
       arsenal,
-      grenades: 3,
-      maxGrenades: 5,
+      grenades: 3 + up.munitions,
+      maxGrenades: 5 + up.munitions,
       grenadeCooldown: 0,
       fireCooldown: 0,
       reloadTimer: 0,
@@ -226,7 +328,7 @@ export class GameEngine {
       invulnTimer: 0,
       dashTimer: 0,
       dashCooldown: 0,
-      dashCooldownMax: 1.3,
+      dashCooldownMax: Math.max(0.75, 1.3 - up.servo * 0.16),
       dashVx: 0,
       dashVy: 0,
       dashGhostTimer: 0,
@@ -235,6 +337,92 @@ export class GameEngine {
       lastFacing: 'side',
       lastFlip: false,
     };
+  }
+
+  enterGloriaShip() {
+    const best = this.state.bestScore;
+    const keys = this.state.keys;
+    const mouse = this.state.mouse;
+
+    this.state = this._createInitialState();
+    this.state.bestScore = best;
+    this.state.keys = keys;
+    this.state.mouse = mouse;
+    this.state.mode = 'ship';
+    this.state.shipModal = null;
+    this.state.player.x = SHIP_W / 2;
+    this.state.player.y = 134;
+    this.state.player.lastFacing = 'up';
+    this.state.cameraX = (SHIP_W - WORLD_W) / 2;
+
+    this.audio.setBattleBgm(false);
+    this.hooks.onShipModalChange?.(null);
+    this.hooks.onModeChange('ship');
+    this.hooks.onHudUpdate(this.state);
+  }
+
+  closeShipModal() {
+    if (this.state.mode !== 'ship' || !this.state.shipModal) return;
+    this.state.shipModal = null;
+    this.hooks.onShipModalChange?.(null);
+  }
+
+  interactShipZone() {
+    if (this.state.mode !== 'ship') return false;
+    if (this.state.shipModal) {
+      this.closeShipModal();
+      return true;
+    }
+    const zone = this.state.activeShipZone;
+    if (!zone) return false;
+
+    if (zone.id === 'deploy') {
+      this.startNewGame();
+      return true;
+    }
+    if (zone.id === 'armoury' || zone.id === 'employment') {
+      this.state.shipModal = zone.id;
+      this.audio.weaponSwap();
+      this.hooks.onShipModalChange?.(zone.id);
+      return true;
+    }
+    return false;
+  }
+
+  purchaseUpgrade(upgradeId) {
+    const def = UPGRADE_DEFS.find((u) => u.id === upgradeId);
+    if (!def) return false;
+    const rank = this.profile.upgrades[upgradeId] || 0;
+    if (rank >= def.maxRank) return false;
+
+    const crCost = def.creditCosts[rank];
+    const skCost = def.skullCosts[rank];
+    if (this.profile.credits < crCost || this.profile.skulls < skCost) return false;
+
+    this.profile.credits -= crCost;
+    this.profile.skulls -= skCost;
+    this.profile.upgrades[upgradeId] = rank + 1;
+    saveProfile(this.profile);
+
+    // Sync active ship state & player stats immediately
+    this.state.credits = this.profile.credits;
+    this.state.skulls = this.profile.skulls;
+    this.state.upgrades = { ...this.profile.upgrades };
+    const updatedPlayer = this._createPlayer();
+    this.state.player.maxHp = updatedPlayer.maxHp;
+    this.state.player.hp = updatedPlayer.maxHp;
+    this.state.player.speed = updatedPlayer.speed;
+    this.state.player.damageMult = updatedPlayer.damageMult;
+    this.state.player.dashCooldownMax = updatedPlayer.dashCooldownMax;
+    this.state.player.grenades = updatedPlayer.grenades;
+    this.state.player.maxGrenades = updatedPlayer.maxGrenades;
+    this.state.player.arsenal = updatedPlayer.arsenal;
+
+    this.audio.pickup();
+    this._spawnPopup(this.state.player.x, this.state.player.y - 16, 'UPGRADED!', '#3df57d');
+    this.hooks.onHudUpdate(this.state);
+    this.hooks.onShipModalChange?.(this.state.shipModal);
+    return true;
   }
 
   startNewGame() {
@@ -332,7 +520,7 @@ export class GameEngine {
   }
 
   triggerDash() {
-    if (this.state.mode !== 'playing') return;
+    if (this.state.mode !== 'playing' && (this.state.mode !== 'ship' || this.state.shipModal)) return;
     const p = this.state.player;
     if (p.dashCooldown > 0 || p.dashTimer > 0) return;
 
@@ -412,6 +600,12 @@ export class GameEngine {
     const s = this.state;
     s.time += dt;
 
+    if (s.mode === 'ship') {
+      this._updateShip(dt);
+      this.hooks.onHudUpdate(s);
+      return;
+    }
+
     if (s.mode !== 'playing') {
       for (let i = 0; i < s.spawnVents.length; i++) {
         s.spawnVents[i].pulse = Math.sin(s.time * 2.2 + i) > 0.65 ? 0.2 : 0;
@@ -445,6 +639,72 @@ export class GameEngine {
     this._updateEffects(dt);
 
     this.hooks.onHudUpdate(s);
+  }
+
+  _updateShip(dt) {
+    const s = this.state;
+    const p = s.player;
+
+    p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+
+    if (!s.shipModal) {
+      if (p.dashTimer > 0) {
+        p.dashTimer -= dt;
+        p.x += p.dashVx * dt;
+        p.y += p.dashVy * dt;
+        p.moving = true;
+        p.dashGhostTimer -= dt;
+        if (p.dashGhostTimer <= 0) {
+          p.dashGhostTimer = 0.03;
+          s.dashGhosts.push({
+            x: p.x,
+            y: p.y,
+            facing: p.lastFacing || 'side',
+            flip: p.lastFacing === 'side' && p.lastFlip,
+            alpha: 0.9,
+          });
+        }
+      } else {
+        const { ix, iy } = this._getMoveInput();
+        p.moving = ix !== 0 || iy !== 0;
+        if (p.moving) {
+          const len = Math.hypot(ix, iy);
+          p.x += (ix / len) * p.speed * dt;
+          p.y += (iy / len) * p.speed * dt;
+          if (Math.abs(ix) >= Math.abs(iy)) {
+            p.lastFacing = 'side';
+            p.lastFlip = ix < 0;
+          } else {
+            p.lastFacing = iy < 0 ? 'up' : 'down';
+          }
+          p.aimAngle = Math.atan2(iy, ix);
+        }
+      }
+
+      // Constrain inside wide 768x216 Gloria-X deck + furniture
+      p.x = clamp(p.x, WALL_PAD + p.radius, SHIP_W - WALL_PAD - p.radius);
+      p.y = clamp(p.y, WALL_PAD + p.radius, SHIP_H - WALL_PAD - p.radius);
+      for (const obs of this.shipObstacles) {
+        resolveCircleRect(p, obs);
+      }
+    } else {
+      p.moving = false;
+    }
+
+    // Smooth horizontal camera pan following Scout across the wide cruiser
+    const targetCamX = clamp(p.x - WORLD_W / 2, 0, SHIP_W - WORLD_W);
+    s.cameraX += (targetCamX - s.cameraX) * Math.min(1, dt * 9);
+
+    // Detect interactive station proximity
+    s.activeShipZone = null;
+    for (const zone of s.shipZones) {
+      if (Math.abs(p.x - zone.x) <= zone.rx + 4 && Math.abs(p.y - zone.y) <= zone.ry + 4) {
+        s.activeShipZone = zone;
+        break;
+      }
+    }
+
+    this._updateEffects(dt);
   }
 
   _updatePlayer(dt) {
@@ -540,7 +800,7 @@ export class GameEngine {
         y: muzzleY,
         vx: Math.cos(angle) * def.speed,
         vy: Math.sin(angle) * def.speed,
-        damage: def.damage,
+        damage: Math.round(def.damage * (p.damageMult || 1)),
         knockback: def.knockback,
         pierce: def.pierce,
         hitIds: new Set(),
@@ -1045,6 +1305,8 @@ export class GameEngine {
     const gained = e.score * s.combo;
     s.kills += 1;
     s.credits += 20;
+    this.profile.credits = s.credits;
+    saveProfile(this.profile);
     s.score += gained;
     if (s.score > s.bestScore) {
       s.bestScore = s.score;
@@ -1146,6 +1408,8 @@ export class GameEngine {
           this.audio.pickup();
         } else if (item.type === 'skull') {
           s.skulls += 1;
+          this.profile.skulls = s.skulls;
+          saveProfile(this.profile);
           this._spawnParticles(p.x, p.y, '#f2e4c4', 8, 55);
           this._spawnParticles(p.x, p.y, '#eb8cff', 4, 42);
           this._spawnPopup(p.x, p.y - 14, '+1 SKULL!', '#f2e4c4');

@@ -145,8 +145,11 @@
               </div>
             </div>
 
-            <button id="btn-start" class="primary-btn" type="button">► DEPLOY SCOUT</button>
-            <p class="panel-hint blink-hint">PRESS <kbd>ENTER</kbd> OR CLICK TO BEGIN</p>
+            <div class="button-row">
+              <button id="btn-start" class="primary-btn" type="button">► DEPLOY SCOUT</button>
+              <button id="btn-gloria-title" class="ship-btn" type="button">To Gloria-X</button>
+            </div>
+            <p class="panel-hint blink-hint">PRESS <kbd>ENTER</kbd> TO DEPLOY OR BOARD GLORIA-X</p>
           </div>
         </section>
 
@@ -193,7 +196,50 @@
               </div>
             </dl>
 
-            <button id="btn-restart" class="primary-btn" type="button">► REDEPLOY</button>
+            <div class="button-row">
+              <button id="btn-restart" class="primary-btn" type="button">► REDEPLOY</button>
+              <button id="btn-gloria-death" class="ship-btn" type="button">To Gloria-X</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="overlay" id="overlay-armoury" aria-labelledby="armoury-heading" hidden>
+          <div class="panel panel-wide">
+            <div class="ship-modal-head">
+              <div>
+                <p class="panel-kicker">GLORIA-X // MECHANICUS FORGE</p>
+                <h2 id="armoury-heading" class="panel-title panel-title-sm">ARMOURY</h2>
+              </div>
+              <div class="wallet-bar">
+                <span class="wallet-chip wallet-cr">CR: <strong id="armoury-credits">0</strong></span>
+                <span class="wallet-chip wallet-sk">
+                  <canvas class="hud-skull-icon" data-preview="skull" width="11" height="11"></canvas>
+                  <strong id="armoury-skulls">0</strong>
+                </span>
+              </div>
+            </div>
+
+            <div class="upgrade-grid" id="armoury-list"></div>
+
+            <div class="button-row">
+              <button id="btn-armoury-close" class="secondary-btn" type="button">EXIT ARMOURY [E]</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="overlay" id="overlay-employment" aria-labelledby="employment-heading" hidden>
+          <div class="panel panel-compact">
+            <p class="panel-kicker">GLORIA-X // ADMINISTRATUM DECK</p>
+            <h2 id="employment-heading" class="panel-title panel-title-sm">EMPLOYMENT OFFICE</h2>
+            <div class="coming-soon-box">
+              <strong class="coming-soon-tag">CONTRACT BOARD // COMING SOON</strong>
+              <p class="coming-soon-copy">
+                Mercenary bounties, Tyranid skull requisitions, and specialist strike contracts will open here in a future update.
+              </p>
+            </div>
+            <div class="button-row">
+              <button id="btn-employment-close" class="secondary-btn" type="button">EXIT OFFICE [E]</button>
+            </div>
           </div>
         </section>
       </div>
@@ -240,11 +286,11 @@
 
       <div class="controls-legend">
         <span><kbd>WASD</kbd> MOVE</span>
+        <span><kbd>E</kbd> INTERACT</span>
         <span><kbd>LMB</kbd> FIRE</span>
         <span><kbd>RMB</kbd>/<kbd>G</kbd> FRAG</span>
         <span><kbd>1-3</kbd>/<kbd>Q</kbd> WEAPON</span>
         <span><kbd>SPACE</kbd> DASH</span>
-        <span><kbd>R</kbd> RELOAD</span>
       </div>
     </footer>
   </div>

@@ -354,7 +354,16 @@ body {
 }
 
 .panel-compact {
-  width: min(420px, 92%);
+  width: min(440px, 92%);
+}
+
+.panel-wide {
+  width: min(680px, 96%);
+}
+
+.panel-title-sm {
+  margin-bottom: 10px;
+  font-size: 16px;
 }
 
 .title-emblem {
@@ -447,11 +456,28 @@ body {
 }
 
 .primary-btn,
-.secondary-btn {
+.secondary-btn,
+.ship-btn {
   font-family: var(--font-retro);
-  font-size: 11px;
-  padding: 11px 22px;
+  font-size: 10px;
+  padding: 11px 18px;
   cursor: pointer;
+}
+
+.ship-btn {
+  color: #f4f8ff;
+  background: linear-gradient(180deg, #3d7cf0 0%, #224fa8 55%, #15316e 100%);
+  border: 2px solid #8cc4ff;
+  box-shadow: 0 4px 0 #0d1d45, 0 6px 12px rgba(0, 0, 0, 0.65);
+}
+
+.ship-btn:hover {
+  filter: brightness(1.12);
+}
+
+.ship-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #0d1d45;
 }
 
 .primary-btn {
@@ -521,6 +547,143 @@ body {
   font-size: 13px;
   color: var(--gold);
   text-shadow: 2px 2px 0 #000;
+}
+
+/* ---------- GLORIA-X ARMOURY & EMPLOYMENT OVERLAYS ---------- */
+.ship-modal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+.wallet-bar {
+  display: flex;
+  gap: 8px;
+}
+
+.wallet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 9px;
+  background: #0a0e18;
+  border: 2px solid var(--metal-hi);
+}
+
+.wallet-cr {
+  color: var(--gold);
+  border-color: var(--gold-dark);
+}
+
+.wallet-sk {
+  color: #f2e4c4;
+}
+
+.upgrade-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.upgrade-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  background: linear-gradient(180deg, #131b2c 0%, #0b101b 100%);
+  border: 2px solid var(--metal-hi);
+}
+
+.upgrade-card strong {
+  display: block;
+  font-size: 8px;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+
+.upgrade-card small {
+  display: block;
+  font-size: 6px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.upgrade-ranks {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.rank-pip {
+  width: 12px;
+  height: 6px;
+  background: #1a2438;
+  border: 1px solid var(--metal-edge);
+}
+
+.rank-pip.is-filled {
+  background: var(--auspex);
+  border-color: #b8ffd2;
+}
+
+.upgrade-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.upgrade-cost {
+  font-size: 7px;
+  color: var(--text-main);
+  line-height: 1.5;
+}
+
+.upgrade-buy-btn {
+  font-family: var(--font-retro);
+  font-size: 7px;
+  padding: 6px 9px;
+  color: #090a14;
+  background: var(--gold);
+  border: 2px solid var(--gold-hi);
+  cursor: pointer;
+}
+
+.upgrade-buy-btn:disabled {
+  color: var(--text-muted);
+  background: #1a2336;
+  border-color: var(--metal-hi);
+  cursor: not-allowed;
+}
+
+.coming-soon-box {
+  padding: 14px 12px;
+  margin: 0 0 16px;
+  background: #0b101c;
+  border: 2px dashed var(--metal-edge);
+}
+
+.coming-soon-tag {
+  display: block;
+  font-size: 9px;
+  color: #8cc4ff;
+  margin-bottom: 10px;
+}
+
+.coming-soon-copy {
+  margin: 0;
+  font-size: 7px;
+  line-height: 1.8;
+  color: var(--text-muted);
 }
 
 /* ---------- 16-BIT BOTTOM WEAPON DOCK & CONTROLS ---------- */
