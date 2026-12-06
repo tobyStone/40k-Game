@@ -415,6 +415,58 @@ const SNIPER_S = [
   '...KK...',
 ];
 
+// 16-Bit Hand Flamer (compact gunmetal frame + crimson Promethium canister + glowing pilot flame!)
+const FLAMER_E = [
+  '............',
+  '.KKKKKKKKK..',
+  'K234444549oK',
+  'K123334438KK',
+  '.KKKRttRKK..',
+  '...KRRrRK...',
+  '...KKKKKK...',
+  '............',
+];
+const FLAMER_NE = [
+  '......KKKK..',
+  '.....K459oK.',
+  '....K3448K..',
+  '...K234KK...',
+  '..K123RttK..',
+  '.KKK2KRRrK..',
+  '....KKKKKK..',
+  '............',
+];
+const FLAMER_SE = [
+  '............',
+  '....KKKKKK..',
+  '.KKK2KRRrK..',
+  '..K123RttK..',
+  '...K234KK...',
+  '....K3448K..',
+  '.....K459oK.',
+  '......KKKK..',
+];
+const FLAMER_N = [
+  '....KKK.....',
+  '...Ko94K....',
+  '...K854K....',
+  '...K443KK...',
+  '..K343KRtK..',
+  '..K232KRrK..',
+  '...K12KKK...',
+  '....KK......',
+];
+const FLAMER_S = [
+  '....KK......',
+  '...K12KKK...',
+  '..K232KRrK..',
+  '..K343KRtK..',
+  '...K443KK...',
+  '...K854K....',
+  '...Ko94K....',
+  '....KKK.....',
+];
+
 // =========================================================================
 // 16-BIT TYRANIDS (Hormagaunt 18x18, Termagant 18x18, Genestealer 20x20, Warrior 26x26)
 // =========================================================================
@@ -1214,6 +1266,7 @@ export const RAW_SPRITES = {
   BOLTER_E, BOLTER_NE, BOLTER_SE, BOLTER_N, BOLTER_S,
   SHOTGUN_E, SHOTGUN_NE, SHOTGUN_SE, SHOTGUN_N, SHOTGUN_S,
   SNIPER_E, SNIPER_NE, SNIPER_SE, SNIPER_N, SNIPER_S,
+  FLAMER_E, FLAMER_NE, FLAMER_SE, FLAMER_N, FLAMER_S,
   GAUNT_0, GAUNT_1,
   TERMAGANT_0, TERMAGANT_1,
   STEALER_0, STEALER_1,
@@ -1257,6 +1310,13 @@ export function createSpriteSheet() {
         se: bakeSprite(SNIPER_SE),
         n: bakeSprite(SNIPER_N),
         s: bakeSprite(SNIPER_S),
+      },
+      flamer: {
+        e: bakeSprite(FLAMER_E),
+        ne: bakeSprite(FLAMER_NE),
+        se: bakeSprite(FLAMER_SE),
+        n: bakeSprite(FLAMER_N),
+        s: bakeSprite(FLAMER_S),
       },
     },
     hormagaunt: bakeAnim([GAUNT_0, GAUNT_1]),

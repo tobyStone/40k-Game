@@ -218,6 +218,16 @@ export class RetroAudio {
     this._noise(0.14, 0.09, 2800, 'highpass');
   }
 
+  flamer() {
+    // Soft continuous roaring flame puff (throttled cleanly in audio clock)
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this._lastFlamerAt && now - this._lastFlamerAt < 0.075) return;
+    this._lastFlamerAt = now;
+    this._noise(0.11, 0.065, 650 + Math.random() * 280, 'bandpass');
+    this._toneDrop('sawtooth', 120 + Math.random() * 25, 65, 0.09, 0.025);
+  }
+
   weaponSwap() {
     this._synthVoice({ type: 'square', freq: 520, duration: 0.04, gain: 0.04, cutoff: 2600 });
     this._synthVoice({ type: 'square', freq: 740, duration: 0.045, gain: 0.04, cutoff: 2600, delay: 0.045 });

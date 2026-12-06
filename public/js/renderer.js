@@ -676,11 +676,15 @@ export class PixelRenderer {
       }
     }
 
-    // Glowing acid projectiles
-    ctx.globalAlpha = 0.5;
-    for (const b of state.bullets) {
+    // Glowing acid projectiles & billowing Hand Flamer stream
+    for (let i = 0; i < state.bullets.length; i++) {
+      const b = state.bullets[i];
       if (!b.fromPlayer) {
+        ctx.globalAlpha = 0.5;
         this._stampGlow(ctx, this.glows.green, b.x, b.y);
+      } else if (b.kind === 'flame' && (i % 3 === 0)) {
+        ctx.globalAlpha = 0.45 * Math.min(1, b.life / (b.maxLife || 0.31));
+        this._stampGlow(ctx, this.glows.warm, b.x, b.y);
       }
     }
 
@@ -727,7 +731,37 @@ export class PixelRenderer {
       return;
     }
 
-    if (b.kind === 'sniper') {
+    if (b.kind === 'flame') {
+      // 16-bit billowing Promethium flame puff (white-hot -> gold -> orange -> crimson -> smoke)
+      const age = 1 - Math.max(0, b.life) / (b.maxLife || 0.31);
+      if (age < 0.25) {
+        ctx.fillStyle = '#ffd447';
+        ctx.fillRect(bx - 2, by - 2, 4, 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(bx - 1, by - 1, 2, 2);
+      } else if (age < 0.58) {
+        ctx.fillStyle = '#ff511c';
+        ctx.fillRect(bx - 3, by - 2, 6, 4);
+        ctx.fillRect(bx - 2, by - 3, 4, 6);
+        ctx.fillStyle = '#eb7d2d';
+        ctx.fillRect(bx - 2, by - 2, 4, 4);
+        ctx.fillStyle = '#ffd447';
+        ctx.fillRect(bx - 1, by - 1, 2, 2);
+      } else if (age < 0.84) {
+        ctx.fillStyle = '#c92039';
+        ctx.fillRect(bx - 3, by - 2, 6, 5);
+        ctx.fillRect(bx - 2, by - 3, 4, 6);
+        ctx.fillStyle = '#ff511c';
+        ctx.fillRect(bx - 2, by - 1, 4, 3);
+        ctx.fillStyle = '#eb7d2d';
+        ctx.fillRect(bx - 1, by - 1, 2, 2);
+      } else {
+        ctx.fillStyle = '#5c2614';
+        ctx.fillRect(bx - 2, by - 2, 4, 4);
+        ctx.fillStyle = '#263247';
+        ctx.fillRect(bx - 1, by - 1, 2, 2);
+      }
+    } else if (b.kind === 'sniper') {
       // Piercing emerald 16-bit rail/needle beam
       const len = Math.hypot(b.vx, b.vy) || 1;
       const ux = b.vx / len;
@@ -931,13 +965,16 @@ export class PixelRenderer {
     const my = Math.round(state.mouse.y);
     const isSniper = state.player.weapon === 'sniper';
     const isShotgun = state.player.weapon === 'shotgun';
-    const baseR = isShotgun ? 7 : isSniper ? 4 : 5;
+    const isFlamer = state.player.weapon === 'flamer';
+    const baseR = isFlamer ? 8 : isShotgun ? 7 : isSniper ? 4 : 5;
     const r = state.player.muzzleTimer > 0 ? baseR + 2 : baseR;
     const color = state.player.reloadTimer > 0
       ? '#ffd447'
-      : isShotgun
-        ? '#ff8a24'
-        : '#3df57d';
+      : isFlamer
+        ? '#ff511c'
+        : isShotgun
+          ? '#ff8a24'
+          : '#3df57d';
 
     // Dark pixel shadow
     ctx.fillStyle = '#080910';

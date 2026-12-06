@@ -219,6 +219,11 @@
               </div>
             </div>
 
+            <div class="armoury-tabs" role="tablist" aria-label="Armoury Categories">
+              <button id="tab-armour" class="armoury-tab is-active" type="button" role="tab" aria-selected="true">ARMOUR</button>
+              <button id="tab-weapons" class="armoury-tab" type="button" role="tab" aria-selected="false">WEAPONS</button>
+            </div>
+
             <div class="upgrade-grid" id="armoury-list"></div>
 
             <div class="button-row">
@@ -274,6 +279,15 @@
           </div>
         </button>
 
+        <button class="weapon-slot" id="slot-flamer-btn" data-weapon="flamer" type="button" hidden>
+          <span class="slot-key">4</span>
+          <canvas class="weapon-icon" data-preview="flamer" width="12" height="8"></canvas>
+          <div class="slot-meta">
+            <strong>FLAMER</strong>
+            <small id="slot-flamer-ammo">100/250</small>
+          </div>
+        </button>
+
         <button class="weapon-slot weapon-slot-frag" id="btn-grenade" type="button" title="Throw Frag Grenade (G or Right Click)">
           <span class="slot-key">G</span>
           <canvas class="weapon-icon weapon-icon-sq" data-preview="grenade" width="7" height="7"></canvas>
@@ -289,7 +303,7 @@
         <span><kbd>E</kbd> INTERACT</span>
         <span><kbd>LMB</kbd> FIRE</span>
         <span><kbd>RMB</kbd>/<kbd>G</kbd> FRAG</span>
-        <span><kbd>1-3</kbd>/<kbd>Q</kbd> WEAPON</span>
+        <span><kbd>1-4</kbd>/<kbd>Q</kbd> WEAPON</span>
         <span><kbd>SPACE</kbd> DASH</span>
       </div>
     </footer>

@@ -1,6 +1,6 @@
 import { RetroAudio } from './audio.js';
 import { PixelRenderer, WORLD_W, WORLD_H } from './renderer.js';
-import { GameEngine, WEAPON_DEFS, UPGRADE_DEFS } from './game.js';
+import { GameEngine, WEAPON_DEFS, UPGRADE_DEFS, ARMOURY_WEAPONS } from './game.js';
 
 const canvas = document.getElementById('game-canvas');
 const viewportFrame = document.getElementById('viewport-frame');
@@ -37,6 +37,8 @@ const hud = {
   slotBolterAmmo: document.getElementById('slot-bolter-ammo'),
   slotShotgunAmmo: document.getElementById('slot-shotgun-ammo'),
   slotSniperAmmo: document.getElementById('slot-sniper-ammo'),
+  slotFlamerAmmo: document.getElementById('slot-flamer-ammo'),
+  slotFlamerBtn: document.getElementById('slot-flamer-btn'),
   slotGrenadeCount: document.getElementById('slot-grenade-count'),
 };
 
@@ -52,6 +54,8 @@ const buttons = {
   start: document.getElementById('btn-start'),
   gloriaTitle: document.getElementById('btn-gloria-title'),
   gloriaDeath: document.getElementById('btn-gloria-death'),
+  tabArmour: document.getElementById('tab-armour'),
+  tabWeapons: document.getElementById('tab-weapons'),
   armouryClose: document.getElementById('btn-armoury-close'),
   employmentClose: document.getElementById('btn-employment-close'),
   resume: document.getElementById('btn-resume'),
@@ -79,6 +83,7 @@ function renderHtmlSpritePreviews() {
     bolter: renderer.sprites.weapons.bolter.e,
     shotgun: renderer.sprites.weapons.shotgun.e,
     sniper: renderer.sprites.weapons.sniper.e,
+    flamer: renderer.sprites.weapons.flamer.e,
     grenade: renderer.sprites.grenade,
     skull: renderer.sprites.skull,
   };
@@ -145,6 +150,8 @@ function updateHud(state) {
   hud.slotBolterAmmo.textContent = fmtAmmo(p.arsenal.bolter);
   hud.slotShotgunAmmo.textContent = fmtAmmo(p.arsenal.shotgun);
   hud.slotSniperAmmo.textContent = fmtAmmo(p.arsenal.sniper);
+  hud.slotFlamerAmmo.textContent = fmtAmmo(p.arsenal.flamer);
+  hud.slotFlamerBtn.hidden = !state.equippedWeapons.flamer;
   hud.slotGrenadeCount.textContent = `x${p.grenades}`;
   buttons.grenade.classList.toggle('is-empty', p.grenades <= 0);
 
@@ -178,12 +185,62 @@ function showWaveBanner(waveNum) {
   }, 2400);
 }
 
+let activeArmouryTab = 'armour'; // 'armour' | 'weapons'
+
+function setArmouryTab(tab) {
+  activeArmouryTab = tab;
+  const isArmour = tab === 'armour';
+  buttons.tabArmour.classList.toggle('is-active', isArmour);
+  buttons.tabArmour.setAttribute('aria-selected', String(isArmour));
+  buttons.tabWeapons.classList.toggle('is-active', !isArmour);
+  buttons.tabWeapons.setAttribute('aria-selected', String(!isArmour));
+  if (engine.state.shipModal === 'armoury') {
+    renderArmouryShop(engine.state);
+  }
+}
+
 function renderArmouryShop(state) {
   hud.armouryCredits.textContent = String(state.credits);
   hud.armourySkulls.textContent = String(state.skulls);
   hud.armouryList.innerHTML = '';
 
+  // Weapons tab starts with special unlockable/equipable weapons (Hand Flamer!)
+  if (activeArmouryTab === 'weapons') {
+    for (const w of ARMOURY_WEAPONS) {
+      const unlocked = Boolean(state.unlockedWeapons[w.id]);
+      const equipped = Boolean(state.equippedWeapons[w.id]);
+      const canAfford = !unlocked && state.credits >= w.creditCost && state.skulls >= w.skullCost;
+
+      const card = document.createElement('div');
+      card.className = 'upgrade-card upgrade-card-featured';
+
+      const statusText = unlocked
+        ? (equipped ? 'EQUIPPED (SLOT 4)' : 'OWNED - STOWED')
+        : `${w.creditCost} CR + ${w.skullCost} SKULLS`;
+
+      const actionBtn = unlocked
+        ? `<button class="upgrade-equip-btn${equipped ? ' is-equipped' : ''}" type="button" data-equip-weapon="${w.id}">${equipped ? 'EQUIPPED' : 'EQUIP'}</button>`
+        : `<button class="upgrade-buy-btn" type="button" data-buy-weapon="${w.id}" ${canAfford ? '' : 'disabled'}>BUY</button>`;
+
+      card.innerHTML = `
+        <div>
+          <div class="weapon-card-head">
+            <canvas class="armoury-weapon-preview" data-preview="${w.id}" width="12" height="8"></canvas>
+            <strong>${w.name}</strong>
+          </div>
+          <small>${w.desc}</small>
+        </div>
+        <div class="upgrade-footer">
+          <span class="upgrade-cost">${statusText}</span>
+          ${actionBtn}
+        </div>
+      `;
+      hud.armouryList.appendChild(card);
+    }
+  }
+
   for (const def of UPGRADE_DEFS) {
+    if (def.category !== activeArmouryTab) continue;
     const rank = state.upgrades[def.id] || 0;
     const maxed = rank >= def.maxRank;
     const crCost = maxed ? 0 : def.creditCosts[rank];
@@ -218,6 +275,8 @@ function renderArmouryShop(state) {
     `;
     hud.armouryList.appendChild(card);
   }
+
+  renderHtmlSpritePreviews();
 }
 
 function handleShipModalChange(modal) {
@@ -342,6 +401,8 @@ window.addEventListener('keydown', (e) => {
     engine.selectWeapon('shotgun');
   } else if (e.code === 'Digit3') {
     engine.selectWeapon('sniper');
+  } else if (e.code === 'Digit4') {
+    engine.selectWeapon('flamer');
   } else if (e.code === 'KeyQ') {
     engine.cycleWeapon(1);
   } else if (e.code === 'KeyG') {
@@ -409,7 +470,29 @@ buttons.employmentClose.addEventListener('click', () => {
   engine.closeShipModal();
 });
 
+buttons.tabArmour.addEventListener('click', () => {
+  audio.unlock();
+  setArmouryTab('armour');
+});
+
+buttons.tabWeapons.addEventListener('click', () => {
+  audio.unlock();
+  setArmouryTab('weapons');
+});
+
 hud.armouryList.addEventListener('click', (e) => {
+  const buyWeaponBtn = e.target.closest('button[data-buy-weapon]');
+  if (buyWeaponBtn) {
+    audio.unlock();
+    engine.buyArmouryWeapon(buyWeaponBtn.dataset.buyWeapon);
+    return;
+  }
+  const equipWeaponBtn = e.target.closest('button[data-equip-weapon]');
+  if (equipWeaponBtn) {
+    audio.unlock();
+    engine.toggleEquipWeapon(equipWeaponBtn.dataset.equipWeapon);
+    return;
+  }
   const btn = e.target.closest('button[data-upgrade]');
   if (!btn) return;
   audio.unlock();

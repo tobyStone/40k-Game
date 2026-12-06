@@ -33,6 +33,7 @@ const SHIP_ZONES = [
 export const UPGRADE_DEFS = [
   {
     id: 'carapace',
+    category: 'armour',
     name: 'REINFORCED CARAPACE',
     desc: '+25 MAX HP PER RANK',
     maxRank: 4,
@@ -41,6 +42,7 @@ export const UPGRADE_DEFS = [
   },
   {
     id: 'firepower',
+    category: 'weapons',
     name: 'BOLT OVERCHARGE',
     desc: '+15% WEAPON DAMAGE',
     maxRank: 4,
@@ -49,6 +51,7 @@ export const UPGRADE_DEFS = [
   },
   {
     id: 'munitions',
+    category: 'armour',
     name: 'MUNITIONS RIG',
     desc: '+50% SPECIAL AMMO & +1 FRAG',
     maxRank: 3,
@@ -57,11 +60,22 @@ export const UPGRADE_DEFS = [
   },
   {
     id: 'servo',
+    category: 'armour',
     name: 'SERVO-BOOSTERS',
     desc: '+10% SPEED & FASTER DASH',
     maxRank: 3,
     creditCosts: [100, 220, 360],
     skullCosts: [1, 4, 8],
+  },
+];
+
+export const ARMOURY_WEAPONS = [
+  {
+    id: 'flamer',
+    name: 'HAND FLAMER',
+    desc: 'CONSTANT SHORT-RANGE LOW-DMG STREAM OF FIRE',
+    creditCost: 500,
+    skullCost: 20,
   },
 ];
 
@@ -135,9 +149,27 @@ export const WEAPON_DEFS = {
     casingColor: '#8fa6c9',
     bulletKind: 'sniper',
   },
+  flamer: {
+    id: 'flamer',
+    label: 'FLAMER',
+    magSize: 100,
+    startReserve: 250,
+    fireRate: 0.042,
+    reloadDuration: 1.05,
+    speed: 155,
+    damage: 4,
+    pellets: 2,
+    spread: 0.34,
+    knockback: 14,
+    pierce: 4,
+    shake: 0.35,
+    life: 0.31,
+    casingColor: null,
+    bulletKind: 'flame',
+  },
 };
 
-export const WEAPON_ORDER = ['bolter', 'shotgun', 'sniper'];
+export const WEAPON_ORDER = ['bolter', 'shotgun', 'sniper', 'flamer'];
 
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -199,11 +231,14 @@ function loadProfile() {
     credits: 0,
     skulls: 0,
     upgrades: { carapace: 0, firepower: 0, munitions: 0, servo: 0 },
+    unlockedWeapons: { flamer: false },
+    equippedWeapons: { flamer: false },
   };
   try {
     const raw = localStorage.getItem(SAVE_PROFILE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
+    const flamerUnlocked = Boolean(parsed.unlockedWeapons?.flamer);
     return {
       credits: Math.max(0, Number(parsed.credits) || 0),
       skulls: Math.max(0, Number(parsed.skulls) || 0),
@@ -213,6 +248,8 @@ function loadProfile() {
         munitions: Math.max(0, Math.min(3, Number(parsed.upgrades?.munitions) || 0)),
         servo: Math.max(0, Math.min(3, Number(parsed.upgrades?.servo) || 0)),
       },
+      unlockedWeapons: { flamer: flamerUnlocked },
+      equippedWeapons: { flamer: flamerUnlocked && Boolean(parsed.equippedWeapons?.flamer) },
     };
   } catch {
     return defaults;
@@ -259,6 +296,8 @@ export class GameEngine {
       credits: this.profile.credits,
       skulls: this.profile.skulls,
       upgrades: { ...this.profile.upgrades },
+      unlockedWeapons: { ...this.profile.unlockedWeapons },
+      equippedWeapons: { ...this.profile.equippedWeapons },
       combo: 1,
       comboTimer: 0,
       comboMaxTime: 3.4,
@@ -315,7 +354,7 @@ export class GameEngine {
       damageMult: 1 + up.firepower * 0.15,
       hp: maxHp,
       maxHp,
-      weapon: 'bolter',
+      weapon: this.profile.equippedWeapons.flamer ? 'flamer' : 'bolter',
       arsenal,
       grenades: 3 + up.munitions,
       maxGrenades: 5 + up.munitions,
@@ -425,6 +464,55 @@ export class GameEngine {
     return true;
   }
 
+  buyArmouryWeapon(weaponId) {
+    const def = ARMOURY_WEAPONS.find((w) => w.id === weaponId);
+    if (!def) return false;
+    if (this.profile.unlockedWeapons[weaponId]) return false;
+    if (this.profile.credits < def.creditCost || this.profile.skulls < def.skullCost) return false;
+
+    this.profile.credits -= def.creditCost;
+    this.profile.skulls -= def.skullCost;
+    this.profile.unlockedWeapons[weaponId] = true;
+    this.profile.equippedWeapons[weaponId] = true;
+    saveProfile(this.profile);
+
+    this.state.credits = this.profile.credits;
+    this.state.skulls = this.profile.skulls;
+    this.state.unlockedWeapons = { ...this.profile.unlockedWeapons };
+    this.state.equippedWeapons = { ...this.profile.equippedWeapons };
+    this.state.player.weapon = weaponId;
+
+    this.audio.pickup();
+    this._spawnPopup(this.state.player.x, this.state.player.y - 16, `${def.name} EQUIPPED!`, '#ffd447');
+    this.hooks.onHudUpdate(this.state);
+    this.hooks.onShipModalChange?.(this.state.shipModal);
+    return true;
+  }
+
+  toggleEquipWeapon(weaponId) {
+    if (!this.profile.unlockedWeapons[weaponId]) return false;
+    const next = !this.profile.equippedWeapons[weaponId];
+    this.profile.equippedWeapons[weaponId] = next;
+    saveProfile(this.profile);
+
+    this.state.equippedWeapons = { ...this.profile.equippedWeapons };
+    this.state.player.weapon = next ? weaponId : 'bolter';
+    this.audio.weaponSwap();
+    this._spawnPopup(
+      this.state.player.x,
+      this.state.player.y - 16,
+      next ? 'FLAMER EQUIPPED' : 'FLAMER STOWED',
+      next ? '#ffd447' : '#8cc4ff'
+    );
+    this.hooks.onHudUpdate(this.state);
+    this.hooks.onShipModalChange?.(this.state.shipModal);
+    return true;
+  }
+
+  getAvailableWeapons() {
+    return WEAPON_ORDER.filter((id) => id !== 'flamer' || this.profile.equippedWeapons.flamer);
+  }
+
   startNewGame() {
     const best = this.state.bestScore;
     const keys = this.state.keys;
@@ -458,6 +546,7 @@ export class GameEngine {
   selectWeapon(weaponId) {
     if (this.state.mode !== 'playing') return;
     if (!WEAPON_DEFS[weaponId]) return;
+    if (!this.getAvailableWeapons().includes(weaponId)) return;
     const p = this.state.player;
     if (p.weapon === weaponId) return;
 
@@ -471,8 +560,9 @@ export class GameEngine {
   }
 
   cycleWeapon(dir = 1) {
-    const idx = WEAPON_ORDER.indexOf(this.state.player.weapon);
-    const next = WEAPON_ORDER[(idx + dir + WEAPON_ORDER.length) % WEAPON_ORDER.length];
+    const avail = this.getAvailableWeapons();
+    const idx = Math.max(0, avail.indexOf(this.state.player.weapon));
+    const next = avail[(idx + dir + avail.length) % avail.length];
     this.selectWeapon(next);
   }
 
@@ -560,6 +650,7 @@ export class GameEngine {
       // Resupply special ammo & 1 frag grenade between waves
       s.player.arsenal.shotgun.reserve = Math.min(48, s.player.arsenal.shotgun.reserve + 8);
       s.player.arsenal.sniper.reserve = Math.min(36, s.player.arsenal.sniper.reserve + 6);
+      s.player.arsenal.flamer.reserve = Math.min(400, s.player.arsenal.flamer.reserve + 80);
       s.player.grenades = Math.min(s.player.maxGrenades, s.player.grenades + 1);
     }
 
@@ -790,40 +881,46 @@ export class GameEngine {
 
     for (let i = 0; i < def.pellets; i++) {
       let angleOffset = (Math.random() - 0.5) * def.spread;
-      if (def.pellets > 1) {
+      if (def.pellets > 1 && def.bulletKind !== 'flame') {
         const frac = i / (def.pellets - 1) - 0.5;
         angleOffset = frac * def.spread + (Math.random() - 0.5) * 0.04;
       }
       const angle = p.aimAngle + angleOffset;
+      const spd = def.bulletKind === 'flame' ? def.speed * (0.85 + Math.random() * 0.3) : def.speed;
+      const maxLife = def.life || 1.5;
       s.bullets.push({
         x: muzzleX,
         y: muzzleY,
-        vx: Math.cos(angle) * def.speed,
-        vy: Math.sin(angle) * def.speed,
-        damage: Math.round(def.damage * (p.damageMult || 1)),
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        damage: Math.max(1, Math.round(def.damage * (p.damageMult || 1))),
         knockback: def.knockback,
         pierce: def.pierce,
         hitIds: new Set(),
         kind: def.bulletKind,
         fromPlayer: true,
-        life: 1.5,
+        life: maxLife * (def.bulletKind === 'flame' ? (0.85 + Math.random() * 0.3) : 1),
+        maxLife,
       });
     }
 
     slot.mag -= 1;
     p.fireCooldown = def.fireRate;
-    p.muzzleTimer = 0.055;
+    p.muzzleTimer = def.bulletKind === 'flame' ? 0.08 : 0.055;
     s.shake = Math.max(s.shake, def.shake);
 
     if (p.weapon === 'shotgun') this.audio.shotgun();
     else if (p.weapon === 'sniper') this.audio.sniper();
+    else if (p.weapon === 'flamer') this.audio.flamer();
     else this.audio.bolter();
 
-    // Eject brass/shell casing onto the floor
-    const perp = p.aimAngle + Math.PI * 0.5;
-    const cx = p.x + Math.cos(perp) * (5 + Math.random() * 5);
-    const cy = p.y + 5 + Math.sin(perp) * (4 + Math.random() * 4);
-    this.renderer.stampCasing(cx, cy, def.casingColor);
+    // Eject brass/shell casing onto the floor (flamer uses fuel, no casings)
+    if (def.casingColor) {
+      const perp = p.aimAngle + Math.PI * 0.5;
+      const cx = p.x + Math.cos(perp) * (5 + Math.random() * 5);
+      const cy = p.y + 5 + Math.sin(perp) * (4 + Math.random() * 4);
+      this.renderer.stampCasing(cx, cy, def.casingColor);
+    }
 
     if (slot.mag === 0 && slot.reserve > 0) {
       this.triggerReload();
@@ -1097,6 +1194,10 @@ export class GameEngine {
 
     for (let i = s.bullets.length - 1; i >= 0; i--) {
       const b = s.bullets[i];
+      if (b.kind === 'flame') {
+        b.vx *= Math.pow(0.18, dt);
+        b.vy *= Math.pow(0.18, dt);
+      }
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.life -= dt;
@@ -1108,7 +1209,9 @@ export class GameEngine {
         b.y < WALL_PAD ||
         b.y > WORLD_H - WALL_PAD
       ) {
-        this._spawnParticles(b.x, b.y, b.fromPlayer ? '#ffd447' : '#a8ff33', 4, 48);
+        if (b.kind !== 'flame') {
+          this._spawnParticles(b.x, b.y, b.fromPlayer ? '#ffd447' : '#a8ff33', 4, 48);
+        }
         s.bullets.splice(i, 1);
         continue;
       }
@@ -1121,8 +1224,12 @@ export class GameEngine {
         }
       }
       if (hitWall) {
-        this._spawnParticles(b.x, b.y, b.fromPlayer ? '#ffd447' : '#a8ff33', 5, 55);
-        this._spawnExplosion(b.x, b.y, 0.16, 0.65);
+        if (b.kind === 'flame') {
+          if (Math.random() < 0.35) this._spawnParticles(b.x, b.y, '#ff511c', 2, 28);
+        } else {
+          this._spawnParticles(b.x, b.y, b.fromPlayer ? '#ffd447' : '#a8ff33', 5, 55);
+          this._spawnExplosion(b.x, b.y, 0.16, 0.65);
+        }
         s.bullets.splice(i, 1);
         continue;
       }
@@ -1150,12 +1257,13 @@ export class GameEngine {
           continue;
         }
 
-        // Player shots vs Tyranids (supports Stalker Sniper multi-pierce!)
+        // Player shots vs Tyranids (supports Sniper multi-pierce & Flamer cone!)
         let removeBullet = false;
+        const hitPad = b.kind === 'flame' ? 5.5 : 3;
         for (let j = s.enemies.length - 1; j >= 0; j--) {
           const e = s.enemies[j];
           if (b.hitIds.has(e.id)) continue;
-          if (Math.hypot(b.x - e.x, b.y - e.y) <= e.radius + 3) {
+          if (Math.hypot(b.x - e.x, b.y - e.y) <= e.radius + hitPad) {
             b.hitIds.add(e.id);
             const isCrit = b.kind === 'sniper' && e.kind === 'warrior';
             const dmg = isCrit ? Math.round(b.damage * 1.35) : b.damage;
@@ -1167,8 +1275,10 @@ export class GameEngine {
             e.vx += (b.vx / len) * (b.knockback || 60) * kbScale;
             e.vy += (b.vy / len) * (b.knockback || 60) * kbScale;
 
-            const sparkColor = e.kind === 'genestealer' ? '#6284f0' : '#eb8cff';
-            this._spawnParticles(b.x, b.y, sparkColor, 5, 65);
+            const sparkColor = b.kind === 'flame'
+              ? '#ff8a24'
+              : e.kind === 'genestealer' ? '#6284f0' : '#eb8cff';
+            this._spawnParticles(b.x, b.y, sparkColor, b.kind === 'flame' ? 2 : 5, b.kind === 'flame' ? 35 : 65);
             if (isCrit) {
               this._spawnPopup(e.x, e.y - 14, 'CRIT!', '#8fff24');
             } else if (b.kind === 'sniper' && b.hitIds.size >= 2) {
@@ -1418,6 +1528,7 @@ export class GameEngine {
           p.arsenal.bolter.mag = p.arsenal.bolter.maxMag;
           p.arsenal.shotgun.reserve = Math.min(48, p.arsenal.shotgun.reserve + 12);
           p.arsenal.sniper.reserve = Math.min(36, p.arsenal.sniper.reserve + 8);
+          p.arsenal.flamer.reserve = Math.min(400, p.arsenal.flamer.reserve + 100);
           p.grenades = Math.min(p.maxGrenades, p.grenades + 1);
           p.reloadTimer = 0;
           s.score += 100;
