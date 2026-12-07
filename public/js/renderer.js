@@ -457,7 +457,10 @@ export class PixelRenderer {
       }
     }
 
-    // 9. Crisp 16-bit projectiles (Bolter, Shotgun buckshot, Sniper rail beam, Tyranid acid)
+    // 9. Crisp 16-bit projectiles & continuous Hand Flamer 90-degree torrent cone
+    if (state.flamerTorrent && state.flamerTorrent.active) {
+      this._drawFlamerTorrent(ctx, state);
+    }
     for (const b of state.bullets) {
       this._drawBullet(ctx, b, state.time);
     }
@@ -676,15 +679,23 @@ export class PixelRenderer {
       }
     }
 
-    // Glowing acid projectiles & billowing Hand Flamer stream
+    // Active Hand Flamer 90-degree torrent lights up the deck!
+    if (state.flamerTorrent && state.flamerTorrent.active) {
+      const ft = state.flamerTorrent;
+      const cos = Math.cos(ft.angle);
+      const sin = Math.sin(ft.angle);
+      ctx.globalAlpha = 0.85;
+      this._stampGlow(ctx, this.glows.warm, ft.x + cos * 16, ft.y + sin * 16);
+      ctx.globalAlpha = 0.72;
+      this._stampGlow(ctx, this.glows.blast, ft.x + cos * 34, ft.y + sin * 34);
+    }
+
+    // Glowing acid projectiles
     for (let i = 0; i < state.bullets.length; i++) {
       const b = state.bullets[i];
       if (!b.fromPlayer) {
         ctx.globalAlpha = 0.5;
         this._stampGlow(ctx, this.glows.green, b.x, b.y);
-      } else if (b.kind === 'flame' && (i % 3 === 0)) {
-        ctx.globalAlpha = 0.45 * Math.min(1, b.life / (b.maxLife || 0.31));
-        this._stampGlow(ctx, this.glows.warm, b.x, b.y);
       }
     }
 
@@ -718,6 +729,84 @@ export class PixelRenderer {
       if (blocked) break;
       if ((step & 2) === 0) {
         ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+      }
+    }
+  }
+
+  _drawFlamerTorrent(ctx, state) {
+    const ft = state.flamerTorrent;
+    const cos = Math.cos(ft.angle);
+    const sin = Math.sin(ft.angle);
+    const range = ft.range || 50;
+    const tAnim = state.time * 24;
+
+    // March 1px forward -> widens +1px on each side (exact 90° torrent fan), clipped by walls & crates!
+    // Pre-cast 25 rays across the [-1, +1] lateral slope so flames cleanly wrap/stop on cover
+    const RAY_COUNT = 25;
+    const rayMaxFwd = new Float32Array(RAY_COUNT);
+
+    for (let r = 0; r < RAY_COUNT; r++) {
+      const slope = (r / (RAY_COUNT - 1)) * 2 - 1; // -1.0 .. +1.0 (1px sideways per 1px forward)
+      // Slight lively flame-tongue flicker at the tip
+      const tongue = Math.sin(tAnim + r * 1.7) * 2.5 + Math.cos(tAnim * 1.4 - r * 2.3) * 1.5;
+      const targetFwd = Math.max(4, range + tongue - Math.abs(slope) * 4);
+      let reached = 0;
+
+      for (let fwd = 2; fwd <= targetFwd; fwd += 2) {
+        const lat = fwd * slope;
+        const wx = ft.x + cos * fwd - sin * lat;
+        const wy = ft.y + sin * fwd + cos * lat;
+        if (wx <= WALL_PAD || wx >= WORLD_W - WALL_PAD || wy <= WALL_PAD || wy >= WORLD_H - WALL_PAD) {
+          break;
+        }
+        let blocked = false;
+        for (const obs of state.obstacles) {
+          if (wx >= obs.x && wx <= obs.x + obs.w && wy >= obs.y && wy <= obs.y + obs.h) {
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) break;
+        reached = fwd;
+      }
+      rayMaxFwd[r] = reached;
+    }
+
+    // Paint outer-to-inner (from tip back to nozzle) so hot gold/white core always glows cleanly on top!
+    for (let fwd = range + 4; fwd >= 2; fwd -= 2) {
+      const frac = fwd / range;
+      for (let r = 0; r < RAY_COUNT; r++) {
+        if (fwd > rayMaxFwd[r]) continue;
+        const slope = (r / (RAY_COUNT - 1)) * 2 - 1;
+        const edgeBias = Math.abs(slope);
+        const shimmer = Math.sin(tAnim * 1.3 + fwd * 0.45 + r * 1.9);
+        const heat = frac + edgeBias * 0.25 + shimmer * 0.08;
+
+        // Crisp 16-bit pixel tongues right at the licking outer edge
+        if (frac > 0.82 && shimmer < -0.1) continue;
+
+        const lat = fwd * slope;
+        const wx = Math.round(ft.x + cos * fwd - sin * lat);
+        const wy = Math.round(ft.y + sin * fwd + cos * lat);
+
+        if (heat < 0.24) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(wx - 1, wy - 1, 3, 3);
+        } else if (heat < 0.48) {
+          ctx.fillStyle = '#ffd447';
+          ctx.fillRect(wx - 1, wy - 1, 3, 3);
+        } else if (heat < 0.72) {
+          ctx.fillStyle = '#eb7d2d';
+          ctx.fillRect(wx - 2, wy - 2, 4, 4);
+          ctx.fillStyle = '#ffd447';
+          ctx.fillRect(wx - 1, wy - 1, 2, 2);
+        } else if (heat < 0.96) {
+          ctx.fillStyle = '#ff511c';
+          ctx.fillRect(wx - 2, wy - 2, 4, 4);
+        } else {
+          ctx.fillStyle = shimmer > 0.2 ? '#c92039' : '#5c2614';
+          ctx.fillRect(wx - 1, wy - 1, 3, 3);
+        }
       }
     }
   }

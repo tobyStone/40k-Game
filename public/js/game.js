@@ -73,7 +73,7 @@ export const ARMOURY_WEAPONS = [
   {
     id: 'flamer',
     name: 'HAND FLAMER',
-    desc: 'CONSTANT SHORT-RANGE LOW-DMG STREAM OF FIRE',
+    desc: 'SHORT 90-DEG FIRE TORRENT - 1 DMG PER FRAME',
     creditCost: 500,
     skullCost: 20,
   },
@@ -154,16 +154,14 @@ export const WEAPON_DEFS = {
     label: 'FLAMER',
     magSize: 100,
     startReserve: 250,
-    fireRate: 0.042,
+    isTorrent: true,
+    range: 50,            // 50 logical px (~164 screen px on desktop — very short range!)
+    spreadPerPx: 1.0,     // +1px outward on each side per 1px forward (exact 90° torrent fan)
+    damagePerFrame: 1,    // Exact 1 damage per frame to enemies inside the torrent
+    fuelPerSec: 26,
     reloadDuration: 1.05,
-    speed: 155,
-    damage: 4,
-    pellets: 2,
-    spread: 0.34,
-    knockback: 14,
-    pierce: 4,
-    shake: 0.35,
-    life: 0.31,
+    knockback: 18,
+    shake: 0.45,
     casingColor: null,
     bulletKind: 'flame',
   },
@@ -313,6 +311,7 @@ export class GameEngine {
       barrels: this._createBarrels(),
       grenades: [],
       bullets: [],
+      flamerTorrent: { active: false, x: 0, y: 0, angle: 0, range: 50 },
       particles: [],
       explosions: [],
       popups: [],
@@ -360,6 +359,8 @@ export class GameEngine {
       maxGrenades: 5 + up.munitions,
       grenadeCooldown: 0,
       fireCooldown: 0,
+      flamerFuelAccum: 0,
+      flamerFrameCount: 0,
       reloadTimer: 0,
       reloadDuration: WEAPON_DEFS.bolter.reloadDuration,
       muzzleTimer: 0,
@@ -857,7 +858,11 @@ export class GameEngine {
     this._constrainEntity(p);
 
     // Fire active weapon
-    if (s.mouse.down && p.fireCooldown <= 0 && p.reloadTimer <= 0) {
+    // Fire active weapon (Hand Flamer uses continuous short-range 90-degree torrent cone!)
+    s.flamerTorrent.active = false;
+    if (p.weapon === 'flamer') {
+      this._updateFlamerTorrent(dt);
+    } else if (s.mouse.down && p.fireCooldown <= 0 && p.reloadTimer <= 0) {
       const slot = p.arsenal[p.weapon];
       if (slot.mag > 0) {
         this._fireActiveWeapon();
@@ -867,6 +872,128 @@ export class GameEngine {
         // Out of special ammo: auto-switch back to faithful Bolter!
         this.selectWeapon('bolter');
       }
+    }
+  }
+
+  _lineBlockedByObstacles(x1, y1, x2, y2) {
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const steps = Math.max(1, Math.floor(dist / 3));
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const sx = x1 + (x2 - x1) * t;
+      const sy = y1 + (y2 - y1) * t;
+      for (const obs of this.obstacles) {
+        if (sx >= obs.x && sx <= obs.x + obs.w && sy >= obs.y && sy <= obs.y + obs.h) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  _updateFlamerTorrent(dt) {
+    const s = this.state;
+    const p = s.player;
+    const def = WEAPON_DEFS.flamer;
+    const slot = p.arsenal.flamer;
+
+    if (!s.mouse.down || p.reloadTimer > 0) return;
+
+    if (slot.mag <= 0) {
+      if (slot.reserve > 0) this.triggerReload();
+      else this.selectWeapon('bolter');
+      return;
+    }
+
+    const cos = Math.cos(p.aimAngle);
+    const sin = Math.sin(p.aimAngle);
+    const tx = p.x + cos * 11;
+    const ty = p.y + sin * 11;
+
+    s.flamerTorrent = {
+      active: true,
+      x: tx,
+      y: ty,
+      angle: p.aimAngle,
+      range: def.range,
+    };
+
+    // Smooth fuel burn while holding fire
+    p.flamerFuelAccum += def.fuelPerSec * dt;
+    if (p.flamerFuelAccum >= 1) {
+      const used = Math.floor(p.flamerFuelAccum);
+      p.flamerFuelAccum -= used;
+      slot.mag = Math.max(0, slot.mag - used);
+    }
+
+    p.muzzleTimer = 0.07;
+    p.flamerFrameCount = (p.flamerFrameCount + 1) | 0;
+    s.shake = Math.max(s.shake, def.shake);
+    this.audio.flamer();
+
+    // Occasional rising fiery embers within the 1-for-1 torrent cone
+    if ((p.flamerFrameCount & 1) === 0) {
+      const fwd = 6 + Math.random() * (def.range - 6);
+      const lat = (Math.random() * 2 - 1) * fwd * def.spreadPerPx;
+      const px = tx + cos * fwd - sin * lat;
+      const py = ty + sin * fwd + cos * lat;
+      if (!this._lineBlockedByObstacles(tx, ty, px, py)) {
+        this._spawnParticles(px, py, Math.random() > 0.45 ? '#ffd447' : '#ff511c', 1, 24);
+      }
+    }
+
+    // Apply exact 1 damage per frame to every enemy inside the 50px 1-for-1 torrent cone!
+    for (let j = s.enemies.length - 1; j >= 0; j--) {
+      const e = s.enemies[j];
+      const dx = e.x - tx;
+      const dy = e.y - ty;
+      const forward = dx * cos + dy * sin;
+      const lateral = Math.abs(-dx * sin + dy * cos);
+
+      if (
+        forward >= -2 &&
+        forward <= def.range + e.radius &&
+        lateral <= Math.max(0, forward) * def.spreadPerPx + 1 + e.radius &&
+        !this._lineBlockedByObstacles(tx, ty, e.x, e.y)
+      ) {
+        e.hp -= def.damagePerFrame;
+        if ((p.flamerFrameCount % 4) === 0) {
+          e.hitFlash = 0.04;
+          this._spawnParticles(e.x, e.y, '#ff8a24', 1, 32);
+        }
+        const kbScale = e.kind === 'warrior' ? 0.25 : 1;
+        e.vx += cos * def.knockback * kbScale * dt * 8;
+        e.vy += sin * def.knockback * kbScale * dt * 8;
+
+        if (e.hp <= 0) {
+          this._killEnemy(j);
+        }
+      }
+    }
+
+    // Also ignite Promethium barrels inside the torrent!
+    for (let bi = s.barrels.length - 1; bi >= 0; bi--) {
+      const barrel = s.barrels[bi];
+      const dx = barrel.x - tx;
+      const dy = barrel.y - ty;
+      const forward = dx * cos + dy * sin;
+      const lateral = Math.abs(-dx * sin + dy * cos);
+      if (
+        forward >= -2 &&
+        forward <= def.range + barrel.radius &&
+        lateral <= Math.max(0, forward) * def.spreadPerPx + 1 + barrel.radius &&
+        !this._lineBlockedByObstacles(tx, ty, barrel.x, barrel.y)
+      ) {
+        barrel.hp -= def.damagePerFrame;
+        if ((p.flamerFrameCount % 3) === 0) barrel.hitFlash = 0.05;
+        if (barrel.hp <= 0) {
+          this._detonateBarrel(bi);
+        }
+      }
+    }
+
+    if (slot.mag <= 0 && slot.reserve > 0) {
+      this.triggerReload();
     }
   }
 
