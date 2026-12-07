@@ -1,11 +1,12 @@
 import { RetroAudio } from './audio.js';
 import { PixelRenderer, WORLD_W, WORLD_H } from './renderer.js';
-import { GameEngine, WEAPON_DEFS, UPGRADE_DEFS, ARMOURY_WEAPONS } from './game.js';
+import { GameEngine, WEAPON_DEFS, UPGRADE_DEFS, ARMOURY_WEAPONS, ARMOURY_ARMOURS } from './game.js';
 
 const canvas = document.getElementById('game-canvas');
 const viewportFrame = document.getElementById('viewport-frame');
 
 const hud = {
+  armourLabel: document.getElementById('armour-label'),
   hpText: document.getElementById('hp-text'),
   hpFill: document.getElementById('hp-fill'),
   weaponLabel: document.getElementById('weapon-label'),
@@ -39,6 +40,8 @@ const hud = {
   slotSniperAmmo: document.getElementById('slot-sniper-ammo'),
   slotFlamerAmmo: document.getElementById('slot-flamer-ammo'),
   slotFlamerBtn: document.getElementById('slot-flamer-btn'),
+  slotKnifeAmmo: document.getElementById('slot-knife-ammo'),
+  slotKnifeBtn: document.getElementById('slot-knife-btn'),
   slotGrenadeCount: document.getElementById('slot-grenade-count'),
 };
 
@@ -76,6 +79,7 @@ const renderer = new PixelRenderer(canvas);
 function renderHtmlSpritePreviews() {
   const map = {
     scout: renderer.sprites.scout.down.frames[0],
+    reiver: renderer.sprites.reiver.down.frames[0],
     hormagaunt: renderer.sprites.hormagaunt.frames[0],
     termagant: renderer.sprites.termagant.frames[0],
     genestealer: renderer.sprites.genestealer.frames[0],
@@ -84,6 +88,7 @@ function renderHtmlSpritePreviews() {
     shotgun: renderer.sprites.weapons.shotgun.e,
     sniper: renderer.sprites.weapons.sniper.e,
     flamer: renderer.sprites.weapons.flamer.e,
+    knife: renderer.sprites.weapons.knife.e,
     grenade: renderer.sprites.grenade,
     skull: renderer.sprites.skull,
   };
@@ -110,6 +115,7 @@ function padNumber(num, size) {
 }
 
 function fmtAmmo(slot) {
+  if (slot.maxMag === Infinity) return 'MELEE';
   return slot.reserve === Infinity ? `${slot.mag}/INF` : `${slot.mag}/${slot.reserve}`;
 }
 
@@ -118,6 +124,7 @@ function updateHud(state) {
   const activeSlot = p.arsenal[p.weapon];
   const hpPct = (p.hp / p.maxHp) * 100;
 
+  hud.armourLabel.textContent = p.armour === 'reiver' ? 'REIVER -25%' : 'CARAPACE';
   hud.hpText.textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
   hud.hpFill.style.setProperty('--pct', `${hpPct.toFixed(1)}%`);
 
@@ -128,7 +135,7 @@ function updateHud(state) {
     hud.ammoFill.style.setProperty('--pct', `${reloadPct.toFixed(1)}%`);
     hud.ammoMeter.classList.add('is-reloading');
   } else {
-    const ammoPct = (activeSlot.mag / activeSlot.maxMag) * 100;
+    const ammoPct = activeSlot.maxMag === Infinity ? 100 : (activeSlot.mag / activeSlot.maxMag) * 100;
     hud.ammoText.textContent = fmtAmmo(activeSlot);
     hud.ammoFill.style.setProperty('--pct', `${ammoPct.toFixed(1)}%`);
     hud.ammoMeter.classList.remove('is-reloading');
@@ -152,6 +159,8 @@ function updateHud(state) {
   hud.slotSniperAmmo.textContent = fmtAmmo(p.arsenal.sniper);
   hud.slotFlamerAmmo.textContent = fmtAmmo(p.arsenal.flamer);
   hud.slotFlamerBtn.hidden = !state.equippedWeapons.flamer;
+  hud.slotKnifeAmmo.textContent = 'MELEE';
+  hud.slotKnifeBtn.hidden = !state.equippedWeapons.knife;
   hud.slotGrenadeCount.textContent = `x${p.grenades}`;
   buttons.grenade.classList.toggle('is-empty', p.grenades <= 0);
 
@@ -204,18 +213,55 @@ function renderArmouryShop(state) {
   hud.armourySkulls.textContent = String(state.skulls);
   hud.armouryList.innerHTML = '';
 
-  // Weapons tab starts with special unlockable/equipable weapons (Hand Flamer!)
+  // Armour tab starts with featured equipable armours (Reiver Armour!)
+  if (activeArmouryTab === 'armour') {
+    for (const a of ARMOURY_ARMOURS) {
+      const unlocked = Boolean(state.unlockedArmour[a.id]);
+      const equipped = Boolean(state.equippedArmour[a.id]);
+      const canAfford = !unlocked && state.credits >= a.creditCost && state.skulls >= a.skullCost;
+
+      const card = document.createElement('div');
+      card.className = 'upgrade-card upgrade-card-armour';
+
+      const statusText = unlocked
+        ? (equipped ? 'EQUIPPED (-25% DMG)' : 'OWNED - STOWED')
+        : `${a.creditCost} CR + ${a.skullCost} SKULLS`;
+
+      const actionBtn = unlocked
+        ? `<button class="upgrade-equip-btn${equipped ? ' is-equipped' : ''}" type="button" data-equip-armour="${a.id}">${equipped ? 'EQUIPPED' : 'EQUIP'}</button>`
+        : `<button class="upgrade-buy-btn" type="button" data-buy-armour="${a.id}" ${canAfford ? '' : 'disabled'}>BUY</button>`;
+
+      card.innerHTML = `
+        <div>
+          <div class="weapon-card-head">
+            <canvas class="armoury-armour-preview" data-preview="${a.id}" width="20" height="20"></canvas>
+            <strong>${a.name}</strong>
+          </div>
+          <small>${a.desc}</small>
+        </div>
+        <div class="upgrade-footer">
+          <span class="upgrade-cost">${statusText}</span>
+          ${actionBtn}
+        </div>
+      `;
+      hud.armouryList.appendChild(card);
+    }
+  }
+
+  // Weapons tab starts with special unlockable/equipable weapons (Hand Flamer, plus Combat Knife after Reiver Armour!)
   if (activeArmouryTab === 'weapons') {
     for (const w of ARMOURY_WEAPONS) {
+      if (w.requiresArmour && !state.unlockedArmour[w.requiresArmour]) continue;
       const unlocked = Boolean(state.unlockedWeapons[w.id]);
       const equipped = Boolean(state.equippedWeapons[w.id]);
       const canAfford = !unlocked && state.credits >= w.creditCost && state.skulls >= w.skullCost;
+      const slotNum = w.id === 'knife' ? 5 : 4;
 
       const card = document.createElement('div');
       card.className = 'upgrade-card upgrade-card-featured';
 
       const statusText = unlocked
-        ? (equipped ? 'EQUIPPED (SLOT 4)' : 'OWNED - STOWED')
+        ? (equipped ? `EQUIPPED (SLOT ${slotNum})` : 'OWNED - STOWED')
         : `${w.creditCost} CR + ${w.skullCost} SKULLS`;
 
       const actionBtn = unlocked
@@ -403,6 +449,8 @@ window.addEventListener('keydown', (e) => {
     engine.selectWeapon('sniper');
   } else if (e.code === 'Digit4') {
     engine.selectWeapon('flamer');
+  } else if (e.code === 'Digit5') {
+    engine.selectWeapon('knife');
   } else if (e.code === 'KeyQ') {
     engine.cycleWeapon(1);
   } else if (e.code === 'KeyG') {
@@ -481,6 +529,18 @@ buttons.tabWeapons.addEventListener('click', () => {
 });
 
 hud.armouryList.addEventListener('click', (e) => {
+  const buyArmourBtn = e.target.closest('button[data-buy-armour]');
+  if (buyArmourBtn) {
+    audio.unlock();
+    engine.buyArmouryArmour(buyArmourBtn.dataset.buyArmour);
+    return;
+  }
+  const equipArmourBtn = e.target.closest('button[data-equip-armour]');
+  if (equipArmourBtn) {
+    audio.unlock();
+    engine.toggleEquipArmour(equipArmourBtn.dataset.equipArmour);
+    return;
+  }
   const buyWeaponBtn = e.target.closest('button[data-buy-weapon]');
   if (buyWeaponBtn) {
     audio.unlock();

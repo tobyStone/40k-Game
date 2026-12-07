@@ -250,6 +250,147 @@ const SCOUT_UP_1 = [
 ];
 
 // =========================================================================
+// 16-BIT PRIMARIS REIVER PHOBOS ARMOUR (20x20) — Skull Mask Helmet + Stealth Phobos Plate
+// =========================================================================
+const REIVER_SIDE_0 = [
+  '......KKKKKKKK......',
+  '.....K12344321K.....',
+  '....K123qqqqq21K....',
+  '....K12qKVeqKq1K....',
+  '....K12qqqKqKq1K....',
+  '...K45KKLLuuBBKK....',
+  '..K453KLLuuIBBBK....',
+  '..K321KLuB2211bK....',
+  '..K121KuB23421bK....',
+  '..KKKKKB123211bK....',
+  '.....K12bb12bbKK....',
+  '.....KK33yy33KK.....',
+  '.....K12BK.K12K.....',
+  '.....KBBbK.KBBbK....',
+  '.....K12K...K12K....',
+  '....K344K...K344K...',
+  '....K122K...K122K...',
+  '....KKKK.....KKKK...',
+  '....................',
+  '....................',
+];
+
+const REIVER_SIDE_1 = [
+  '....................',
+  '......KKKKKKKK......',
+  '.....K12344321K.....',
+  '....K123qqqqq21K....',
+  '....K12qKVeqKq1K....',
+  '....K12qqqKqKq1K....',
+  '...K45KKLLuuBBKK....',
+  '..K453KLLuuIBBBK....',
+  '..K321KLuB2211bK....',
+  '..K121KuB23421bK....',
+  '..KKKKKB123211bK....',
+  '.....KK33yy33KK.....',
+  '....K12BK...K12K....',
+  '....K12K.....K12K...',
+  '...K344K.....K344K..',
+  '...K122K.....K122K..',
+  '...KKKK.......KKKK..',
+  '....................',
+  '....................',
+  '....................',
+];
+
+const REIVER_DOWN_0 = [
+  '.....KKKKKKKKKK.....',
+  '....K1234444321K....',
+  '....K12qqqqqq21K....',
+  '....K1qKVeVeKq1K....',
+  '....K1qqqKKqqq1K....',
+  '...KLLu1qKqKq1uLLK..',
+  '..KLLuuB2II2BuuLLK..',
+  '..KLuuB12yy21BuuLK..',
+  '..KuuB12344321BuuK..',
+  '..K12K12211221K21K..',
+  '...KKK333II333KKK...',
+  '.....K12BKKB21K.....',
+  '.....KBBbKKbBBK.....',
+  '.....K12BKKB21K.....',
+  '.....K12K..K21K.....',
+  '....K344K..K443K....',
+  '....K122K..K221K....',
+  '....KKKK....KKKK....',
+  '....................',
+  '....................',
+];
+
+const REIVER_DOWN_1 = [
+  '....................',
+  '.....KKKKKKKKKK.....',
+  '....K1234444321K....',
+  '....K12qqqqqq21K....',
+  '....K1qKVeVeKq1K....',
+  '....K1qqqKKqqq1K....',
+  '...KLLu1qKqKq1uLLK..',
+  '..KLLuuB2II2BuuLLK..',
+  '..KLuuB12yy21BuuLK..',
+  '..KuuB12344321BuuK..',
+  '..K12K12211221K21K..',
+  '...KKK333II333KKK...',
+  '....K12BK..KB21K....',
+  '....KBBbK..KbBBK....',
+  '....K344K..K443K....',
+  '....K122K..K221K....',
+  '....KKKK....KKKK....',
+  '....................',
+  '....................',
+  '....................',
+];
+
+const REIVER_UP_0 = [
+  '.....KKKKKKKKKK.....',
+  '....K1234444321K....',
+  '....K1233333321K....',
+  '..KKLL12344321LLKK..',
+  '.K54LLu345543uLL45K.',
+  '.K43Luu342243uuL34K.',
+  '..KKuuB345543BuuKK..',
+  '..KBBb13222231bBBK..',
+  '..K12K12344321K21K..',
+  '...KKK12211221KKK...',
+  '.....K333yy333K.....',
+  '.....K12BKKB21K.....',
+  '.....KBBbKKbBBK.....',
+  '.....K12K..K21K.....',
+  '....K344K..K443K....',
+  '....K122K..K221K....',
+  '....KKKK....KKKK....',
+  '....................',
+  '....................',
+  '....................',
+];
+
+const REIVER_UP_1 = [
+  '....................',
+  '.....KKKKKKKKKK.....',
+  '....K1234444321K....',
+  '....K1233333321K....',
+  '..KKLL12344321LLKK..',
+  '.K54LLu345543uLL45K.',
+  '.K43Luu342243uuL34K.',
+  '..KKuuB345543BuuKK..',
+  '..KBBb13222231bBBK..',
+  '..K12K12344321K21K..',
+  '...KKK12211221KKK...',
+  '.....K333yy333K.....',
+  '....K12BK..KB21K....',
+  '....K344K..K443K....',
+  '....K122K..K221K....',
+  '....KKKK....KKKK....',
+  '....................',
+  '....................',
+  '....................',
+  '....................',
+];
+
+// =========================================================================
 // 16-BIT WEAPON SPRITES (Bolter, Astartes Shotgun, Stalker Sniper)
 // =========================================================================
 const BOLTER_E = [
@@ -465,6 +606,60 @@ const FLAMER_S = [
   '...K854K....',
   '...Ko94K....',
   '....KKK.....',
+];
+
+// 16-Bit Astartes Combat Knife (heavy mono-edged steel blade + golden crossguard + black grip)
+const KNIFE_E = [
+  '............',
+  '....KKKKKKKK',
+  '.KKKIK5555WK',
+  'K122IK4445WK',
+  '.KKKIK333KK.',
+  '....KKKKK...',
+  '............',
+  '............',
+];
+const KNIFE_NE = [
+  '........KKKK',
+  '.......K55WK',
+  '......K455K.',
+  '.....K344K..',
+  '...KKI33K...',
+  '..K22IKK....',
+  '.K12KK......',
+  '.KKK........',
+];
+const KNIFE_SE = [
+  '.KKK........',
+  '.K12KK......',
+  '..K22IKK....',
+  '...KKI33K...',
+  '.....K344K..',
+  '......K455K.',
+  '.......K55WK',
+  '........KKKK',
+];
+const KNIFE_N = [
+  '....KK......',
+  '...KWWK.....',
+  '...K55K.....',
+  '...K45K.....',
+  '...K34K.....',
+  '..KIIIIK....',
+  '...K22K.....',
+  '...K11K.....',
+  '....KK......',
+];
+const KNIFE_S = [
+  '....KK......',
+  '...K11K.....',
+  '...K22K.....',
+  '..KIIIIK....',
+  '...K34K.....',
+  '...K45K.....',
+  '...K55K.....',
+  '...KWWK.....',
+  '....KK......',
 ];
 
 // =========================================================================
@@ -1263,10 +1458,14 @@ export const RAW_SPRITES = {
   SCOUT_SIDE_0, SCOUT_SIDE_1,
   SCOUT_DOWN_0, SCOUT_DOWN_1,
   SCOUT_UP_0, SCOUT_UP_1,
+  REIVER_SIDE_0, REIVER_SIDE_1,
+  REIVER_DOWN_0, REIVER_DOWN_1,
+  REIVER_UP_0, REIVER_UP_1,
   BOLTER_E, BOLTER_NE, BOLTER_SE, BOLTER_N, BOLTER_S,
   SHOTGUN_E, SHOTGUN_NE, SHOTGUN_SE, SHOTGUN_N, SHOTGUN_S,
   SNIPER_E, SNIPER_NE, SNIPER_SE, SNIPER_N, SNIPER_S,
   FLAMER_E, FLAMER_NE, FLAMER_SE, FLAMER_N, FLAMER_S,
+  KNIFE_E, KNIFE_NE, KNIFE_SE, KNIFE_N, KNIFE_S,
   GAUNT_0, GAUNT_1,
   TERMAGANT_0, TERMAGANT_1,
   STEALER_0, STEALER_1,
@@ -1288,6 +1487,11 @@ export function createSpriteSheet() {
       side: bakeAnim([SCOUT_SIDE_0, SCOUT_SIDE_1]),
       down: bakeAnim([SCOUT_DOWN_0, SCOUT_DOWN_1]),
       up: bakeAnim([SCOUT_UP_0, SCOUT_UP_1]),
+    },
+    reiver: {
+      side: bakeAnim([REIVER_SIDE_0, REIVER_SIDE_1]),
+      down: bakeAnim([REIVER_DOWN_0, REIVER_DOWN_1]),
+      up: bakeAnim([REIVER_UP_0, REIVER_UP_1]),
     },
     weapons: {
       bolter: {
@@ -1317,6 +1521,13 @@ export function createSpriteSheet() {
         se: bakeSprite(FLAMER_SE),
         n: bakeSprite(FLAMER_N),
         s: bakeSprite(FLAMER_S),
+      },
+      knife: {
+        e: bakeSprite(KNIFE_E),
+        ne: bakeSprite(KNIFE_NE),
+        se: bakeSprite(KNIFE_SE),
+        n: bakeSprite(KNIFE_N),
+        s: bakeSprite(KNIFE_S),
       },
     },
     hormagaunt: bakeAnim([GAUNT_0, GAUNT_1]),

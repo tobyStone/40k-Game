@@ -18,7 +18,7 @@
       <div class="hud-group hud-vitals">
         <div class="stat-block">
           <div class="stat-label">
-            <span>CARAPACE</span>
+            <span id="armour-label">CARAPACE</span>
             <span id="hp-text">250/250</span>
           </div>
           <div class="meter meter-hp" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="250" aria-valuenow="250">
@@ -288,6 +288,15 @@
           </div>
         </button>
 
+        <button class="weapon-slot" id="slot-knife-btn" data-weapon="knife" type="button" hidden>
+          <span class="slot-key">5</span>
+          <canvas class="weapon-icon" data-preview="knife" width="12" height="8"></canvas>
+          <div class="slot-meta">
+            <strong>KNIFE</strong>
+            <small id="slot-knife-ammo">MELEE</small>
+          </div>
+        </button>
+
         <button class="weapon-slot weapon-slot-frag" id="btn-grenade" type="button" title="Throw Frag Grenade (G or Right Click)">
           <span class="slot-key">G</span>
           <canvas class="weapon-icon weapon-icon-sq" data-preview="grenade" width="7" height="7"></canvas>
@@ -303,7 +312,7 @@
         <span><kbd>E</kbd> INTERACT</span>
         <span><kbd>LMB</kbd> FIRE</span>
         <span><kbd>RMB</kbd>/<kbd>G</kbd> FRAG</span>
-        <span><kbd>1-4</kbd>/<kbd>Q</kbd> WEAPON</span>
+        <span><kbd>1-5</kbd>/<kbd>Q</kbd> WEAPON</span>
         <span><kbd>SPACE</kbd> DASH</span>
       </div>
     </footer>

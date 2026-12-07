@@ -417,8 +417,9 @@ export class PixelRenderer {
     }
 
     // 6. Combat dash 16-bit cyan afterimage ghosts
+    const playerSheet = state.player.armour === 'reiver' ? this.sprites.reiver : this.sprites.scout;
     for (const ghost of state.dashGhosts) {
-      const sprite = this.sprites.scout[ghost.facing].flash[0];
+      const sprite = playerSheet[ghost.facing].flash[0];
       ctx.save();
       ctx.globalAlpha = ghost.alpha * 0.4;
       this._drawSprite(ctx, sprite, ghost.x, ghost.y, ghost.flip);
@@ -457,9 +458,12 @@ export class PixelRenderer {
       }
     }
 
-    // 9. Crisp 16-bit projectiles & continuous Hand Flamer 90-degree torrent cone
+    // 9. Crisp 16-bit projectiles, Combat Knife slashes & Hand Flamer 90-degree torrent cone
     if (state.flamerTorrent && state.flamerTorrent.active) {
       this._drawFlamerTorrent(ctx, state);
+    }
+    if (state.slashes && state.slashes.length > 0) {
+      this._drawKnifeSlashes(ctx, state.slashes);
     }
     for (const b of state.bullets) {
       this._drawBullet(ctx, b, state.time);
@@ -546,22 +550,23 @@ export class PixelRenderer {
     }
 
     // 5. Dash ghosts inside ship
+    const shipPlayerSheet = state.player.armour === 'reiver' ? this.sprites.reiver : this.sprites.scout;
     for (const ghost of state.dashGhosts) {
-      const sprite = this.sprites.scout[ghost.facing].flash[0];
+      const sprite = shipPlayerSheet[ghost.facing].flash[0];
       ctx.save();
       ctx.globalAlpha = ghost.alpha * 0.4;
       this._drawSprite(ctx, sprite, ghost.x, ghost.y, ghost.flip);
       ctx.restore();
     }
 
-    // 6. Space Marine Scout (holstered peaceful walk around Gloria-X)
+    // 6. Space Marine Scout / Reiver (holstered peaceful walk around Gloria-X)
     const p = state.player;
     const px = Math.round(p.x);
     const py = Math.round(p.y);
     this._drawPixelShadow(ctx, px, py + 8, 12);
     const frameIdx = p.moving ? (Math.floor(state.time * 9) & 1) : 0;
     const facing = p.lastFacing || 'down';
-    const sprite = this.sprites.scout[facing].frames[frameIdx];
+    const sprite = shipPlayerSheet[facing].frames[frameIdx];
     this._drawSprite(ctx, sprite, px, py, facing === 'side' && p.lastFlip);
 
     // 7. Ambient 16-bit additive ship lighting (Drop Pad glow, Armoury forge glow, Cogitator glow)
@@ -811,6 +816,36 @@ export class PixelRenderer {
     }
   }
 
+  _drawKnifeSlashes(ctx, slashes) {
+    for (const sl of slashes) {
+      const prog = 1 - sl.life / sl.maxLife; // 0 -> 1
+      const halfArc = 1.15;
+      const startA = sl.angle - halfArc * sl.dir;
+      const endA = sl.angle + halfArc * sl.dir;
+      const headA = startA + (endA - startA) * Math.min(1, prog * 1.35);
+      const tailA = startA + (endA - startA) * Math.max(0, prog * 1.1 - 0.55);
+
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps;
+        const a = tailA + (headA - tailA) * f;
+        const rOuter = sl.range - 3 + Math.sin(f * Math.PI) * 3;
+        const rInner = rOuter - 5;
+
+        const ox = Math.round(sl.x + Math.cos(a) * rOuter);
+        const oy = Math.round(sl.y + Math.sin(a) * rOuter);
+        const ix = Math.round(sl.x + Math.cos(a) * rInner);
+        const iy = Math.round(sl.y + Math.sin(a) * rInner);
+
+        // Trailing steel-blue blade wake + gleaming white-hot mono-edge
+        ctx.fillStyle = f > 0.65 ? '#ffffff' : f > 0.3 ? '#8cc4ff' : '#3d7cf0';
+        ctx.fillRect(ox - 1, oy - 1, f > 0.5 ? 3 : 2, f > 0.5 ? 3 : 2);
+        ctx.fillStyle = f > 0.5 ? '#8cc4ff' : '#224fa8';
+        ctx.fillRect(ix, iy, 2, 2);
+      }
+    }
+  }
+
   _drawBullet(ctx, b, time) {
     const bx = Math.round(b.x);
     const by = Math.round(b.y);
@@ -936,7 +971,8 @@ export class PixelRenderer {
     player.lastFlip = flipBody;
 
     const frameIdx = player.moving ? (Math.floor(state.time * 10) & 1) : 0;
-    const sheet = this.sprites.scout[facing];
+    const armourSheet = player.armour === 'reiver' ? this.sprites.reiver : this.sprites.scout;
+    const sheet = armourSheet[facing];
     const sprite = player.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
 
     const invulnSkip =
@@ -1055,15 +1091,18 @@ export class PixelRenderer {
     const isSniper = state.player.weapon === 'sniper';
     const isShotgun = state.player.weapon === 'shotgun';
     const isFlamer = state.player.weapon === 'flamer';
-    const baseR = isFlamer ? 8 : isShotgun ? 7 : isSniper ? 4 : 5;
+    const isKnife = state.player.weapon === 'knife';
+    const baseR = isFlamer ? 8 : isShotgun ? 7 : isKnife ? 6 : isSniper ? 4 : 5;
     const r = state.player.muzzleTimer > 0 ? baseR + 2 : baseR;
     const color = state.player.reloadTimer > 0
       ? '#ffd447'
       : isFlamer
         ? '#ff511c'
-        : isShotgun
-          ? '#ff8a24'
-          : '#3df57d';
+        : isKnife
+          ? '#8cc4ff'
+          : isShotgun
+            ? '#ff8a24'
+            : '#3df57d';
 
     // Dark pixel shadow
     ctx.fillStyle = '#080910';

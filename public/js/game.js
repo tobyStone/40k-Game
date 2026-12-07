@@ -69,6 +69,16 @@ export const UPGRADE_DEFS = [
   },
 ];
 
+export const ARMOURY_ARMOURS = [
+  {
+    id: 'reiver',
+    name: 'REIVER ARMOUR',
+    desc: '25% LESS ENEMY DMG & UNLOCKS COMBAT KNIFE',
+    creditCost: 3000,
+    skullCost: 35,
+  },
+];
+
 export const ARMOURY_WEAPONS = [
   {
     id: 'flamer',
@@ -76,6 +86,15 @@ export const ARMOURY_WEAPONS = [
     desc: 'SHORT 90-DEG FIRE TORRENT - 1 DMG PER FRAME',
     creditCost: 500,
     skullCost: 20,
+    requiresArmour: null,
+  },
+  {
+    id: 'knife',
+    name: 'COMBAT KNIFE',
+    desc: 'FAST WIDE MELEE CLEAVE - SLICES ACID & SWARMS',
+    creditCost: 1200,
+    skullCost: 15,
+    requiresArmour: 'reiver',
   },
 ];
 
@@ -165,9 +184,25 @@ export const WEAPON_DEFS = {
     casingColor: null,
     bulletKind: 'flame',
   },
+  knife: {
+    id: 'knife',
+    label: 'KNIFE',
+    magSize: Infinity,
+    startReserve: Infinity,
+    isMelee: true,
+    fireRate: 0.24,
+    reloadDuration: 0,
+    range: 34,
+    arcHalfAngle: 1.15,   // ~132° wide frontal cleave
+    damage: 52,
+    knockback: 145,
+    shake: 1.8,
+    casingColor: null,
+    bulletKind: 'melee',
+  },
 };
 
-export const WEAPON_ORDER = ['bolter', 'shotgun', 'sniper', 'flamer'];
+export const WEAPON_ORDER = ['bolter', 'shotgun', 'sniper', 'flamer', 'knife'];
 
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -229,14 +264,18 @@ function loadProfile() {
     credits: 0,
     skulls: 0,
     upgrades: { carapace: 0, firepower: 0, munitions: 0, servo: 0 },
-    unlockedWeapons: { flamer: false },
-    equippedWeapons: { flamer: false },
+    unlockedWeapons: { flamer: false, knife: false },
+    equippedWeapons: { flamer: false, knife: false },
+    unlockedArmour: { reiver: false },
+    equippedArmour: { reiver: false },
   };
   try {
     const raw = localStorage.getItem(SAVE_PROFILE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     const flamerUnlocked = Boolean(parsed.unlockedWeapons?.flamer);
+    const knifeUnlocked = Boolean(parsed.unlockedWeapons?.knife);
+    const reiverUnlocked = Boolean(parsed.unlockedArmour?.reiver);
     return {
       credits: Math.max(0, Number(parsed.credits) || 0),
       skulls: Math.max(0, Number(parsed.skulls) || 0),
@@ -246,8 +285,13 @@ function loadProfile() {
         munitions: Math.max(0, Math.min(3, Number(parsed.upgrades?.munitions) || 0)),
         servo: Math.max(0, Math.min(3, Number(parsed.upgrades?.servo) || 0)),
       },
-      unlockedWeapons: { flamer: flamerUnlocked },
-      equippedWeapons: { flamer: flamerUnlocked && Boolean(parsed.equippedWeapons?.flamer) },
+      unlockedWeapons: { flamer: flamerUnlocked, knife: knifeUnlocked },
+      equippedWeapons: {
+        flamer: flamerUnlocked && Boolean(parsed.equippedWeapons?.flamer),
+        knife: knifeUnlocked && Boolean(parsed.equippedWeapons?.knife),
+      },
+      unlockedArmour: { reiver: reiverUnlocked },
+      equippedArmour: { reiver: reiverUnlocked && Boolean(parsed.equippedArmour?.reiver) },
     };
   } catch {
     return defaults;
@@ -296,6 +340,8 @@ export class GameEngine {
       upgrades: { ...this.profile.upgrades },
       unlockedWeapons: { ...this.profile.unlockedWeapons },
       equippedWeapons: { ...this.profile.equippedWeapons },
+      unlockedArmour: { ...this.profile.unlockedArmour },
+      equippedArmour: { ...this.profile.equippedArmour },
       combo: 1,
       comboTimer: 0,
       comboMaxTime: 3.4,
@@ -311,6 +357,7 @@ export class GameEngine {
       barrels: this._createBarrels(),
       grenades: [],
       bullets: [],
+      slashes: [],
       flamerTorrent: { active: false, x: 0, y: 0, angle: 0, range: 50 },
       particles: [],
       explosions: [],
@@ -353,12 +400,18 @@ export class GameEngine {
       damageMult: 1 + up.firepower * 0.15,
       hp: maxHp,
       maxHp,
-      weapon: this.profile.equippedWeapons.flamer ? 'flamer' : 'bolter',
+      armour: this.profile.equippedArmour.reiver ? 'reiver' : 'scout',
+      weapon: this.profile.equippedWeapons.knife
+        ? 'knife'
+        : this.profile.equippedWeapons.flamer
+          ? 'flamer'
+          : 'bolter',
       arsenal,
       grenades: 3 + up.munitions,
       maxGrenades: 5 + up.munitions,
       grenadeCooldown: 0,
       fireCooldown: 0,
+      knifeSwingDir: 1,
       flamerFuelAccum: 0,
       flamerFrameCount: 0,
       reloadTimer: 0,
@@ -465,9 +518,55 @@ export class GameEngine {
     return true;
   }
 
+  buyArmouryArmour(armourId) {
+    const def = ARMOURY_ARMOURS.find((a) => a.id === armourId);
+    if (!def) return false;
+    if (this.profile.unlockedArmour[armourId]) return false;
+    if (this.profile.credits < def.creditCost || this.profile.skulls < def.skullCost) return false;
+
+    this.profile.credits -= def.creditCost;
+    this.profile.skulls -= def.skullCost;
+    this.profile.unlockedArmour[armourId] = true;
+    this.profile.equippedArmour[armourId] = true;
+    saveProfile(this.profile);
+
+    this.state.credits = this.profile.credits;
+    this.state.skulls = this.profile.skulls;
+    this.state.unlockedArmour = { ...this.profile.unlockedArmour };
+    this.state.equippedArmour = { ...this.profile.equippedArmour };
+    this.state.player.armour = armourId;
+
+    this.audio.pickup();
+    this._spawnPopup(this.state.player.x, this.state.player.y - 16, 'REIVER ARMOUR!', '#8cc4ff');
+    this.hooks.onHudUpdate(this.state);
+    this.hooks.onShipModalChange?.(this.state.shipModal);
+    return true;
+  }
+
+  toggleEquipArmour(armourId) {
+    if (!this.profile.unlockedArmour[armourId]) return false;
+    const next = !this.profile.equippedArmour[armourId];
+    this.profile.equippedArmour[armourId] = next;
+    saveProfile(this.profile);
+
+    this.state.equippedArmour = { ...this.profile.equippedArmour };
+    this.state.player.armour = next ? armourId : 'scout';
+    this.audio.weaponSwap();
+    this._spawnPopup(
+      this.state.player.x,
+      this.state.player.y - 16,
+      next ? 'REIVER EQUIPPED' : 'SCOUT CARAPACE',
+      '#8cc4ff'
+    );
+    this.hooks.onHudUpdate(this.state);
+    this.hooks.onShipModalChange?.(this.state.shipModal);
+    return true;
+  }
+
   buyArmouryWeapon(weaponId) {
     const def = ARMOURY_WEAPONS.find((w) => w.id === weaponId);
     if (!def) return false;
+    if (def.requiresArmour && !this.profile.unlockedArmour[def.requiresArmour]) return false;
     if (this.profile.unlockedWeapons[weaponId]) return false;
     if (this.profile.credits < def.creditCost || this.profile.skulls < def.skullCost) return false;
 
@@ -498,11 +597,12 @@ export class GameEngine {
 
     this.state.equippedWeapons = { ...this.profile.equippedWeapons };
     this.state.player.weapon = next ? weaponId : 'bolter';
+    const label = WEAPON_DEFS[weaponId]?.label || weaponId.toUpperCase();
     this.audio.weaponSwap();
     this._spawnPopup(
       this.state.player.x,
       this.state.player.y - 16,
-      next ? 'FLAMER EQUIPPED' : 'FLAMER STOWED',
+      next ? `${label} EQUIPPED` : `${label} STOWED`,
       next ? '#ffd447' : '#8cc4ff'
     );
     this.hooks.onHudUpdate(this.state);
@@ -511,7 +611,11 @@ export class GameEngine {
   }
 
   getAvailableWeapons() {
-    return WEAPON_ORDER.filter((id) => id !== 'flamer' || this.profile.equippedWeapons.flamer);
+    return WEAPON_ORDER.filter((id) => {
+      if (id === 'flamer') return this.profile.equippedWeapons.flamer;
+      if (id === 'knife') return this.profile.equippedWeapons.knife;
+      return true;
+    });
   }
 
   startNewGame() {
@@ -858,10 +962,14 @@ export class GameEngine {
     this._constrainEntity(p);
 
     // Fire active weapon
-    // Fire active weapon (Hand Flamer uses continuous short-range 90-degree torrent cone!)
+    // Fire active weapon (Hand Flamer = 90-degree torrent cone; Combat Knife = wide melee cleave!)
     s.flamerTorrent.active = false;
     if (p.weapon === 'flamer') {
       this._updateFlamerTorrent(dt);
+    } else if (p.weapon === 'knife') {
+      if (s.mouse.down && p.fireCooldown <= 0) {
+        this._performKnifeSlash();
+      }
     } else if (s.mouse.down && p.fireCooldown <= 0 && p.reloadTimer <= 0) {
       const slot = p.arsenal[p.weapon];
       if (slot.mag > 0) {
@@ -871,6 +979,92 @@ export class GameEngine {
       } else {
         // Out of special ammo: auto-switch back to faithful Bolter!
         this.selectWeapon('bolter');
+      }
+    }
+  }
+
+  _performKnifeSlash() {
+    const s = this.state;
+    const p = s.player;
+    const def = WEAPON_DEFS.knife;
+
+    p.fireCooldown = def.fireRate;
+    p.knifeSwingDir = -(p.knifeSwingDir || 1);
+    s.shake = Math.max(s.shake, def.shake);
+    this.audio.knifeSlash();
+
+    s.slashes.push({
+      x: p.x,
+      y: p.y,
+      angle: p.aimAngle,
+      range: def.range,
+      dir: p.knifeSwingDir,
+      life: 0.14,
+      maxLife: 0.14,
+    });
+
+    const wrapAngle = (a) => {
+      let d = a;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    };
+
+    // Cleave every Tyranid inside the sweeping mono-blade arc
+    const dmg = Math.round(def.damage * (p.damageMult || 1));
+    for (let j = s.enemies.length - 1; j >= 0; j--) {
+      const e = s.enemies[j];
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > def.range + e.radius) continue;
+      const diff = Math.abs(wrapAngle(Math.atan2(dy, dx) - p.aimAngle));
+      if (diff > def.arcHalfAngle) continue;
+      if (this._lineBlockedByObstacles(p.x, p.y, e.x, e.y)) continue;
+
+      e.hp -= dmg;
+      e.hitFlash = 0.09;
+      const nx = dist > 0.01 ? dx / dist : Math.cos(p.aimAngle);
+      const ny = dist > 0.01 ? dy / dist : Math.sin(p.aimAngle);
+      const kbScale = e.kind === 'warrior' ? 0.45 : 1;
+      e.vx += nx * def.knockback * kbScale;
+      e.vy += ny * def.knockback * kbScale;
+      this._spawnParticles(e.x, e.y, '#f4f8ff', 6, 75);
+
+      if (e.hp <= 0) {
+        this._killEnemy(j);
+      } else {
+        this.audio.xenosHit();
+      }
+    }
+
+    // Slice enemy acid globs out of the air!
+    for (let bi = s.bullets.length - 1; bi >= 0; bi--) {
+      const b = s.bullets[bi];
+      if (b.fromPlayer) continue;
+      const dx = b.x - p.x;
+      const dy = b.y - p.y;
+      if (Math.hypot(dx, dy) <= def.range + 4) {
+        const diff = Math.abs(wrapAngle(Math.atan2(dy, dx) - p.aimAngle));
+        if (diff <= def.arcHalfAngle) {
+          this._spawnParticles(b.x, b.y, '#a8ff33', 5, 55);
+          s.bullets.splice(bi, 1);
+        }
+      }
+    }
+
+    // Strike Promethium barrels inside melee arc
+    for (let bi = s.barrels.length - 1; bi >= 0; bi--) {
+      const barrel = s.barrels[bi];
+      const dx = barrel.x - p.x;
+      const dy = barrel.y - p.y;
+      if (Math.hypot(dx, dy) <= def.range + barrel.radius) {
+        const diff = Math.abs(wrapAngle(Math.atan2(dy, dx) - p.aimAngle));
+        if (diff <= def.arcHalfAngle) {
+          barrel.hp -= dmg;
+          barrel.hitFlash = 0.08;
+          if (barrel.hp <= 0) this._detonateBarrel(bi);
+        }
       }
     }
   }
@@ -1568,8 +1762,8 @@ export class GameEngine {
     s.shake = Math.max(s.shake, e.kind === 'warrior' ? 4.0 : 2.0);
     this.audio.xenosDie();
 
-    // 55% chance to drop a physical Tyranid Skull that the player must collect manually
-    const droppedSkull = Math.random() < 0.55;
+    // 40% chance to drop a physical Tyranid Skull that the player must collect manually
+    const droppedSkull = Math.random() < 0.40;
     if (droppedSkull) {
       const sx = clamp(e.x + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_W - WALL_PAD - 8);
       const sy = clamp(e.y + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_H - WALL_PAD - 8);
@@ -1594,7 +1788,9 @@ export class GameEngine {
     const p = s.player;
     if (p.invulnTimer > 0 || s.mode !== 'playing') return false;
 
-    p.hp = Math.max(0, p.hp - amount);
+    // Reiver Armour reduces incoming enemy damage by 25%
+    const finalDamage = p.armour === 'reiver' ? Math.max(1, Math.round(amount * 0.75)) : amount;
+    p.hp = Math.max(0, p.hp - finalDamage);
     p.hitFlash = 0.14;
     p.invulnTimer = 0.55;
     s.combo = 1;
@@ -1684,6 +1880,11 @@ export class GameEngine {
     for (let i = s.explosions.length - 1; i >= 0; i--) {
       s.explosions[i].life -= dt;
       if (s.explosions[i].life <= 0) s.explosions.splice(i, 1);
+    }
+
+    for (let i = s.slashes.length - 1; i >= 0; i--) {
+      s.slashes[i].life -= dt;
+      if (s.slashes[i].life <= 0) s.slashes.splice(i, 1);
     }
 
     for (let i = s.popups.length - 1; i >= 0; i--) {
