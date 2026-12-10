@@ -623,6 +623,11 @@ body {
   box-shadow: inset 0 0 12px rgba(61, 124, 240, 0.22);
 }
 
+.upgrade-card-tacticus {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 14px rgba(245, 199, 71, 0.25);
+}
+
 .armoury-armour-preview {
   width: 32px;
   height: 32px;

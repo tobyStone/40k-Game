@@ -417,7 +417,7 @@ export class PixelRenderer {
     }
 
     // 6. Combat dash 16-bit cyan afterimage ghosts
-    const playerSheet = state.player.armour === 'reiver' ? this.sprites.reiver : this.sprites.scout;
+    const playerSheet = this._getPlayerSheet(state.player.armour);
     for (const ghost of state.dashGhosts) {
       const sprite = playerSheet[ghost.facing].flash[0];
       ctx.save();
@@ -550,7 +550,7 @@ export class PixelRenderer {
     }
 
     // 5. Dash ghosts inside ship
-    const shipPlayerSheet = state.player.armour === 'reiver' ? this.sprites.reiver : this.sprites.scout;
+    const shipPlayerSheet = this._getPlayerSheet(state.player.armour);
     for (const ghost of state.dashGhosts) {
       const sprite = shipPlayerSheet[ghost.facing].flash[0];
       ctx.save();
@@ -966,6 +966,12 @@ export class PixelRenderer {
     return ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
   }
 
+  _getPlayerSheet(armour) {
+    if (armour === 'tacticus') return this.sprites.tacticus;
+    if (armour === 'reiver') return this.sprites.reiver;
+    return this.sprites.scout;
+  }
+
   _drawScout(ctx, player, state) {
     const px = Math.round(player.x);
     const py = Math.round(player.y);
@@ -978,7 +984,7 @@ export class PixelRenderer {
     player.lastFlip = flipBody;
 
     const frameIdx = player.moving ? (Math.floor(state.time * 10) & 1) : 0;
-    const armourSheet = player.armour === 'reiver' ? this.sprites.reiver : this.sprites.scout;
+    const armourSheet = this._getPlayerSheet(player.armour);
     const sheet = armourSheet[facing];
     const sprite = player.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
 

@@ -391,6 +391,148 @@ const REIVER_UP_1 = [
 ];
 
 // =========================================================================
+// 16-BIT PRIMARIS MK-X TACTICUS POWER ARMOUR (20x20)
+// Iconic cobalt helmet, fiery crimson lenses, gold-trimmed pauldrons & power pack!
+// =========================================================================
+const TACTICUS_SIDE_0 = [
+  '......KKKKKKKK......',
+  '.....KLLuuBBBBK.....',
+  '....KLuuBBb55BK.....',
+  '....KuuBBtT45WK.....',
+  '....KBBbbB343BK.....',
+  '..K45KKIILLuuIIK....',
+  '.K453KILuuBBuuIK....',
+  '.K342KIuuBIIBuIK....',
+  '.K232KuuBBiiBBbK....',
+  '..KKKBBBBBBBBbbK....',
+  '.....KbbBIIbbbKK....',
+  '.....KKB3II3BKK.....',
+  '.....KLuBK.KLuK.....',
+  '.....KBBbK.KBBbK....',
+  '.....KbbK...KbbK....',
+  '....KuBBK...KuBBK...',
+  '....KbbBK...KbbBK...',
+  '....KKKK.....KKKK...',
+  '....................',
+  '....................',
+];
+
+const TACTICUS_SIDE_1 = [
+  '....................',
+  '......KKKKKKKK......',
+  '.....KLLuuBBBBK.....',
+  '....KLuuBBb55BK.....',
+  '....KuuBBtT45WK.....',
+  '....KBBbbB343BK.....',
+  '..K45KKIILLuuIIK....',
+  '.K453KILuuBBuuIK....',
+  '.K342KIuuBIIBuIK....',
+  '.K232KuuBBiiBBbK....',
+  '..KKKBBBBBBBBbbK....',
+  '.....KKB3II3BKK.....',
+  '....KLuBK...KLuK....',
+  '....KbbK.....KbbK...',
+  '...KuBBK.....KuBBK..',
+  '...KbbBK.....KbbBK..',
+  '...KKKK.......KKKK..',
+  '....................',
+  '....................',
+  '....................',
+];
+
+const TACTICUS_DOWN_0 = [
+  '.....KKKKKKKKKK.....',
+  '....KLLuuuuuuBBK....',
+  '....KLuuBBBBuuBK....',
+  '....KuKtTBBTtKuK....',
+  '....KBB455554BBK....',
+  '..KKIIuB3443BuIIKK..',
+  '.KIILuuBIiiIBuuLIIK.',
+  '.KILuuBBIyyIBBuuLIK.',
+  '.KIuuBBBBBBBBBBuuIK.',
+  '..KIIKbbBBBBbbKIIK..',
+  '...KKKB33II33BKKK...',
+  '.....KLuBKKBuLK.....',
+  '.....KBBbKKbBBK.....',
+  '.....KuuBKKBuuK.....',
+  '.....KbbK..KbbK.....',
+  '....KuBBK..KBBuK....',
+  '....KbbBK..KBbbK....',
+  '....KKKK....KKKK....',
+  '....................',
+  '....................',
+];
+
+const TACTICUS_DOWN_1 = [
+  '....................',
+  '.....KKKKKKKKKK.....',
+  '....KLLuuuuuuBBK....',
+  '....KLuuBBBBuuBK....',
+  '....KuKtTBBTtKuK....',
+  '....KBB455554BBK....',
+  '..KKIIuB3443BuIIKK..',
+  '.KIILuuBIiiIBuuLIIK.',
+  '.KILuuBBIyyIBBuuLIK.',
+  '.KIuuBBBBBBBBBBuuIK.',
+  '..KIIKbbBBBBbbKIIK..',
+  '...KKKB33II33BKKK...',
+  '....KLuBK..KBuLK....',
+  '....KBBbK..KbBBK....',
+  '....KuBBK..KBBuK....',
+  '....KbbBK..KBbbK....',
+  '....KKKK....KKKK....',
+  '....................',
+  '....................',
+  '....................',
+];
+
+const TACTICUS_UP_0 = [
+  '.....KKKKKKKKKK.....',
+  '....KLLuuuuuuBBK....',
+  '....KLuuBBBBuuBK....',
+  '.KKKIIuBBBBBBuIIKKK.',
+  'K54KIILu34543uLIIK45',
+  'K43KILuB34243BuLIK34',
+  '.KKKIuuB34543BuuIKKK',
+  '..KIIBBb32223bBBIIK.',
+  '..KbbKBB34443BBKbbK.',
+  '...KKKbbBBBBbbKKK...',
+  '.....KB33II33BK.....',
+  '.....KLuBKKBuLK.....',
+  '.....KBBbKKbBBK.....',
+  '.....KbbK..KbbK.....',
+  '....KuBBK..KBBuK....',
+  '....KbbBK..KBbbK....',
+  '....KKKK....KKKK....',
+  '....................',
+  '....................',
+  '....................',
+];
+
+const TACTICUS_UP_1 = [
+  '....................',
+  '.....KKKKKKKKKK.....',
+  '....KLLuuuuuuBBK....',
+  '....KLuuBBBBuuBK....',
+  '.KKKIIuBBBBBBuIIKKK.',
+  'K54KIILu34543uLIIK45',
+  'K43KILuB34243BuLIK34',
+  '.KKKIuuB34543BuuIKKK',
+  '..KIIBBb32223bBBIIK.',
+  '..KbbKBB34443BBKbbK.',
+  '...KKKbbBBBBbbKKK...',
+  '.....KB33II33BK.....',
+  '....KLuBK..KBuLK....',
+  '....KuBBK..KBBuK....',
+  '....KbbBK..KBbbK....',
+  '....KKKK....KKKK....',
+  '....................',
+  '....................',
+  '....................',
+  '....................',
+];
+
+// =========================================================================
 // 16-BIT WEAPON SPRITES (Bolter, Astartes Shotgun, Stalker Sniper)
 // =========================================================================
 const BOLTER_E = [
@@ -1527,6 +1669,9 @@ export const RAW_SPRITES = {
   REIVER_SIDE_0, REIVER_SIDE_1,
   REIVER_DOWN_0, REIVER_DOWN_1,
   REIVER_UP_0, REIVER_UP_1,
+  TACTICUS_SIDE_0, TACTICUS_SIDE_1,
+  TACTICUS_DOWN_0, TACTICUS_DOWN_1,
+  TACTICUS_UP_0, TACTICUS_UP_1,
   BOLTER_E, BOLTER_NE, BOLTER_SE, BOLTER_N, BOLTER_S,
   SHOTGUN_E, SHOTGUN_NE, SHOTGUN_SE, SHOTGUN_N, SHOTGUN_S,
   SNIPER_E, SNIPER_NE, SNIPER_SE, SNIPER_N, SNIPER_S,
@@ -1559,6 +1704,11 @@ export function createSpriteSheet() {
       side: bakeAnim([REIVER_SIDE_0, REIVER_SIDE_1]),
       down: bakeAnim([REIVER_DOWN_0, REIVER_DOWN_1]),
       up: bakeAnim([REIVER_UP_0, REIVER_UP_1]),
+    },
+    tacticus: {
+      side: bakeAnim([TACTICUS_SIDE_0, TACTICUS_SIDE_1]),
+      down: bakeAnim([TACTICUS_DOWN_0, TACTICUS_DOWN_1]),
+      up: bakeAnim([TACTICUS_UP_0, TACTICUS_UP_1]),
     },
     weapons: {
       bolter: {

@@ -82,6 +82,7 @@ function renderHtmlSpritePreviews() {
   const map = {
     scout: renderer.sprites.scout.down.frames[0],
     reiver: renderer.sprites.reiver.down.frames[0],
+    tacticus: renderer.sprites.tacticus.down.frames[0],
     hormagaunt: renderer.sprites.hormagaunt.frames[0],
     termagant: renderer.sprites.termagant.frames[0],
     genestealer: renderer.sprites.genestealer.frames[0],
@@ -127,7 +128,11 @@ function updateHud(state) {
   const activeSlot = p.arsenal[p.weapon];
   const hpPct = (p.hp / p.maxHp) * 100;
 
-  hud.armourLabel.textContent = p.armour === 'reiver' ? 'REIVER -25%' : 'CARAPACE';
+  hud.armourLabel.textContent = p.armour === 'tacticus'
+    ? 'TACTICUS -30%'
+    : p.armour === 'reiver'
+      ? 'REIVER -25%'
+      : 'CARAPACE';
   hud.hpText.textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
   hud.hpFill.style.setProperty('--pct', `${hpPct.toFixed(1)}%`);
 
@@ -227,18 +232,24 @@ function renderArmouryShop(state) {
   hud.armourySkulls.textContent = String(state.skulls);
   hud.armouryList.innerHTML = '';
 
-  // Armour tab starts with featured equipable armours (Reiver Armour!)
+  // Armour tab starts with featured equipable armours (Reiver Armour; Tacticus Armour takes its spot once bought!)
   if (activeArmouryTab === 'armour') {
     for (const a of ARMOURY_ARMOURS) {
+      if (a.requiresArmour && !state.unlockedArmour[a.requiresArmour]) continue;
+      if (a.replacedBy && state.unlockedArmour[a.id]) continue;
+
       const unlocked = Boolean(state.unlockedArmour[a.id]);
       const equipped = Boolean(state.equippedArmour[a.id]);
       const canAfford = !unlocked && state.credits >= a.creditCost && state.skulls >= a.skullCost;
 
       const card = document.createElement('div');
-      card.className = 'upgrade-card upgrade-card-armour';
+      card.className = a.id === 'tacticus'
+        ? 'upgrade-card upgrade-card-tacticus'
+        : 'upgrade-card upgrade-card-armour';
 
+      const equippedTag = a.id === 'tacticus' ? 'EQUIPPED (-30% DMG)' : 'EQUIPPED (-25% DMG)';
       const statusText = unlocked
-        ? (equipped ? 'EQUIPPED (-25% DMG)' : 'OWNED - STOWED')
+        ? (equipped ? equippedTag : 'OWNED - STOWED')
         : `${a.creditCost} CR + ${a.skullCost} SKULLS`;
 
       const actionBtn = unlocked

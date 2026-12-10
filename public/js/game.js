@@ -76,6 +76,15 @@ export const ARMOURY_ARMOURS = [
     desc: '25% LESS ENEMY DMG & UNLOCKS COMBAT KNIFE',
     creditCost: 3000,
     skullCost: 35,
+    replacedBy: 'tacticus',
+  },
+  {
+    id: 'tacticus',
+    name: 'TACTICUS ARMOUR',
+    desc: '-30% ENEMY DMG, +5% DMG, +2% SPD, 55% SKULLS, +5% MED',
+    creditCost: 7500,
+    skullCost: 75,
+    requiresArmour: 'reiver',
   },
 ];
 
@@ -294,8 +303,8 @@ function loadProfile() {
     upgrades: { carapace: 0, firepower: 0, munitions: 0, servo: 0 },
     unlockedWeapons: { flamer: false, knife: false, dualKnife: false },
     equippedWeapons: { flamer: false, knife: false, dualKnife: false },
-    unlockedArmour: { reiver: false },
-    equippedArmour: { reiver: false },
+    unlockedArmour: { reiver: false, tacticus: false },
+    equippedArmour: { reiver: false, tacticus: false },
   };
   try {
     const raw = localStorage.getItem(SAVE_PROFILE_KEY);
@@ -305,7 +314,9 @@ function loadProfile() {
     const knifeUnlocked = Boolean(parsed.unlockedWeapons?.knife);
     const dualKnifeUnlocked = knifeUnlocked && Boolean(parsed.unlockedWeapons?.dualKnife);
     const reiverUnlocked = Boolean(parsed.unlockedArmour?.reiver);
+    const tacticusUnlocked = reiverUnlocked && Boolean(parsed.unlockedArmour?.tacticus);
     const dualEquipped = dualKnifeUnlocked && Boolean(parsed.equippedWeapons?.dualKnife);
+    const tacticusEquipped = tacticusUnlocked && Boolean(parsed.equippedArmour?.tacticus);
     return {
       credits: Math.max(0, Number(parsed.credits) || 0),
       skulls: Math.max(0, Number(parsed.skulls) || 0),
@@ -321,8 +332,11 @@ function loadProfile() {
         knife: !dualEquipped && knifeUnlocked && Boolean(parsed.equippedWeapons?.knife),
         dualKnife: dualEquipped,
       },
-      unlockedArmour: { reiver: reiverUnlocked },
-      equippedArmour: { reiver: reiverUnlocked && Boolean(parsed.equippedArmour?.reiver) },
+      unlockedArmour: { reiver: reiverUnlocked, tacticus: tacticusUnlocked },
+      equippedArmour: {
+        reiver: !tacticusEquipped && reiverUnlocked && Boolean(parsed.equippedArmour?.reiver),
+        tacticus: tacticusEquipped,
+      },
     };
   } catch {
     return defaults;
@@ -413,6 +427,12 @@ export class GameEngine {
     const up = this.profile.upgrades;
     const munitionsMult = 1 + up.munitions * 0.5;
     const maxHp = 250 + up.carapace * 25;
+    const armour = this.profile.equippedArmour.tacticus
+      ? 'tacticus'
+      : this.profile.equippedArmour.reiver
+        ? 'reiver'
+        : 'scout';
+    const isTacticus = armour === 'tacticus';
     const arsenal = {};
     for (const id of WEAPON_ORDER) {
       const def = WEAPON_DEFS[id];
@@ -427,11 +447,11 @@ export class GameEngine {
       x: WORLD_W / 2,
       y: WORLD_H / 2,
       radius: 6.5,
-      speed: Math.round(96 * (1 + up.servo * 0.1)),
-      damageMult: 1 + up.firepower * 0.15,
+      speed: 96 * (1 + up.servo * 0.1) * (isTacticus ? 1.02 : 1),
+      damageMult: (1 + up.firepower * 0.15) * (isTacticus ? 1.05 : 1),
       hp: maxHp,
       maxHp,
-      armour: this.profile.equippedArmour.reiver ? 'reiver' : 'scout',
+      armour,
       weapon: this.profile.equippedWeapons.dualKnife
         ? 'dualKnife'
         : this.profile.equippedWeapons.knife
@@ -552,9 +572,17 @@ export class GameEngine {
     return true;
   }
 
+  _syncPlayerArmourStats() {
+    const fresh = this._createPlayer();
+    this.state.player.armour = fresh.armour;
+    this.state.player.speed = fresh.speed;
+    this.state.player.damageMult = fresh.damageMult;
+  }
+
   buyArmouryArmour(armourId) {
     const def = ARMOURY_ARMOURS.find((a) => a.id === armourId);
     if (!def) return false;
+    if (def.requiresArmour && !this.profile.unlockedArmour[def.requiresArmour]) return false;
     if (this.profile.unlockedArmour[armourId]) return false;
     if (this.profile.credits < def.creditCost || this.profile.skulls < def.skullCost) return false;
 
@@ -562,16 +590,24 @@ export class GameEngine {
     this.profile.skulls -= def.skullCost;
     this.profile.unlockedArmour[armourId] = true;
     this.profile.equippedArmour[armourId] = true;
+    if (armourId === 'tacticus') {
+      this.profile.equippedArmour.reiver = false;
+    }
     saveProfile(this.profile);
 
     this.state.credits = this.profile.credits;
     this.state.skulls = this.profile.skulls;
     this.state.unlockedArmour = { ...this.profile.unlockedArmour };
     this.state.equippedArmour = { ...this.profile.equippedArmour };
-    this.state.player.armour = armourId;
+    this._syncPlayerArmourStats();
 
     this.audio.pickup();
-    this._spawnPopup(this.state.player.x, this.state.player.y - 16, 'REIVER ARMOUR!', '#8cc4ff');
+    this._spawnPopup(
+      this.state.player.x,
+      this.state.player.y - 16,
+      `${def.name}!`,
+      armourId === 'tacticus' ? '#ffd447' : '#8cc4ff'
+    );
     this.hooks.onHudUpdate(this.state);
     this.hooks.onShipModalChange?.(this.state.shipModal);
     return true;
@@ -581,17 +617,22 @@ export class GameEngine {
     if (!this.profile.unlockedArmour[armourId]) return false;
     const next = !this.profile.equippedArmour[armourId];
     this.profile.equippedArmour[armourId] = next;
+    if (armourId === 'tacticus') {
+      this.profile.equippedArmour.reiver = !next && Boolean(this.profile.unlockedArmour.reiver);
+    } else if (armourId === 'reiver' && next) {
+      this.profile.equippedArmour.tacticus = false;
+    }
     saveProfile(this.profile);
 
     this.state.equippedArmour = { ...this.profile.equippedArmour };
-    this.state.player.armour = next ? armourId : 'scout';
+    this._syncPlayerArmourStats();
     this.audio.weaponSwap();
-    this._spawnPopup(
-      this.state.player.x,
-      this.state.player.y - 16,
-      next ? 'REIVER EQUIPPED' : 'SCOUT CARAPACE',
-      '#8cc4ff'
-    );
+    const label = this.state.player.armour === 'tacticus'
+      ? 'TACTICUS EQUIPPED'
+      : this.state.player.armour === 'reiver'
+        ? 'REIVER EQUIPPED'
+        : 'SCOUT CARAPACE';
+    this._spawnPopup(this.state.player.x, this.state.player.y - 16, label, '#8cc4ff');
     this.hooks.onHudUpdate(this.state);
     this.hooks.onShipModalChange?.(this.state.shipModal);
     return true;
@@ -1733,7 +1774,7 @@ export class GameEngine {
         const gx = g.x;
         const gy = g.y;
         s.grenades.splice(i, 1);
-        this._detonateAoE(gx, gy, 56, 95, 'FRAG!');
+        this._detonateAoE(gx, gy, 56, Math.round(95 * (s.player.damageMult || 1)), 'FRAG!');
       }
     }
   }
@@ -1825,22 +1866,38 @@ export class GameEngine {
     s.shake = Math.max(s.shake, e.kind === 'warrior' ? 4.0 : 2.0);
     this.audio.xenosDie();
 
-    // 40% chance to drop a physical Tyranid Skull that the player must collect manually
-    const droppedSkull = Math.random() < 0.40;
+    const isTacticus = s.player.armour === 'tacticus';
+
+    // 40% base chance to drop a physical Tyranid Skull (55% when wearing Tacticus Armour!)
+    const skullChance = isTacticus ? 0.55 : 0.40;
+    const droppedSkull = Math.random() < skullChance;
     if (droppedSkull) {
       const sx = clamp(e.x + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_W - WALL_PAD - 8);
       const sy = clamp(e.y + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_H - WALL_PAD - 8);
       s.pickups.push({ x: sx, y: sy, type: 'skull', life: 20 });
     }
 
+    // Healing Med-Stim & Ammo Crate drops (Tacticus Armour adds an extra +5% chance for healing items!)
     const lowHp = s.player.hp < 130;
-    if (e.kind === 'warrior' || Math.random() < (lowHp ? 0.26 : 0.18)) {
-      const type = (lowHp && Math.random() < 0.68) || Math.random() < 0.45 ? 'medkit' : 'ammo';
+    const bonusHeal = isTacticus ? 0.05 : 0;
+    let pickupType = null;
+    if (e.kind === 'warrior') {
+      const medChance = (lowHp ? 0.68 : 0.45) + bonusHeal;
+      pickupType = Math.random() < medChance ? 'medkit' : 'ammo';
+    } else {
+      const medChance = (lowHp ? 0.17 : 0.08) + bonusHeal;
+      const ammoChance = lowHp ? 0.09 : 0.10;
+      const roll = Math.random();
+      if (roll < medChance) pickupType = 'medkit';
+      else if (roll < medChance + ammoChance) pickupType = 'ammo';
+    }
+
+    if (pickupType) {
       const ox = droppedSkull ? 8 : 0;
       s.pickups.push({
         x: clamp(e.x + ox, WALL_PAD + 8, WORLD_W - WALL_PAD - 8),
         y: clamp(e.y, WALL_PAD + 8, WORLD_H - WALL_PAD - 8),
-        type,
+        type: pickupType,
         life: 13,
       });
     }
@@ -1851,8 +1908,9 @@ export class GameEngine {
     const p = s.player;
     if (p.invulnTimer > 0 || s.mode !== 'playing') return false;
 
-    // Reiver Armour reduces incoming enemy damage by 25%
-    const finalDamage = p.armour === 'reiver' ? Math.max(1, Math.round(amount * 0.75)) : amount;
+    // Tacticus Armour reduces enemy damage by 30%; Reiver Armour reduces enemy damage by 25%
+    const dmgScale = p.armour === 'tacticus' ? 0.70 : p.armour === 'reiver' ? 0.75 : 1;
+    const finalDamage = Math.max(1, Math.round(amount * dmgScale));
     p.hp = Math.max(0, p.hp - finalDamage);
     p.hitFlash = 0.14;
     p.invulnTimer = 0.55;
