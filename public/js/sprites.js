@@ -662,6 +662,72 @@ const KNIFE_S = [
   '....KK......',
 ];
 
+// 16-Bit Dual Combat Knives (twin staggered mono-edged blades + crossed icon for HUD/Armoury)
+const DUAL_KNIFE_E = [
+  '...KKKKKKKK.',
+  'KKKIK55555WK',
+  'K12IK4445WKK',
+  '.KKKIK333KK.',
+  '...KKKKKKKK.',
+  'KKKIK55555WK',
+  'K12IK4445WKK',
+  '.KKKIK333KK.',
+];
+const DUAL_KNIFE_NE = [
+  '......KKKK..',
+  '.....K555WK.',
+  '....K455WKKK',
+  '...KI34K55WK',
+  '..K2IKK455K.',
+  '.K12KKI34K..',
+  '.KKK.K2IK...',
+  '.....K12K...',
+  '.....KKK....',
+];
+const DUAL_KNIFE_SE = [
+  '.....KKK....',
+  '.....K12K...',
+  '.KKK.K2IK...',
+  '.K12KKI34K..',
+  '..K2IKK455K.',
+  '...KI34K55WK',
+  '....K455WKKK',
+  '.....K555WK.',
+  '......KKKK..',
+];
+const DUAL_KNIFE_N = [
+  '..KK....KK..',
+  '.KWWK..KWWK.',
+  '.K55K..K55K.',
+  '.K45K..K45K.',
+  '.K34K..K34K.',
+  'KIIIIKKIIIIK',
+  '.K22K..K22K.',
+  '.K11K..K11K.',
+  '..KK....KK..',
+];
+const DUAL_KNIFE_S = [
+  '..KK....KK..',
+  '.K11K..K11K.',
+  '.K22K..K22K.',
+  'KIIIIKKIIIIK',
+  '.K34K..K34K.',
+  '.K45K..K45K.',
+  '.K55K..K55K.',
+  '.KWWK..KWWK.',
+  '..KK....KK..',
+];
+const DUAL_KNIFE_ICON = [
+  'KKK......KKK',
+  'KW5K....K5WK',
+  '.K54K..K45K.',
+  '..K43KK34K..',
+  '...KI55IK...',
+  '..K2IKKI2K..',
+  '.K12K..K21K.',
+  '.KKK....KKK.',
+];
+
 // =========================================================================
 // 16-BIT TYRANIDS (Hormagaunt 18x18, Termagant 18x18, Genestealer 20x20, Warrior 26x26)
 // =========================================================================
@@ -1466,6 +1532,7 @@ export const RAW_SPRITES = {
   SNIPER_E, SNIPER_NE, SNIPER_SE, SNIPER_N, SNIPER_S,
   FLAMER_E, FLAMER_NE, FLAMER_SE, FLAMER_N, FLAMER_S,
   KNIFE_E, KNIFE_NE, KNIFE_SE, KNIFE_N, KNIFE_S,
+  DUAL_KNIFE_E, DUAL_KNIFE_NE, DUAL_KNIFE_SE, DUAL_KNIFE_N, DUAL_KNIFE_S, DUAL_KNIFE_ICON,
   GAUNT_0, GAUNT_1,
   TERMAGANT_0, TERMAGANT_1,
   STEALER_0, STEALER_1,
@@ -1528,6 +1595,14 @@ export function createSpriteSheet() {
         se: bakeSprite(KNIFE_SE),
         n: bakeSprite(KNIFE_N),
         s: bakeSprite(KNIFE_S),
+      },
+      dualKnife: {
+        e: bakeSprite(DUAL_KNIFE_E),
+        ne: bakeSprite(DUAL_KNIFE_NE),
+        se: bakeSprite(DUAL_KNIFE_SE),
+        n: bakeSprite(DUAL_KNIFE_N),
+        s: bakeSprite(DUAL_KNIFE_S),
+        icon: bakeSprite(DUAL_KNIFE_ICON),
       },
     },
     hormagaunt: bakeAnim([GAUNT_0, GAUNT_1]),

@@ -228,10 +228,10 @@ export class RetroAudio {
     this._toneDrop('sawtooth', 120 + Math.random() * 25, 65, 0.09, 0.025);
   }
 
-  knifeSlash() {
-    // Sharp 16-bit metallic mono-blade cleave *SHING!*
-    this._noise(0.085, 0.08, 3400, 'highpass');
-    this._toneDrop('triangle', 1480, 320, 0.095, 0.065);
+  knifeSlash(isFollowup = false) {
+    // Sharp 16-bit metallic mono-blade cleave *SHING!* (higher harmonic on 2nd dual cross-slash)
+    this._noise(0.085, 0.08, isFollowup ? 4200 : 3400, 'highpass');
+    this._toneDrop('triangle', isFollowup ? 1780 : 1480, isFollowup ? 410 : 320, 0.095, 0.065);
   }
 
   weaponSwap() {

@@ -819,29 +819,36 @@ export class PixelRenderer {
   _drawKnifeSlashes(ctx, slashes) {
     for (const sl of slashes) {
       const prog = 1 - sl.life / sl.maxLife; // 0 -> 1
-      const halfArc = 1.15;
+      const halfArc = sl.arcHalfAngle || 1.15;
       const startA = sl.angle - halfArc * sl.dir;
       const endA = sl.angle + halfArc * sl.dir;
       const headA = startA + (endA - startA) * Math.min(1, prog * 1.35);
       const tailA = startA + (endA - startA) * Math.max(0, prog * 1.1 - 0.55);
 
-      const steps = 16;
+      const steps = sl.isDual ? 20 : 16;
       for (let i = 0; i <= steps; i++) {
         const f = i / steps;
         const a = tailA + (headA - tailA) * f;
         const rOuter = sl.range - 3 + Math.sin(f * Math.PI) * 3;
-        const rInner = rOuter - 5;
+        const rInner = rOuter - (sl.isDual ? 7 : 5);
 
         const ox = Math.round(sl.x + Math.cos(a) * rOuter);
         const oy = Math.round(sl.y + Math.sin(a) * rOuter);
         const ix = Math.round(sl.x + Math.cos(a) * rInner);
         const iy = Math.round(sl.y + Math.sin(a) * rInner);
 
-        // Trailing steel-blue blade wake + gleaming white-hot mono-edge
-        ctx.fillStyle = f > 0.65 ? '#ffffff' : f > 0.3 ? '#8cc4ff' : '#3d7cf0';
-        ctx.fillRect(ox - 1, oy - 1, f > 0.5 ? 3 : 2, f > 0.5 ? 3 : 2);
-        ctx.fillStyle = f > 0.5 ? '#8cc4ff' : '#224fa8';
-        ctx.fillRect(ix, iy, 2, 2);
+        // Trailing steel-blue (or solar-gold for Dual Knives) wake + white-hot mono-edge
+        if (sl.isDual) {
+          ctx.fillStyle = f > 0.62 ? '#ffffff' : f > 0.28 ? '#ffe98a' : '#f5c747';
+          ctx.fillRect(ox - 1, oy - 1, f > 0.45 ? 3 : 2, f > 0.45 ? 3 : 2);
+          ctx.fillStyle = f > 0.48 ? '#8cc4ff' : '#3d7cf0';
+          ctx.fillRect(ix, iy, 2, 2);
+        } else {
+          ctx.fillStyle = f > 0.65 ? '#ffffff' : f > 0.3 ? '#8cc4ff' : '#3d7cf0';
+          ctx.fillRect(ox - 1, oy - 1, f > 0.5 ? 3 : 2, f > 0.5 ? 3 : 2);
+          ctx.fillStyle = f > 0.5 ? '#8cc4ff' : '#224fa8';
+          ctx.fillRect(ix, iy, 2, 2);
+        }
       }
     }
   }
@@ -1092,17 +1099,20 @@ export class PixelRenderer {
     const isShotgun = state.player.weapon === 'shotgun';
     const isFlamer = state.player.weapon === 'flamer';
     const isKnife = state.player.weapon === 'knife';
-    const baseR = isFlamer ? 8 : isShotgun ? 7 : isKnife ? 6 : isSniper ? 4 : 5;
+    const isDualKnife = state.player.weapon === 'dualKnife';
+    const baseR = isFlamer ? 8 : (isShotgun || isDualKnife) ? 7 : isKnife ? 6 : isSniper ? 4 : 5;
     const r = state.player.muzzleTimer > 0 ? baseR + 2 : baseR;
     const color = state.player.reloadTimer > 0
       ? '#ffd447'
       : isFlamer
         ? '#ff511c'
-        : isKnife
-          ? '#8cc4ff'
-          : isShotgun
-            ? '#ff8a24'
-            : '#3df57d';
+        : isDualKnife
+          ? '#ffe98a'
+          : isKnife
+            ? '#8cc4ff'
+            : isShotgun
+              ? '#ff8a24'
+              : '#3df57d';
 
     // Dark pixel shadow
     ctx.fillStyle = '#080910';

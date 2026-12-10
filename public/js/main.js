@@ -42,6 +42,8 @@ const hud = {
   slotFlamerBtn: document.getElementById('slot-flamer-btn'),
   slotKnifeAmmo: document.getElementById('slot-knife-ammo'),
   slotKnifeBtn: document.getElementById('slot-knife-btn'),
+  slotKnifeLabel: document.getElementById('slot-knife-label'),
+  slotKnifeIcon: document.getElementById('slot-knife-icon'),
   slotGrenadeCount: document.getElementById('slot-grenade-count'),
 };
 
@@ -89,6 +91,7 @@ function renderHtmlSpritePreviews() {
     sniper: renderer.sprites.weapons.sniper.e,
     flamer: renderer.sprites.weapons.flamer.e,
     knife: renderer.sprites.weapons.knife.e,
+    dualKnife: renderer.sprites.weapons.dualKnife.icon,
     grenade: renderer.sprites.grenade,
     skull: renderer.sprites.skull,
   };
@@ -159,8 +162,19 @@ function updateHud(state) {
   hud.slotSniperAmmo.textContent = fmtAmmo(p.arsenal.sniper);
   hud.slotFlamerAmmo.textContent = fmtAmmo(p.arsenal.flamer);
   hud.slotFlamerBtn.hidden = !state.equippedWeapons.flamer;
-  hud.slotKnifeAmmo.textContent = 'MELEE';
-  hud.slotKnifeBtn.hidden = !state.equippedWeapons.knife;
+
+  const hasDual = Boolean(state.equippedWeapons.dualKnife);
+  const hasKnife = Boolean(state.equippedWeapons.knife);
+  const knifeWeaponId = hasDual ? 'dualKnife' : 'knife';
+  hud.slotKnifeBtn.hidden = !hasDual && !hasKnife;
+  if (hud.slotKnifeBtn.dataset.weapon !== knifeWeaponId) {
+    hud.slotKnifeBtn.dataset.weapon = knifeWeaponId;
+    hud.slotKnifeLabel.textContent = hasDual ? 'DUAL KNIFE' : 'KNIFE';
+    hud.slotKnifeAmmo.textContent = hasDual ? '2X MELEE' : 'MELEE';
+    hud.slotKnifeIcon.dataset.preview = knifeWeaponId;
+    renderHtmlSpritePreviews();
+  }
+
   hud.slotGrenadeCount.textContent = `x${p.grenades}`;
   buttons.grenade.classList.toggle('is-empty', p.grenades <= 0);
 
@@ -248,14 +262,18 @@ function renderArmouryShop(state) {
     }
   }
 
-  // Weapons tab starts with special unlockable/equipable weapons (Hand Flamer, plus Combat Knife after Reiver Armour!)
+  // Weapons tab starts with special unlockable/equipable weapons
+  // (Hand Flamer; Combat Knife after Reiver Armour; Dual Combat Knife replaces Combat Knife's spot once bought!)
   if (activeArmouryTab === 'weapons') {
     for (const w of ARMOURY_WEAPONS) {
       if (w.requiresArmour && !state.unlockedArmour[w.requiresArmour]) continue;
+      if (w.requiresWeapon && !state.unlockedWeapons[w.requiresWeapon]) continue;
+      if (w.replacedBy && state.unlockedWeapons[w.id]) continue;
+
       const unlocked = Boolean(state.unlockedWeapons[w.id]);
       const equipped = Boolean(state.equippedWeapons[w.id]);
       const canAfford = !unlocked && state.credits >= w.creditCost && state.skulls >= w.skullCost;
-      const slotNum = w.id === 'knife' ? 5 : 4;
+      const slotNum = (w.id === 'knife' || w.id === 'dualKnife') ? 5 : 4;
 
       const card = document.createElement('div');
       card.className = 'upgrade-card upgrade-card-featured';
@@ -450,7 +468,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'Digit4') {
     engine.selectWeapon('flamer');
   } else if (e.code === 'Digit5') {
-    engine.selectWeapon('knife');
+    engine.selectWeapon(engine.state.equippedWeapons.dualKnife ? 'dualKnife' : 'knife');
   } else if (e.code === 'KeyQ') {
     engine.cycleWeapon(1);
   } else if (e.code === 'KeyG') {

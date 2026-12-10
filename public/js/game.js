@@ -95,6 +95,16 @@ export const ARMOURY_WEAPONS = [
     creditCost: 1200,
     skullCost: 15,
     requiresArmour: 'reiver',
+    replacedBy: 'dualKnife',
+  },
+  {
+    id: 'dualKnife',
+    name: 'DUAL COMBAT KNIFE',
+    desc: 'MORE RANGE - 2X SLASH PER TAP - +2 EXTRA DMG',
+    creditCost: 2400,
+    skullCost: 25,
+    requiresArmour: 'reiver',
+    requiresWeapon: 'knife',
   },
 ];
 
@@ -200,9 +210,27 @@ export const WEAPON_DEFS = {
     casingColor: null,
     bulletKind: 'melee',
   },
+  dualKnife: {
+    id: 'dualKnife',
+    label: 'DUAL KNIFE',
+    magSize: Infinity,
+    startReserve: Infinity,
+    isMelee: true,
+    isDual: true,
+    fireRate: 0.28,
+    followupDelay: 0.09,
+    reloadDuration: 0,
+    range: 44,            // +10px more range than single Combat Knife
+    arcHalfAngle: 1.22,
+    damage: 54,           // +2 extra damage per slash over Combat Knife (52 -> 54)
+    knockback: 155,
+    shake: 2.0,
+    casingColor: null,
+    bulletKind: 'melee',
+  },
 };
 
-export const WEAPON_ORDER = ['bolter', 'shotgun', 'sniper', 'flamer', 'knife'];
+export const WEAPON_ORDER = ['bolter', 'shotgun', 'sniper', 'flamer', 'knife', 'dualKnife'];
 
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -264,8 +292,8 @@ function loadProfile() {
     credits: 0,
     skulls: 0,
     upgrades: { carapace: 0, firepower: 0, munitions: 0, servo: 0 },
-    unlockedWeapons: { flamer: false, knife: false },
-    equippedWeapons: { flamer: false, knife: false },
+    unlockedWeapons: { flamer: false, knife: false, dualKnife: false },
+    equippedWeapons: { flamer: false, knife: false, dualKnife: false },
     unlockedArmour: { reiver: false },
     equippedArmour: { reiver: false },
   };
@@ -275,7 +303,9 @@ function loadProfile() {
     const parsed = JSON.parse(raw);
     const flamerUnlocked = Boolean(parsed.unlockedWeapons?.flamer);
     const knifeUnlocked = Boolean(parsed.unlockedWeapons?.knife);
+    const dualKnifeUnlocked = knifeUnlocked && Boolean(parsed.unlockedWeapons?.dualKnife);
     const reiverUnlocked = Boolean(parsed.unlockedArmour?.reiver);
+    const dualEquipped = dualKnifeUnlocked && Boolean(parsed.equippedWeapons?.dualKnife);
     return {
       credits: Math.max(0, Number(parsed.credits) || 0),
       skulls: Math.max(0, Number(parsed.skulls) || 0),
@@ -285,10 +315,11 @@ function loadProfile() {
         munitions: Math.max(0, Math.min(3, Number(parsed.upgrades?.munitions) || 0)),
         servo: Math.max(0, Math.min(3, Number(parsed.upgrades?.servo) || 0)),
       },
-      unlockedWeapons: { flamer: flamerUnlocked, knife: knifeUnlocked },
+      unlockedWeapons: { flamer: flamerUnlocked, knife: knifeUnlocked, dualKnife: dualKnifeUnlocked },
       equippedWeapons: {
         flamer: flamerUnlocked && Boolean(parsed.equippedWeapons?.flamer),
-        knife: knifeUnlocked && Boolean(parsed.equippedWeapons?.knife),
+        knife: !dualEquipped && knifeUnlocked && Boolean(parsed.equippedWeapons?.knife),
+        dualKnife: dualEquipped,
       },
       unlockedArmour: { reiver: reiverUnlocked },
       equippedArmour: { reiver: reiverUnlocked && Boolean(parsed.equippedArmour?.reiver) },
@@ -401,17 +432,20 @@ export class GameEngine {
       hp: maxHp,
       maxHp,
       armour: this.profile.equippedArmour.reiver ? 'reiver' : 'scout',
-      weapon: this.profile.equippedWeapons.knife
-        ? 'knife'
-        : this.profile.equippedWeapons.flamer
-          ? 'flamer'
-          : 'bolter',
+      weapon: this.profile.equippedWeapons.dualKnife
+        ? 'dualKnife'
+        : this.profile.equippedWeapons.knife
+          ? 'knife'
+          : this.profile.equippedWeapons.flamer
+            ? 'flamer'
+            : 'bolter',
       arsenal,
       grenades: 3 + up.munitions,
       maxGrenades: 5 + up.munitions,
       grenadeCooldown: 0,
       fireCooldown: 0,
       knifeSwingDir: 1,
+      dualKnifeFollowupTimer: 0,
       flamerFuelAccum: 0,
       flamerFrameCount: 0,
       reloadTimer: 0,
@@ -567,6 +601,7 @@ export class GameEngine {
     const def = ARMOURY_WEAPONS.find((w) => w.id === weaponId);
     if (!def) return false;
     if (def.requiresArmour && !this.profile.unlockedArmour[def.requiresArmour]) return false;
+    if (def.requiresWeapon && !this.profile.unlockedWeapons[def.requiresWeapon]) return false;
     if (this.profile.unlockedWeapons[weaponId]) return false;
     if (this.profile.credits < def.creditCost || this.profile.skulls < def.skullCost) return false;
 
@@ -574,6 +609,9 @@ export class GameEngine {
     this.profile.skulls -= def.skullCost;
     this.profile.unlockedWeapons[weaponId] = true;
     this.profile.equippedWeapons[weaponId] = true;
+    if (weaponId === 'dualKnife') {
+      this.profile.equippedWeapons.knife = false;
+    }
     saveProfile(this.profile);
 
     this.state.credits = this.profile.credits;
@@ -593,6 +631,11 @@ export class GameEngine {
     if (!this.profile.unlockedWeapons[weaponId]) return false;
     const next = !this.profile.equippedWeapons[weaponId];
     this.profile.equippedWeapons[weaponId] = next;
+    if (weaponId === 'dualKnife' && next) {
+      this.profile.equippedWeapons.knife = false;
+    } else if (weaponId === 'knife' && next) {
+      this.profile.equippedWeapons.dualKnife = false;
+    }
     saveProfile(this.profile);
 
     this.state.equippedWeapons = { ...this.profile.equippedWeapons };
@@ -613,7 +656,8 @@ export class GameEngine {
   getAvailableWeapons() {
     return WEAPON_ORDER.filter((id) => {
       if (id === 'flamer') return this.profile.equippedWeapons.flamer;
-      if (id === 'knife') return this.profile.equippedWeapons.knife;
+      if (id === 'dualKnife') return this.profile.equippedWeapons.dualKnife;
+      if (id === 'knife') return this.profile.equippedWeapons.knife && !this.profile.equippedWeapons.dualKnife;
       return true;
     });
   }
@@ -657,6 +701,7 @@ export class GameEngine {
 
     p.weapon = weaponId;
     p.reloadTimer = 0;
+    p.dualKnifeFollowupTimer = 0;
     p.reloadDuration = WEAPON_DEFS[weaponId].reloadDuration;
     p.fireCooldown = Math.min(p.fireCooldown, 0.08);
     this.audio.weaponSwap();
@@ -961,14 +1006,29 @@ export class GameEngine {
 
     this._constrainEntity(p);
 
-    // Fire active weapon
-    // Fire active weapon (Hand Flamer = 90-degree torrent cone; Combat Knife = wide melee cleave!)
+    // Handle automatic 2nd follow-up slash for Dual Combat Knife (triggers twice per single tap!)
+    if (p.dualKnifeFollowupTimer > 0) {
+      p.dualKnifeFollowupTimer -= dt;
+      if (p.dualKnifeFollowupTimer <= 0) {
+        p.dualKnifeFollowupTimer = 0;
+        if (p.weapon === 'dualKnife') {
+          this._performKnifeSlash(WEAPON_DEFS.dualKnife, true);
+        }
+      }
+    }
+
+    // Fire active weapon (Hand Flamer = 90-degree torrent cone; Combat/Dual Knife = wide melee cleave!)
     s.flamerTorrent.active = false;
     if (p.weapon === 'flamer') {
       this._updateFlamerTorrent(dt);
     } else if (p.weapon === 'knife') {
       if (s.mouse.down && p.fireCooldown <= 0) {
-        this._performKnifeSlash();
+        this._performKnifeSlash(WEAPON_DEFS.knife, false);
+      }
+    } else if (p.weapon === 'dualKnife') {
+      if (s.mouse.down && p.fireCooldown <= 0) {
+        this._performKnifeSlash(WEAPON_DEFS.dualKnife, false);
+        p.dualKnifeFollowupTimer = WEAPON_DEFS.dualKnife.followupDelay;
       }
     } else if (s.mouse.down && p.fireCooldown <= 0 && p.reloadTimer <= 0) {
       const slot = p.arsenal[p.weapon];
@@ -983,21 +1043,24 @@ export class GameEngine {
     }
   }
 
-  _performKnifeSlash() {
+  _performKnifeSlash(def = WEAPON_DEFS.knife, isFollowup = false) {
     const s = this.state;
     const p = s.player;
-    const def = WEAPON_DEFS.knife;
 
-    p.fireCooldown = def.fireRate;
+    if (!isFollowup) {
+      p.fireCooldown = def.fireRate;
+    }
     p.knifeSwingDir = -(p.knifeSwingDir || 1);
     s.shake = Math.max(s.shake, def.shake);
-    this.audio.knifeSlash();
+    this.audio.knifeSlash(isFollowup);
 
     s.slashes.push({
       x: p.x,
       y: p.y,
       angle: p.aimAngle,
       range: def.range,
+      arcHalfAngle: def.arcHalfAngle,
+      isDual: Boolean(def.isDual),
       dir: p.knifeSwingDir,
       life: 0.14,
       maxLife: 0.14,
@@ -1029,7 +1092,7 @@ export class GameEngine {
       const kbScale = e.kind === 'warrior' ? 0.45 : 1;
       e.vx += nx * def.knockback * kbScale;
       e.vy += ny * def.knockback * kbScale;
-      this._spawnParticles(e.x, e.y, '#f4f8ff', 6, 75);
+      this._spawnParticles(e.x, e.y, def.isDual ? '#ffe98a' : '#f4f8ff', 6, 75);
 
       if (e.hp <= 0) {
         this._killEnemy(j);
