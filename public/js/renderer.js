@@ -718,12 +718,13 @@ export class PixelRenderer {
       this._stampGlow(ctx, this.glows.blast, ft.x + cos * 34, ft.y + sin * 34);
     }
 
-    // Glowing acid projectiles
+    // Glowing enemy bio-projectiles (green acid & crimson Barbgaunt artillery shells)
     for (let i = 0; i < state.bullets.length; i++) {
       const b = state.bullets[i];
       if (!b.fromPlayer) {
-        ctx.globalAlpha = 0.5;
-        this._stampGlow(ctx, this.glows.green, b.x, b.y);
+        const isBarb = b.kind === 'barb';
+        ctx.globalAlpha = isBarb ? 0.8 : 0.5;
+        this._stampGlow(ctx, isBarb ? this.glows.red : this.glows.green, b.x, b.y);
       }
     }
 
@@ -880,6 +881,16 @@ export class PixelRenderer {
     const bx = Math.round(b.x);
     const by = Math.round(b.y);
     if (!b.fromPlayer) {
+      if (b.kind === 'barb') {
+        // Trailing crimson ember behind heavy slow Barbgaunt shell
+        const tx = Math.round(b.x - b.vx * 0.032);
+        const ty = Math.round(b.y - b.vy * 0.032);
+        ctx.fillStyle = '#c92039';
+        ctx.fillRect(tx - 1, ty - 1, 3, 3);
+        const frame = this.sprites.barb[Math.floor(time * 14) & 1];
+        ctx.drawImage(frame, bx - 4, by - 4);
+        return;
+      }
       const frame = this.sprites.acid[Math.floor(time * 12) & 1];
       ctx.drawImage(frame, bx - 3, by - 3);
       return;
@@ -1142,23 +1153,24 @@ export class PixelRenderer {
     const sprite = enemy.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
 
     const isWarrior = enemy.kind === 'warrior';
+    const isBarb = enemy.kind === 'barbgaunt';
     const isStealer = enemy.kind === 'genestealer';
-    const shadowW = isWarrior ? 18 : isStealer ? 12 : 11;
-    const shadowY = isWarrior ? 10 : isStealer ? 8 : 7;
+    const shadowW = isWarrior ? 18 : isBarb ? 16 : isStealer ? 12 : 11;
+    const shadowY = isWarrior ? 10 : isBarb ? 8 : isStealer ? 8 : 7;
 
     this._drawPixelShadow(ctx, px, py + shadowY, shadowW);
     this._drawSprite(ctx, sprite, px, py, enemy.facingLeft);
 
-    // 16-bit segmented health bar above damaged heavy enemies (Warriors & Genestealers)
-    if (enemy.hp < enemy.maxHp && (isWarrior || isStealer)) {
-      const w = isWarrior ? 22 : 14;
+    // 16-bit segmented health bar above damaged heavy enemies (Warriors, Barbgaunts & Genestealers)
+    if (enemy.hp < enemy.maxHp && (isWarrior || isBarb || isStealer)) {
+      const w = isWarrior ? 22 : isBarb ? 18 : 14;
       const bx = px - (w >> 1);
-      const by = py - (isWarrior ? 17 : 13);
-      ctx.fillStyle = '#080910';
+      const by = py - (isWarrior ? 17 : isBarb ? 14 : 13);
+      ctx.fillStyle = isWarrior && enemy.maxHp > 260 ? '#ffd447' : '#080910';
       ctx.fillRect(bx, by, w, 4);
       ctx.fillStyle = '#3b1120';
       ctx.fillRect(bx + 1, by + 1, w - 2, 2);
-      ctx.fillStyle = isWarrior ? '#ff475c' : '#6284f0';
+      ctx.fillStyle = isWarrior ? '#ff475c' : isBarb ? '#ff511c' : '#6284f0';
       ctx.fillRect(bx + 1, by + 1, Math.max(1, Math.round((w - 2) * (enemy.hp / enemy.maxHp))), 2);
     }
   }

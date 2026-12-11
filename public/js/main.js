@@ -7,6 +7,7 @@ import {
   ARMOURY_WEAPONS,
   ARMOURY_ARMOURS,
   CAPTAIN_QUEST,
+  FINAL_TYRANID_WAVE,
 } from './game.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -39,6 +40,12 @@ const hud = {
   finalSkulls: document.getElementById('final-skulls'),
   finalScore: document.getElementById('final-score'),
   finalBest: document.getElementById('final-best'),
+  victoryWave: document.getElementById('victory-wave'),
+  victoryKills: document.getElementById('victory-kills'),
+  victoryCredits: document.getElementById('victory-credits'),
+  victorySkulls: document.getElementById('victory-skulls'),
+  victoryScore: document.getElementById('victory-score'),
+  victoryBest: document.getElementById('victory-best'),
   armouryCredits: document.getElementById('armoury-credits'),
   armourySkulls: document.getElementById('armoury-skulls'),
   armouryList: document.getElementById('armoury-list'),
@@ -62,6 +69,7 @@ const overlays = {
   title: document.getElementById('overlay-title'),
   pause: document.getElementById('overlay-pause'),
   gameover: document.getElementById('overlay-gameover'),
+  victory: document.getElementById('overlay-victory'),
   armoury: document.getElementById('overlay-armoury'),
   employment: document.getElementById('overlay-employment'),
 };
@@ -70,6 +78,8 @@ const buttons = {
   start: document.getElementById('btn-start'),
   gloriaTitle: document.getElementById('btn-gloria-title'),
   gloriaDeath: document.getElementById('btn-gloria-death'),
+  victoryRestart: document.getElementById('btn-victory-restart'),
+  gloriaVictory: document.getElementById('btn-gloria-victory'),
   tabArmour: document.getElementById('tab-armour'),
   tabWeapons: document.getElementById('tab-weapons'),
   armouryClose: document.getElementById('btn-armoury-close'),
@@ -99,6 +109,7 @@ function renderHtmlSpritePreviews() {
     termagant: renderer.sprites.termagant.frames[0],
     genestealer: renderer.sprites.genestealer.frames[0],
     warrior: renderer.sprites.warrior.frames[0],
+    barbgaunt: renderer.sprites.barbgaunt.frames[0],
     bolter: renderer.sprites.weapons.bolter.e,
     shotgun: renderer.sprites.weapons.shotgun.e,
     sniper: renderer.sprites.weapons.sniper.e,
@@ -225,7 +236,7 @@ function updateHud(state) {
   }
 
   const remaining = state.enemies.length + state.spawnQueue.length;
-  hud.waveValue.textContent = padNumber(state.wave, 2);
+  hud.waveValue.textContent = `${padNumber(state.wave, 2)}/${padNumber(FINAL_TYRANID_WAVE, 2)}`;
   hud.remainingValue.textContent = padNumber(remaining, 2);
   hud.creditsValue.textContent = String(state.credits);
   hud.skullsValue.textContent = String(state.skulls);
@@ -238,7 +249,9 @@ function showWaveBanner(waveNum) {
     ? 'HORMAGAUNT SWARM'
     : waveNum === 2
       ? 'GENESTEALERS & TERMAGANTS'
-      : 'SYNAPSE WARRIOR BREACH';
+      : waveNum === FINAL_TYRANID_WAVE
+        ? 'FINAL TYRANID ASSAULT - BARBGAUNTS!'
+        : 'SYNAPSE WARRIOR BREACH';
   hud.waveBannerTitle.textContent = `WAVE ${padNumber(waveNum, 2)} - ${subtitle}`;
   hud.waveBanner.hidden = false;
   clearTimeout(bannerTimeout);
@@ -521,6 +534,7 @@ function handleModeChange(mode) {
   overlays.title.hidden = mode !== 'title';
   overlays.pause.hidden = mode !== 'paused';
   overlays.gameover.hidden = mode !== 'gameover';
+  overlays.victory.hidden = mode !== 'victory';
   if (mode !== 'ship') {
     overlays.armoury.hidden = true;
     overlays.employment.hidden = true;
@@ -530,12 +544,20 @@ function handleModeChange(mode) {
 
   if (mode === 'gameover') {
     const s = engine.state;
-    hud.finalWave.textContent = padNumber(s.wave, 2);
+    hud.finalWave.textContent = `${padNumber(s.wave, 2)}/${padNumber(FINAL_TYRANID_WAVE, 2)}`;
     hud.finalKills.textContent = String(s.kills);
     hud.finalCredits.textContent = String(s.credits);
     hud.finalSkulls.textContent = String(s.skulls);
     hud.finalScore.textContent = padNumber(s.score, 5);
     hud.finalBest.textContent = padNumber(s.bestScore, 5);
+  } else if (mode === 'victory') {
+    const s = engine.state;
+    hud.victoryWave.textContent = `${padNumber(s.wave, 2)}/${padNumber(FINAL_TYRANID_WAVE, 2)}`;
+    hud.victoryKills.textContent = String(s.kills);
+    hud.victoryCredits.textContent = String(s.credits);
+    hud.victorySkulls.textContent = String(s.skulls);
+    hud.victoryScore.textContent = padNumber(s.score, 5);
+    hud.victoryBest.textContent = padNumber(s.bestScore, 5);
   }
 }
 
@@ -648,7 +670,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyB') {
     syncBgmButton(audio.toggleBgm());
   } else if (e.code === 'Enter') {
-    if (engine.state.mode === 'title' || engine.state.mode === 'gameover') {
+    if (engine.state.mode === 'title' || engine.state.mode === 'gameover' || engine.state.mode === 'victory') {
       engine.startNewGame();
     } else if (engine.state.mode === 'ship' && !engine.state.shipModal) {
       engine.interactShipZone();
@@ -697,6 +719,16 @@ buttons.gloriaTitle.addEventListener('click', () => {
 });
 
 buttons.gloriaDeath.addEventListener('click', () => {
+  audio.unlock();
+  engine.enterGloriaShip();
+});
+
+buttons.victoryRestart.addEventListener('click', () => {
+  audio.unlock();
+  engine.startNewGame();
+});
+
+buttons.gloriaVictory.addEventListener('click', () => {
   audio.unlock();
   engine.enterGloriaShip();
 });

@@ -143,6 +143,13 @@
                   <small>SYNAPSE BOSS</small>
                 </div>
               </div>
+              <div class="dossier-card dossier-card-wide">
+                <canvas class="sprite-preview" data-preview="barbgaunt" width="24" height="22"></canvas>
+                <div>
+                  <strong>BARBGAUNT (WAVE 5)</strong>
+                  <small>HEAVY BIO-ARTILLERY // FINAL TYRANID ASSAULT</small>
+                </div>
+              </div>
             </div>
 
             <div class="button-row">
@@ -199,6 +206,45 @@
             <div class="button-row">
               <button id="btn-restart" class="primary-btn" type="button">► REDEPLOY</button>
               <button id="btn-gloria-death" class="ship-btn" type="button">To Gloria-X</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="overlay" id="overlay-victory" aria-labelledby="victory-heading" hidden>
+          <div class="panel panel-compact">
+            <p class="panel-kicker panel-kicker-victory">DECK 09 SECURED // HIVE FLEET PURGED</p>
+            <h2 id="victory-heading" class="panel-title">TYRANIDS VANQUISHED!</h2>
+
+            <dl class="summary-stats">
+              <div>
+                <dt>WAVE</dt>
+                <dd id="victory-wave">05/05</dd>
+              </div>
+              <div>
+                <dt>PURGED</dt>
+                <dd id="victory-kills">0</dd>
+              </div>
+              <div>
+                <dt>CREDITS</dt>
+                <dd id="victory-credits">0</dd>
+              </div>
+              <div>
+                <dt>SKULLS</dt>
+                <dd id="victory-skulls">0</dd>
+              </div>
+              <div>
+                <dt>SCORE</dt>
+                <dd id="victory-score">00000</dd>
+              </div>
+              <div>
+                <dt>HI-SCORE</dt>
+                <dd id="victory-best">00000</dd>
+              </div>
+            </dl>
+
+            <div class="button-row">
+              <button id="btn-victory-restart" class="primary-btn" type="button">► PLAY AGAIN</button>
+              <button id="btn-gloria-victory" class="ship-btn" type="button">To Gloria-X</button>
             </div>
           </div>
         </section>

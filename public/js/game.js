@@ -88,6 +88,8 @@ export const ARMOURY_ARMOURS = [
   },
 ];
 
+export const FINAL_TYRANID_WAVE = 5;
+
 export const CAPTAIN_QUEST = {
   id: 'pathOfCaptain',
   name: 'PATH OF THE CAPTAIN',
@@ -959,18 +961,28 @@ export class GameEngine {
       s.player.grenades = Math.min(s.player.maxGrenades, s.player.grenades + 1);
     }
 
-    const total = 7 + waveNum * 4;
     const queue = [];
-
-    for (let i = 0; i < total; i++) {
-      if (waveNum >= 3 && i > 0 && i % 8 === 0) {
-        queue.push('warrior');
-      } else if (waveNum >= 2 && i > 0 && i % 5 === 0) {
-        queue.push('genestealer');
-      } else if (waveNum >= 2 && Math.random() < Math.min(0.34, 0.18 + waveNum * 0.03)) {
-        queue.push('termagant');
-      } else {
-        queue.push('hormagaunt');
+    if (waveNum === FINAL_TYRANID_WAVE) {
+      // Final Tyranid Assault (Wave 5): exact 19-enemy roster
+      // 5 Barbgaunts, 2 empowered Tyranid Warriors (+12 HP & +12 DMG), 5 Hormagaunts, 5 Termagants, 2 Genestealers
+      queue.push(
+        'hormagaunt', 'termagant', 'barbgaunt', 'hormagaunt', 'termagant',
+        'genestealer', 'barbgaunt', 'warrior', 'hormagaunt', 'termagant',
+        'barbgaunt', 'hormagaunt', 'termagant', 'genestealer', 'barbgaunt',
+        'warrior', 'hormagaunt', 'termagant', 'barbgaunt'
+      );
+    } else {
+      const total = 7 + waveNum * 4;
+      for (let i = 0; i < total; i++) {
+        if (waveNum >= 3 && i > 0 && i % 8 === 0) {
+          queue.push('warrior');
+        } else if (waveNum >= 2 && i > 0 && i % 5 === 0) {
+          queue.push('genestealer');
+        } else if (waveNum >= 2 && Math.random() < Math.min(0.34, 0.18 + waveNum * 0.03)) {
+          queue.push('termagant');
+        } else {
+          queue.push('hormagaunt');
+        }
       }
     }
 
@@ -978,7 +990,12 @@ export class GameEngine {
     s.spawnTimer = 0.45;
     this.audio.waveStart();
     this.hooks.onWaveStart(waveNum);
-    this._spawnPopup(WORLD_W / 2, WORLD_H / 2 - 22, `WAVE ${waveNum}!`, '#ffd447');
+    this._spawnPopup(
+      WORLD_W / 2,
+      WORLD_H / 2 - 22,
+      waveNum === FINAL_TYRANID_WAVE ? 'FINAL WAVE 5!' : `WAVE ${waveNum}!`,
+      waveNum === FINAL_TYRANID_WAVE ? '#ff475c' : '#ffd447'
+    );
   }
 
   _getMoveInput() {
@@ -1479,7 +1496,21 @@ export class GameEngine {
         s.spawnTimer = Math.max(0.3, 1.05 - s.wave * 0.07);
       }
     } else if (s.enemies.length === 0) {
-      if (s.waveClearTimer <= 0) {
+      if (s.wave >= FINAL_TYRANID_WAVE) {
+        if (s.waveClearTimer <= 0) {
+          s.waveClearTimer = 2.2;
+          this.audio.victory();
+          this._spawnPopup(WORLD_W / 2, WORLD_H / 2 - 20, 'TYRANIDS PURGED!', '#ffd447');
+        } else {
+          s.waveClearTimer -= dt;
+          if (s.waveClearTimer <= 0) {
+            s.mode = 'victory';
+            this.audio.setBattleBgm(false);
+            this.hooks.onHudUpdate(s);
+            this.hooks.onModeChange('victory');
+          }
+        }
+      } else if (s.waveClearTimer <= 0) {
         s.waveClearTimer = 2.0;
         const healed = Math.min(40, s.player.maxHp - s.player.hp);
         s.player.hp += healed;
@@ -1505,12 +1536,14 @@ export class GameEngine {
     vent.pulse = 0.8;
 
     const wave = s.wave;
+    const isFinalWarrior = wave >= FINAL_TYRANID_WAVE;
     const templates = {
       hormagaunt: {
         hp: 26 + Math.floor(wave * 2),
         speed: 56 + Math.min(30, wave * 2.4),
         radius: 6.5,
         contactDamage: 14,
+        rangedDamage: 0,
         score: 100,
         animSpeed: 10,
       },
@@ -1519,6 +1552,7 @@ export class GameEngine {
         speed: 44 + Math.min(20, wave * 1.5),
         radius: 6.5,
         contactDamage: 12,
+        rangedDamage: 13,
         score: 160,
         animSpeed: 8,
         shootCooldown: 1.2 + Math.random() * 0.8,
@@ -1528,16 +1562,28 @@ export class GameEngine {
         speed: 74 + Math.min(28, wave * 2.2),
         radius: 7.5,
         contactDamage: 20,
+        rangedDamage: 0,
         score: 240,
         animSpeed: 12,
         weaveSign: Math.random() > 0.5 ? 1 : -1,
       },
+      barbgaunt: {
+        hp: 120,             // Always survives 1 Combat Knife hit (even max Bolt Overcharge + Tacticus + Lieutenant = 109 dmg)
+        speed: 26,           // Slow lumbering bio-artillery movement
+        radius: 8,
+        contactDamage: 36,   // Deals exact 25 damage against Tacticus Armour (Math.round(36 * 0.70) = 25)
+        rangedDamage: 36,    // Deals exact 25 damage against Tacticus Armour (Math.round(36 * 0.70) = 25)
+        score: 320,
+        animSpeed: 5,
+        shootCooldown: 1.8 + Math.random() * 0.7,
+      },
       warrior: {
-        hp: 155 + wave * 20,
+        hp: 155 + wave * 20 + (isFinalWarrior ? 12 : 0), // Wave 5 final warriors have +12 extra HP (267)
         speed: 35 + Math.min(16, wave * 1.2),
         radius: 10,
-        contactDamage: 26,
-        score: 500,
+        contactDamage: 26 + (isFinalWarrior ? 12 : 0),   // Wave 5 final warriors deal +12 extra damage (38)
+        rangedDamage: 16 + (isFinalWarrior ? 12 : 0),    // Wave 5 final warriors deal +12 extra acid damage (28)
+        score: isFinalWarrior ? 650 : 500,
         animSpeed: 6,
         shootCooldown: 1.9,
       },
@@ -1556,6 +1602,7 @@ export class GameEngine {
       speed: cfg.speed,
       radius: cfg.radius,
       contactDamage: cfg.contactDamage,
+      rangedDamage: cfg.rangedDamage || 0,
       score: cfg.score,
       animSpeed: cfg.animSpeed,
       animOffset: Math.random() * 10,
@@ -1599,6 +1646,10 @@ export class GameEngine {
       if (e.kind === 'termagant') {
         if (dist < 76) moveScale = -0.55;
         else if (dist < 118) moveScale = 0.15;
+      } else if (e.kind === 'barbgaunt') {
+        // Slow lumbering bio-artillery plants itself at medium-long range to fire heavy bio-barbs
+        if (dist < 110) moveScale = 0;
+        else if (dist < 155) moveScale = 0.3;
       } else if (e.kind === 'genestealer' && dist > 36) {
         // Agile Space Hulk flanking weave!
         const strafe = Math.sin(s.time * 5.5 + e.animOffset) * 0.55 * e.weaveSign;
@@ -1634,20 +1685,27 @@ export class GameEngine {
       this._constrainEntity(e);
 
       // Ranged bio-attacks
-      if (e.kind === 'termagant' || e.kind === 'warrior') {
+      if (e.kind === 'termagant' || e.kind === 'warrior' || e.kind === 'barbgaunt') {
         e.shootCooldown -= dt;
-        if (e.shootCooldown <= 0 && dist < 215) {
+        const fireRange = e.kind === 'barbgaunt' ? 260 : 215;
+        if (e.shootCooldown <= 0 && dist < fireRange) {
           const baseAngle = Math.atan2(dy, dx);
           if (e.kind === 'termagant') {
-            this._fireAcid(e.x, e.y, baseAngle, 132, 13);
+            this._fireAcid(e.x, e.y, baseAngle, 132, e.rangedDamage || 13, 'acid');
             e.shootCooldown = 1.85 + Math.random() * 0.6;
+            this.audio.acidSpit();
+          } else if (e.kind === 'barbgaunt') {
+            this._fireAcid(e.x, e.y, baseAngle, 116, e.rangedDamage || 36, 'barb');
+            e.shootCooldown = 2.9 + Math.random() * 0.6;
+            this.audio.barbShot();
           } else {
-            this._fireAcid(e.x, e.y, baseAngle - 0.16, 148, 16);
-            this._fireAcid(e.x, e.y, baseAngle, 152, 16);
-            this._fireAcid(e.x, e.y, baseAngle + 0.16, 148, 16);
+            const wDmg = e.rangedDamage || 16;
+            this._fireAcid(e.x, e.y, baseAngle - 0.16, 148, wDmg, 'acid');
+            this._fireAcid(e.x, e.y, baseAngle, 152, wDmg, 'acid');
+            this._fireAcid(e.x, e.y, baseAngle + 0.16, 148, wDmg, 'acid');
             e.shootCooldown = 2.35 + Math.random() * 0.6;
+            this.audio.acidSpit();
           }
-          this.audio.acidSpit();
         }
       }
 
@@ -1956,15 +2014,16 @@ export class GameEngine {
     }
   }
 
-  _fireAcid(x, y, angle, speed, damage) {
+  _fireAcid(x, y, angle, speed, damage, kind = 'acid') {
     this.state.bullets.push({
       x,
       y,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       damage,
+      kind,
       fromPlayer: false,
-      life: 2.3,
+      life: kind === 'barb' ? 2.9 : 2.3,
     });
   }
 
@@ -1990,7 +2049,8 @@ export class GameEngine {
         b.y > WORLD_H - WALL_PAD
       ) {
         if (b.kind !== 'flame') {
-          this._spawnParticles(b.x, b.y, b.fromPlayer ? '#ffd447' : '#a8ff33', 4, 48);
+          const wallColor = b.fromPlayer ? '#ffd447' : (b.kind === 'barb' ? '#ff511c' : '#a8ff33');
+          this._spawnParticles(b.x, b.y, wallColor, b.kind === 'barb' ? 7 : 4, b.kind === 'barb' ? 68 : 48);
         }
         s.bullets.splice(i, 1);
         continue;
@@ -1998,7 +2058,7 @@ export class GameEngine {
 
       let hitWall = false;
       for (const obs of this.obstacles) {
-        if (circleIntersectsRect(b.x, b.y, 1.8, obs)) {
+        if (circleIntersectsRect(b.x, b.y, b.kind === 'barb' ? 2.6 : 1.8, obs)) {
           hitWall = true;
           break;
         }
@@ -2007,8 +2067,9 @@ export class GameEngine {
         if (b.kind === 'flame') {
           if (Math.random() < 0.35) this._spawnParticles(b.x, b.y, '#ff511c', 2, 28);
         } else {
-          this._spawnParticles(b.x, b.y, b.fromPlayer ? '#ffd447' : '#a8ff33', 5, 55);
-          this._spawnExplosion(b.x, b.y, 0.16, 0.65);
+          const hitColor = b.fromPlayer ? '#ffd447' : (b.kind === 'barb' ? '#ff511c' : '#a8ff33');
+          this._spawnParticles(b.x, b.y, hitColor, b.kind === 'barb' ? 8 : 5, b.kind === 'barb' ? 72 : 55);
+          this._spawnExplosion(b.x, b.y, b.kind === 'barb' ? 0.24 : 0.16, b.kind === 'barb' ? 1.05 : 0.65);
         }
         s.bullets.splice(i, 1);
         continue;
@@ -2045,19 +2106,23 @@ export class GameEngine {
           if (b.hitIds.has(e.id)) continue;
           if (Math.hypot(b.x - e.x, b.y - e.y) <= e.radius + hitPad) {
             b.hitIds.add(e.id);
-            const isCrit = b.kind === 'sniper' && e.kind === 'warrior';
+            const isCrit = b.kind === 'sniper' && (e.kind === 'warrior' || e.kind === 'barbgaunt');
             const dmg = isCrit ? Math.round(b.damage * 1.35) : b.damage;
             e.hp -= dmg;
             e.hitFlash = 0.08;
 
             const len = Math.hypot(b.vx, b.vy) || 1;
-            const kbScale = e.kind === 'warrior' ? 0.35 : 1;
+            const kbScale = e.kind === 'warrior' ? 0.35 : e.kind === 'barbgaunt' ? 0.55 : 1;
             e.vx += (b.vx / len) * (b.knockback || 60) * kbScale;
             e.vy += (b.vy / len) * (b.knockback || 60) * kbScale;
 
             const sparkColor = b.kind === 'flame'
               ? '#ff8a24'
-              : e.kind === 'genestealer' ? '#6284f0' : '#eb8cff';
+              : e.kind === 'genestealer'
+                ? '#6284f0'
+                : e.kind === 'barbgaunt'
+                  ? '#ff511c'
+                  : '#eb8cff';
             this._spawnParticles(b.x, b.y, sparkColor, b.kind === 'flame' ? 2 : 5, b.kind === 'flame' ? 35 : 65);
             if (isCrit) {
               this._spawnPopup(e.x, e.y - 14, 'CRIT!', '#8fff24');
@@ -2082,23 +2147,25 @@ export class GameEngine {
           s.bullets.splice(i, 1);
         }
       } else {
-        if (Math.hypot(b.x - p.x, b.y - p.y) <= p.radius + 2.5) {
+        const isBarb = b.kind === 'barb';
+        const hitR = isBarb ? 3.5 : 2.5;
+        if (Math.hypot(b.x - p.x, b.y - p.y) <= p.radius + hitR) {
           this._damagePlayer(b.damage);
-          this._spawnParticles(b.x, b.y, '#a8ff33', 6, 55);
-          this._spawnExplosion(b.x, b.y, 0.18, 0.75);
+          this._spawnParticles(b.x, b.y, isBarb ? '#ff511c' : '#a8ff33', isBarb ? 10 : 6, isBarb ? 78 : 55);
+          this._spawnExplosion(b.x, b.y, isBarb ? 0.25 : 0.18, isBarb ? 1.15 : 0.75);
           s.bullets.splice(i, 1);
           continue;
         }
         for (let ai = 0; ai < s.allies.length; ai++) {
           const ally = s.allies[ai];
-          if (Math.hypot(b.x - ally.x, b.y - ally.y) <= ally.radius + 2.5) {
+          if (Math.hypot(b.x - ally.x, b.y - ally.y) <= ally.radius + hitR) {
             if (ally.invulnTimer <= 0) {
               ally.hp = Math.max(0, ally.hp - Math.max(1, Math.round(b.damage * 0.75)));
               ally.hitFlash = 0.12;
               ally.invulnTimer = 0.35;
             }
-            this._spawnParticles(b.x, b.y, '#a8ff33', 6, 55);
-            this._spawnExplosion(b.x, b.y, 0.18, 0.75);
+            this._spawnParticles(b.x, b.y, isBarb ? '#ff511c' : '#a8ff33', isBarb ? 10 : 6, isBarb ? 75 : 55);
+            this._spawnExplosion(b.x, b.y, isBarb ? 0.24 : 0.18, isBarb ? 1.1 : 0.75);
             s.bullets.splice(i, 1);
             break;
           }
@@ -2222,18 +2289,20 @@ export class GameEngine {
       hormagaunt: ['#5e1f85', '#b955eb'],
       termagant: ['#2d7a10', '#a8ff33'],
       genestealer: ['#1c2b66', '#6284f0'],
+      barbgaunt: ['#6e1022', '#ff511c'],
       warrior: ['#6b1448', '#ff475c'],
     };
     const [ichorMain, ichorHi] = ichorColors[e.kind] || ichorColors.hormagaunt;
 
-    this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, e.kind === 'warrior' ? 14 : 8);
-    this._spawnExplosion(e.x, e.y, e.kind === 'warrior' ? 0.34 : 0.24, e.kind === 'warrior' ? 1.6 : 1.0);
-    this._spawnParticles(e.x, e.y, ichorHi, e.kind === 'warrior' ? 14 : 8, 85);
+    const isHeavy = e.kind === 'warrior' || e.kind === 'barbgaunt';
+    this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, e.kind === 'warrior' ? 14 : e.kind === 'barbgaunt' ? 11 : 8);
+    this._spawnExplosion(e.x, e.y, e.kind === 'warrior' ? 0.34 : e.kind === 'barbgaunt' ? 0.28 : 0.24, e.kind === 'warrior' ? 1.6 : e.kind === 'barbgaunt' ? 1.25 : 1.0);
+    this._spawnParticles(e.x, e.y, ichorHi, isHeavy ? 12 : 8, 85);
 
     const scoreLabel = s.combo >= 3 ? `+${gained} X${s.combo}` : `+${gained}`;
-    this._spawnPopup(e.x, e.y - 12, scoreLabel, s.combo >= 3 || e.kind === 'warrior' ? '#ffd447' : '#f4f8ff');
+    this._spawnPopup(e.x, e.y - 12, scoreLabel, s.combo >= 3 || isHeavy ? '#ffd447' : '#f4f8ff');
     this._spawnPopup(e.x, e.y - 4, '+20CR', '#f5c747');
-    s.shake = Math.max(s.shake, e.kind === 'warrior' ? 4.0 : 2.0);
+    s.shake = Math.max(s.shake, e.kind === 'warrior' ? 4.0 : e.kind === 'barbgaunt' ? 2.8 : 2.0);
     this.audio.xenosDie();
 
     const isTacticus = s.player.armour === 'tacticus';

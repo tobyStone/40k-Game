@@ -273,6 +273,12 @@ export class RetroAudio {
     this._toneDrop('triangle', 740, 260, 0.1, 0.06);
   }
 
+  barbShot() {
+    // Heavy slow Barblauncher bio-artillery thump!
+    this._toneDrop('sawtooth', 190, 56, 0.22, 0.095);
+    this._noise(0.14, 0.075, 420, 'lowpass');
+  }
+
   playerHit() {
     this._toneDrop('sawtooth', 160, 44, 0.2, 0.11);
     this._noise(0.14, 0.09, 550, 'lowpass');
@@ -308,6 +314,21 @@ export class RetroAudio {
     // Heroic 16-bit Lieutenant promotion fanfare!
     [293.66, 369.99, 440, 587.33, 739.99].forEach((f, idx) => {
       this._synthVoice({ type: 'square', freq: f, duration: 0.16, gain: 0.06, cutoff: 2600, delay: idx * 0.085 });
+    });
+  }
+
+  victory() {
+    // Triumphant Imperium fanfare when Wave 5 Tyranids are purged!
+    const notes = [261.63, 329.63, 392.0, 523.25, 392.0, 523.25, 659.25];
+    notes.forEach((f, idx) => {
+      this._synthVoice({
+        type: idx === notes.length - 1 ? 'sawtooth' : 'square',
+        freq: f,
+        duration: idx === notes.length - 1 ? 0.42 : 0.14,
+        gain: 0.065,
+        cutoff: 2800,
+        delay: idx * 0.11,
+      });
     });
   }
 }

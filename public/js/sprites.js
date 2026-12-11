@@ -1063,6 +1063,53 @@ const WARRIOR_1 = [
   '..........................',
 ];
 
+// Heavy 22x20 16-Bit Barbgaunt — Hunched Leviathan bio-artillery organism with massive Barblauncher cannon
+const BARBGAUNT_0 = [
+  '......................',
+  '.....KKKKKKKKK........',
+  '....KMMmmPPppPK.......',
+  '...KMmPppPrrRtPK......',
+  '..KPPppPPtR9oRtKK.....',
+  '.KppPPpPPtRo9RRttKKKK.',
+  '.KPKPPqqqKRRttto99tRK.',
+  '..KKKqqNEKppPPtttRRtK.',
+  '...KqqNNnKPPPppPPrrKK.',
+  '..KqqNNnnKKKKKKKppK...',
+  '..KqNNnnNqqqNNnK.KK...',
+  '..KnnNNnnNNnnnK.......',
+  '...KnnNKKKnnNK........',
+  '...KnnK...KnnK........',
+  '..KRRK.....KRRK.......',
+  '..KrRK.....KRrK.......',
+  '..KKK.......KKK.......',
+  '......................',
+  '......................',
+  '......................',
+];
+
+const BARBGAUNT_1 = [
+  '......................',
+  '......................',
+  '.....KKKKKKKKK........',
+  '....KMMmmPPppPK.......',
+  '...KMmPppPrrtRPK......',
+  '..KPPppPPtRo9RtKK.....',
+  '.KppPPpPPtR9oRRttKKKK.',
+  '.KPKPPqqqKRRttot99tRK.',
+  '..KKKqqNEKppPPtttRRtK.',
+  '...KqqNNnKPPPppPPrrKK.',
+  '..KqqNNnnKKKKKKKppK...',
+  '..KqNNnnNqqqNNnK.KK...',
+  '..KnnNNnnNNnnnK.......',
+  '...KnnNKKKnnNK........',
+  '....KnnK.KnnK.........',
+  '....KRRK.KRRK.........',
+  '....KrRK.KRrK.........',
+  '....KKK...KKK.........',
+  '......................',
+  '......................',
+];
+
 // =========================================================================
 // 16-BIT PICKUPS, PROMETHIUM BARREL, GRENADE, PROJECTILES & 5-FRAME EXPLOSION
 // =========================================================================
@@ -1167,6 +1214,29 @@ const ACID_1 = [
   'KAGWAK',
   'KAAgaK',
   '.KKKK.',
+];
+
+// Heavy 8x8 Barbgaunt bio-artillery shell (pulsing crimson-amber spore barb)
+const BARB_0 = [
+  '..KKKK..',
+  '.KRttRK.',
+  'KRto9tRK',
+  'Kto9W9tK',
+  'KRt9o9RK',
+  'KrRttRrK',
+  '.KrrrrK.',
+  '..KKKK..',
+];
+
+const BARB_1 = [
+  '..KKKK..',
+  '.KrrrrK.',
+  'KrRtoRrK',
+  'KRt9o9RK',
+  'Kto9W9tK',
+  'KRto9tRK',
+  '.KRttRK.',
+  '..KKKK..',
 ];
 
 // 5-frame 16-bit fiery fireball explosion (16x16)
@@ -1682,8 +1752,9 @@ export const RAW_SPRITES = {
   TERMAGANT_0, TERMAGANT_1,
   STEALER_0, STEALER_1,
   WARRIOR_0, WARRIOR_1,
+  BARBGAUNT_0, BARBGAUNT_1,
   MEDKIT, AMMO_CRATE, TYRANID_SKULL, BARREL, GRENADE,
-  MUZZLE_FLASH, ACID_0, ACID_1,
+  MUZZLE_FLASH, ACID_0, ACID_1, BARB_0, BARB_1,
   BOOM_0, BOOM_1, BOOM_2, BOOM_3, BOOM_4,
   TILE_FLOOR_A, TILE_FLOOR_B, TILE_GRATE,
   TILE_WALL_TOP, TILE_WALL_BOTTOM, TILE_WALL_SIDE,
@@ -1759,6 +1830,7 @@ export function createSpriteSheet() {
     termagant: bakeAnim([TERMAGANT_0, TERMAGANT_1]),
     genestealer: bakeAnim([STEALER_0, STEALER_1]),
     warrior: bakeAnim([WARRIOR_0, WARRIOR_1]),
+    barbgaunt: bakeAnim([BARBGAUNT_0, BARBGAUNT_1]),
     medkit: bakeSprite(MEDKIT),
     ammo: bakeSprite(AMMO_CRATE),
     skull: bakeSprite(TYRANID_SKULL),
@@ -1767,6 +1839,7 @@ export function createSpriteSheet() {
     grenade: bakeSprite(GRENADE),
     muzzle: bakeSprite(MUZZLE_FLASH),
     acid: [bakeSprite(ACID_0), bakeSprite(ACID_1)],
+    barb: [bakeSprite(BARB_0), bakeSprite(BARB_1)],
     boom: [
       bakeSprite(BOOM_0),
       bakeSprite(BOOM_1),
