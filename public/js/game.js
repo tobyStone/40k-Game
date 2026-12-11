@@ -91,7 +91,7 @@ export const ARMOURY_ARMOURS = [
 export const CAPTAIN_QUEST = {
   id: 'pathOfCaptain',
   name: 'PATH OF THE CAPTAIN',
-  requiredSkulls: 500,
+  requiredSkulls: 200,
   requiresArmour: 'tacticus',
   rewardRank: 'lieutenant',
 };
