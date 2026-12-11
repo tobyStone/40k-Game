@@ -1,6 +1,13 @@
 import { RetroAudio } from './audio.js';
 import { PixelRenderer, WORLD_W, WORLD_H } from './renderer.js';
-import { GameEngine, WEAPON_DEFS, UPGRADE_DEFS, ARMOURY_WEAPONS, ARMOURY_ARMOURS } from './game.js';
+import {
+  GameEngine,
+  WEAPON_DEFS,
+  UPGRADE_DEFS,
+  ARMOURY_WEAPONS,
+  ARMOURY_ARMOURS,
+  CAPTAIN_QUEST,
+} from './game.js';
 
 const canvas = document.getElementById('game-canvas');
 const viewportFrame = document.getElementById('viewport-frame');
@@ -35,6 +42,8 @@ const hud = {
   armouryCredits: document.getElementById('armoury-credits'),
   armourySkulls: document.getElementById('armoury-skulls'),
   armouryList: document.getElementById('armoury-list'),
+  employmentSkulls: document.getElementById('employment-skulls'),
+  employmentBody: document.getElementById('employment-body'),
   slotBolterAmmo: document.getElementById('slot-bolter-ammo'),
   slotShotgunAmmo: document.getElementById('slot-shotgun-ammo'),
   slotSniperAmmo: document.getElementById('slot-sniper-ammo'),
@@ -45,6 +54,8 @@ const hud = {
   slotKnifeLabel: document.getElementById('slot-knife-label'),
   slotKnifeIcon: document.getElementById('slot-knife-icon'),
   slotGrenadeCount: document.getElementById('slot-grenade-count'),
+  slotSummonStatus: document.getElementById('slot-summon-status'),
+  legendSummon: document.getElementById('legend-summon'),
 };
 
 const overlays = {
@@ -70,6 +81,7 @@ const buttons = {
   mute: document.getElementById('btn-mute'),
   pause: document.getElementById('btn-pause'),
   grenade: document.getElementById('btn-grenade'),
+  summon: document.getElementById('btn-summon'),
 };
 
 const weaponSlotButtons = [...document.querySelectorAll('.weapon-slot[data-weapon]')];
@@ -128,11 +140,13 @@ function updateHud(state) {
   const activeSlot = p.arsenal[p.weapon];
   const hpPct = (p.hp / p.maxHp) * 100;
 
-  hud.armourLabel.textContent = p.armour === 'tacticus'
+  const rankPrefix = p.rank === 'lieutenant' ? 'LT. ' : '';
+  const armourText = p.armour === 'tacticus'
     ? 'TACTICUS -30%'
     : p.armour === 'reiver'
       ? 'REIVER -25%'
       : 'CARAPACE';
+  hud.armourLabel.textContent = `${rankPrefix}${armourText}`;
   hud.hpText.textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
   hud.hpFill.style.setProperty('--pct', `${hpPct.toFixed(1)}%`);
 
@@ -182,6 +196,26 @@ function updateHud(state) {
 
   hud.slotGrenadeCount.textContent = `x${p.grenades}`;
   buttons.grenade.classList.toggle('is-empty', p.grenades <= 0);
+
+  const isLieutenant = state.rank === 'lieutenant';
+  buttons.summon.hidden = !isLieutenant;
+  hud.legendSummon.hidden = !isLieutenant;
+  if (isLieutenant) {
+    const activeAllies = (state.allies || []).length;
+    if (activeAllies > 0) {
+      hud.slotSummonStatus.textContent = `LIVE x${activeAllies}`;
+      buttons.summon.classList.add('is-active');
+      buttons.summon.classList.remove('is-empty');
+    } else if (p.summonCooldown > 0) {
+      hud.slotSummonStatus.textContent = `${Math.ceil(p.summonCooldown)}S`;
+      buttons.summon.classList.remove('is-active');
+      buttons.summon.classList.add('is-empty');
+    } else {
+      hud.slotSummonStatus.textContent = 'RDY';
+      buttons.summon.classList.remove('is-active');
+      buttons.summon.classList.remove('is-empty');
+    }
+  }
 
   for (const btn of weaponSlotButtons) {
     const id = btn.dataset.weapon;
@@ -354,11 +388,132 @@ function renderArmouryShop(state) {
   renderHtmlSpritePreviews();
 }
 
+function renderEmploymentOffice(state) {
+  hud.employmentSkulls.textContent = String(state.skulls);
+  const body = hud.employmentBody;
+
+  if (!state.unlockedArmour.tacticus) {
+    body.innerHTML = `
+      <div class="coming-soon-box">
+        <strong class="coming-soon-tag">CHAPTER COMMAND // CLEARANCE REQUIRED</strong>
+        <p class="coming-soon-copy">
+          Purchase <strong>TACTICUS ARMOUR</strong> in the Gloria-X Armoury to unlock the
+          <strong>PATH OF THE CAPTAIN</strong> promotion trial.
+        </p>
+      </div>
+    `;
+    return;
+  }
+
+  const required = CAPTAIN_QUEST.requiredSkulls;
+  const delivered = Math.min(required, state.captainQuestSkulls || 0);
+  const pct = Math.min(100, (delivered / required) * 100);
+
+  if (state.rank === 'lieutenant') {
+    body.innerHTML = `
+      <div class="quest-card quest-card-complete">
+        <div class="quest-head">
+          <div class="quest-title-wrap">
+            <canvas class="armoury-armour-preview" data-preview="tacticus" width="20" height="20"></canvas>
+            <div>
+              <span class="quest-kicker">PATH OF THE CAPTAIN // TRIAL COMPLETE</span>
+              <strong class="quest-title">PRIMARIS LIEUTENANT</strong>
+            </div>
+          </div>
+          <span class="quest-badge">RANK ACTIVE</span>
+        </div>
+
+        <div class="quest-progress-wrap">
+          <div class="quest-progress-label">
+            <span>TYRANID SKULLS TRIBUTE</span>
+            <span>${required} / ${required} COMPLETE</span>
+          </div>
+          <div class="quest-progress-bar">
+            <div class="quest-progress-fill" style="--pct: 100%"></div>
+          </div>
+        </div>
+
+        <ul class="quest-perks">
+          <li>
+            <strong>SUMMON 2 REIVERS [F]</strong>
+            Deploy 2 Phobos Reivers into battle to flank, shoot &amp; slash Tyranids.
+          </li>
+          <li>
+            <strong>+25% MELEE DAMAGE</strong>
+            All Combat Knife &amp; Dual Combat Knife attacks deal 25% extra damage.
+          </li>
+        </ul>
+
+        <div class="quest-footer">
+          <span class="quest-note">Further Captaincy trials await in future Imperium dispatches.</span>
+        </div>
+      </div>
+    `;
+    renderHtmlSpritePreviews();
+    return;
+  }
+
+  const remaining = required - delivered;
+  const canGive = Math.min(state.skulls, remaining);
+  const willPromote = delivered + canGive >= required;
+  const btnText = canGive <= 0
+    ? `NEED ${remaining} MORE SKULLS`
+    : willPromote
+      ? `GIVE ${canGive} SKULLS -> LIEUTENANT`
+      : `GIVE ${canGive} SKULLS (${delivered + canGive}/${required})`;
+
+  body.innerHTML = `
+    <div class="quest-card">
+      <div class="quest-head">
+        <div class="quest-title-wrap">
+          <canvas class="armoury-armour-preview" data-preview="reiver" width="20" height="20"></canvas>
+          <div>
+            <span class="quest-kicker">CHAPTER PROMOTION QUEST</span>
+            <strong class="quest-title">${CAPTAIN_QUEST.name}</strong>
+          </div>
+        </div>
+        <span class="quest-badge">${required} SKULLS</span>
+      </div>
+
+      <div class="quest-progress-wrap">
+        <div class="quest-progress-label">
+          <span>SKULLS DELIVERED TO EMPLOYMENT</span>
+          <span>${delivered} / ${required} SKULLS</span>
+        </div>
+        <div class="quest-progress-bar">
+          <div class="quest-progress-fill" style="--pct: ${pct.toFixed(1)}%"></div>
+        </div>
+      </div>
+
+      <ul class="quest-perks">
+        <li>
+          <strong>REWARD: LIEUTENANT RANK</strong>
+          Summon 2 Allied Reivers to fight alongside you with [F].
+        </li>
+        <li>
+          <strong>+25% MELEE DAMAGE</strong>
+          Deal 25% extra damage with all melee knife attacks.
+        </li>
+      </ul>
+
+      <div class="quest-footer">
+        <span class="quest-note">Giving skulls consumes them from your collection toward promotion.</span>
+        <button class="quest-donate-btn" type="button" data-donate-skulls ${canGive <= 0 ? 'disabled' : ''}>
+          ${btnText}
+        </button>
+      </div>
+    </div>
+  `;
+  renderHtmlSpritePreviews();
+}
+
 function handleShipModalChange(modal) {
   overlays.armoury.hidden = modal !== 'armoury';
   overlays.employment.hidden = modal !== 'employment';
   if (modal === 'armoury') {
     renderArmouryShop(engine.state);
+  } else if (modal === 'employment') {
+    renderEmploymentOffice(engine.state);
   }
 }
 
@@ -484,6 +639,8 @@ window.addEventListener('keydown', (e) => {
     engine.cycleWeapon(1);
   } else if (e.code === 'KeyG') {
     engine.triggerGrenade();
+  } else if (e.code === 'KeyF') {
+    engine.triggerSummonReivers();
   } else if (e.code === 'KeyP' || e.code === 'Escape') {
     engine.togglePause();
   } else if (e.code === 'KeyM') {
@@ -522,6 +679,11 @@ for (const btn of weaponSlotButtons) {
 buttons.grenade.addEventListener('click', () => {
   audio.unlock();
   engine.triggerGrenade();
+});
+
+buttons.summon.addEventListener('click', () => {
+  audio.unlock();
+  engine.triggerSummonReivers();
 });
 
 buttons.start.addEventListener('click', () => {
@@ -586,6 +748,13 @@ hud.armouryList.addEventListener('click', (e) => {
   if (!btn) return;
   audio.unlock();
   engine.purchaseUpgrade(btn.dataset.upgrade);
+});
+
+hud.employmentBody.addEventListener('click', (e) => {
+  const donateBtn = e.target.closest('button[data-donate-skulls]');
+  if (!donateBtn) return;
+  audio.unlock();
+  engine.donateCaptainQuestSkulls();
 });
 
 buttons.resume.addEventListener('click', () => {

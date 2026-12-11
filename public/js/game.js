@@ -88,6 +88,14 @@ export const ARMOURY_ARMOURS = [
   },
 ];
 
+export const CAPTAIN_QUEST = {
+  id: 'pathOfCaptain',
+  name: 'PATH OF THE CAPTAIN',
+  requiredSkulls: 500,
+  requiresArmour: 'tacticus',
+  rewardRank: 'lieutenant',
+};
+
 export const ARMOURY_WEAPONS = [
   {
     id: 'flamer',
@@ -300,6 +308,8 @@ function loadProfile() {
   const defaults = {
     credits: 0,
     skulls: 0,
+    rank: 'scout',
+    captainQuestSkulls: 0,
     upgrades: { carapace: 0, firepower: 0, munitions: 0, servo: 0 },
     unlockedWeapons: { flamer: false, knife: false, dualKnife: false },
     equippedWeapons: { flamer: false, knife: false, dualKnife: false },
@@ -317,9 +327,15 @@ function loadProfile() {
     const tacticusUnlocked = reiverUnlocked && Boolean(parsed.unlockedArmour?.tacticus);
     const dualEquipped = dualKnifeUnlocked && Boolean(parsed.equippedWeapons?.dualKnife);
     const tacticusEquipped = tacticusUnlocked && Boolean(parsed.equippedArmour?.tacticus);
+    const questSkulls = Math.max(0, Math.min(CAPTAIN_QUEST.requiredSkulls, Number(parsed.captainQuestSkulls) || 0));
+    const rank = (parsed.rank === 'lieutenant' || questSkulls >= CAPTAIN_QUEST.requiredSkulls)
+      ? 'lieutenant'
+      : 'scout';
     return {
       credits: Math.max(0, Number(parsed.credits) || 0),
       skulls: Math.max(0, Number(parsed.skulls) || 0),
+      rank,
+      captainQuestSkulls: rank === 'lieutenant' ? CAPTAIN_QUEST.requiredSkulls : questSkulls,
       upgrades: {
         carapace: Math.max(0, Math.min(4, Number(parsed.upgrades?.carapace) || 0)),
         firepower: Math.max(0, Math.min(4, Number(parsed.upgrades?.firepower) || 0)),
@@ -382,6 +398,8 @@ export class GameEngine {
       kills: 0,
       credits: this.profile.credits,
       skulls: this.profile.skulls,
+      rank: this.profile.rank,
+      captainQuestSkulls: this.profile.captainQuestSkulls,
       upgrades: { ...this.profile.upgrades },
       unlockedWeapons: { ...this.profile.unlockedWeapons },
       equippedWeapons: { ...this.profile.equippedWeapons },
@@ -398,6 +416,7 @@ export class GameEngine {
       mouse: { x: WORLD_W / 2 + 32, y: WORLD_H / 2, down: false },
       keys: new Set(),
       player: this._createPlayer(),
+      allies: [],
       enemies: [],
       barrels: this._createBarrels(),
       grenades: [],
@@ -449,6 +468,8 @@ export class GameEngine {
       radius: 6.5,
       speed: 96 * (1 + up.servo * 0.1) * (isTacticus ? 1.02 : 1),
       damageMult: (1 + up.firepower * 0.15) * (isTacticus ? 1.05 : 1),
+      meleeDamageMult: this.profile.rank === 'lieutenant' ? 1.25 : 1,
+      rank: this.profile.rank,
       hp: maxHp,
       maxHp,
       armour,
@@ -463,6 +484,8 @@ export class GameEngine {
       grenades: 3 + up.munitions,
       maxGrenades: 5 + up.munitions,
       grenadeCooldown: 0,
+      summonCooldown: 0,
+      summonCooldownMax: 16,
       fireCooldown: 0,
       knifeSwingDir: 1,
       dualKnifeFollowupTimer: 0,
@@ -694,6 +717,48 @@ export class GameEngine {
     return true;
   }
 
+  donateCaptainQuestSkulls(amount = null) {
+    if (!this.profile.unlockedArmour.tacticus) return false;
+    if (this.profile.rank === CAPTAIN_QUEST.rewardRank) return false;
+
+    const remaining = CAPTAIN_QUEST.requiredSkulls - this.profile.captainQuestSkulls;
+    if (remaining <= 0 || this.profile.skulls <= 0) return false;
+
+    const requested = amount == null ? remaining : Math.max(0, Math.floor(amount));
+    const toGive = Math.min(this.profile.skulls, remaining, requested);
+    if (toGive <= 0) return false;
+
+    this.profile.skulls -= toGive;
+    this.profile.captainQuestSkulls += toGive;
+
+    const promoted = this.profile.captainQuestSkulls >= CAPTAIN_QUEST.requiredSkulls;
+    if (promoted) {
+      this.profile.captainQuestSkulls = CAPTAIN_QUEST.requiredSkulls;
+      this.profile.rank = CAPTAIN_QUEST.rewardRank;
+    }
+    saveProfile(this.profile);
+
+    this.state.skulls = this.profile.skulls;
+    this.state.captainQuestSkulls = this.profile.captainQuestSkulls;
+    this.state.rank = this.profile.rank;
+    this.state.player.rank = this.profile.rank;
+    this.state.player.meleeDamageMult = this.profile.rank === 'lieutenant' ? 1.25 : 1;
+
+    if (promoted) {
+      this.audio.promotion();
+      this._spawnPopup(this.state.player.x, this.state.player.y - 16, 'LIEUTENANT!', '#ffd447');
+      this._spawnParticles(this.state.player.x, this.state.player.y, '#ffd447', 16, 85);
+      this._spawnParticles(this.state.player.x, this.state.player.y, '#ff334b', 10, 65);
+    } else {
+      this.audio.skullPickup();
+      this._spawnPopup(this.state.player.x, this.state.player.y - 16, `-${toGive} SKULLS`, '#f2e4c4');
+    }
+
+    this.hooks.onHudUpdate(this.state);
+    this.hooks.onShipModalChange?.(this.state.shipModal);
+    return true;
+  }
+
   getAvailableWeapons() {
     return WEAPON_ORDER.filter((id) => {
       if (id === 'flamer') return this.profile.equippedWeapons.flamer;
@@ -798,6 +863,55 @@ export class GameEngine {
     });
     this.audio.grenadeThrow();
     this.hooks.onHudUpdate(s);
+  }
+
+  triggerSummonReivers() {
+    if (this.state.mode !== 'playing') return false;
+    const s = this.state;
+    const p = s.player;
+    if (p.rank !== 'lieutenant') return false;
+    if (s.allies.length > 0 || p.summonCooldown > 0) return false;
+
+    const offsets = [
+      { ox: -22, oy: 4, slotOffset: -1 },
+      { ox: 22, oy: 4, slotOffset: 1 },
+    ];
+    for (let i = 0; i < offsets.length; i++) {
+      const cfg = offsets[i];
+      const ally = {
+        id: `reiver-${Date.now()}-${i}`,
+        x: p.x + cfg.ox,
+        y: p.y + cfg.oy,
+        vx: 0,
+        vy: 0,
+        radius: 6.5,
+        hp: 140,
+        maxHp: 140,
+        speed: 86,
+        life: 24,
+        maxLife: 24,
+        fireCooldown: 0.2 + i * 0.12,
+        meleeCooldown: 0,
+        muzzleTimer: 0,
+        hitFlash: 0,
+        invulnTimer: 0.35,
+        aimAngle: p.aimAngle,
+        facing: 'down',
+        flip: false,
+        moving: false,
+        slotOffset: cfg.slotOffset,
+      };
+      this._constrainEntity(ally);
+      s.allies.push(ally);
+      this._spawnParticles(ally.x, ally.y, '#8cc4ff', 10, 65);
+      this._spawnParticles(ally.x, ally.y, '#ffd447', 6, 48);
+    }
+
+    this.audio.summonReivers();
+    s.shake = Math.max(s.shake, 2.2);
+    this._spawnPopup(p.x, p.y - 18, 'REIVERS DEPLOYED!', '#8cc4ff');
+    this.hooks.onHudUpdate(s);
+    return true;
   }
 
   triggerDash() {
@@ -914,6 +1028,7 @@ export class GameEngine {
     this._updatePlayer(dt);
     this._updateSpawning(dt);
     this._updateEnemies(dt);
+    this._updateAllies(dt);
     this._resolveActorCollisions();
     this._updateBullets(dt);
     this._updateGrenades(dt);
@@ -1114,8 +1229,9 @@ export class GameEngine {
       return d;
     };
 
-    // Cleave every Tyranid inside the sweeping mono-blade arc
-    const dmg = Math.round(def.damage * (p.damageMult || 1));
+    // Cleave every Tyranid inside the sweeping mono-blade arc (Lieutenant rank grants +25% melee damage!)
+    const meleeMult = p.rank === 'lieutenant' ? 1.25 : 1;
+    const dmg = Math.round(def.damage * (p.damageMult || 1) * meleeMult);
     for (let j = s.enemies.length - 1; j >= 0; j--) {
       const e = s.enemies[j];
       const dx = e.x - p.x;
@@ -1458,9 +1574,23 @@ export class GameEngine {
       const e = s.enemies[i];
       e.hitFlash = Math.max(0, e.hitFlash - dt);
 
-      const dx = p.x - e.x;
-      const dy = p.y - e.y;
-      const dist = Math.hypot(dx, dy) || 1;
+      let dx = p.x - e.x;
+      let dy = p.y - e.y;
+      let dist = Math.hypot(dx, dy) || 1;
+
+      // Nearby summoned Reivers can draw local Tyranid aggro
+      for (let ai = 0; ai < s.allies.length; ai++) {
+        const ally = s.allies[ai];
+        const adx = ally.x - e.x;
+        const ady = ally.y - e.y;
+        const adist = Math.hypot(adx, ady) || 1;
+        if (adist < 92 && adist < dist * 0.85) {
+          dx = adx;
+          dy = ady;
+          dist = adist;
+        }
+      }
+
       let dirX = dx / dist;
       let dirY = dy / dist;
       e.facingLeft = dx < 0;
@@ -1533,12 +1663,213 @@ export class GameEngine {
     }
   }
 
+  _updateAllies(dt) {
+    const s = this.state;
+    const p = s.player;
+
+    if (s.allies.length === 0) {
+      if (p.summonCooldown > 0) {
+        p.summonCooldown = Math.max(0, p.summonCooldown - dt);
+      }
+      return;
+    }
+
+    for (let i = s.allies.length - 1; i >= 0; i--) {
+      const a = s.allies[i];
+      a.life -= dt;
+      a.fireCooldown = Math.max(0, a.fireCooldown - dt);
+      a.meleeCooldown = Math.max(0, a.meleeCooldown - dt);
+      a.muzzleTimer = Math.max(0, a.muzzleTimer - dt);
+      a.hitFlash = Math.max(0, a.hitFlash - dt);
+      a.invulnTimer = Math.max(0, a.invulnTimer - dt);
+
+      if (a.life <= 0 || a.hp <= 0) {
+        const fallen = a.hp <= 0;
+        this._spawnParticles(a.x, a.y, fallen ? '#ff475c' : '#8cc4ff', 10, 62);
+        if (fallen) {
+          this._spawnPopup(a.x, a.y - 12, 'REIVER DOWN', '#ff475c');
+        }
+        s.allies.splice(i, 1);
+        if (s.allies.length === 0) {
+          p.summonCooldown = p.summonCooldownMax;
+          if (!fallen) {
+            this._spawnPopup(p.x, p.y - 16, 'REIVERS EXTRACTED', '#8cc4ff');
+          }
+        }
+        continue;
+      }
+
+      // Pick nearest Tyranid (2nd Reiver prefers 2nd-closest if close, so the squad fans out!)
+      let firstIdx = -1;
+      let firstDist = Infinity;
+      let secondIdx = -1;
+      let secondDist = Infinity;
+      for (let j = 0; j < s.enemies.length; j++) {
+        const e = s.enemies[j];
+        const d = Math.hypot(e.x - a.x, e.y - a.y);
+        if (d < firstDist) {
+          secondIdx = firstIdx;
+          secondDist = firstDist;
+          firstIdx = j;
+          firstDist = d;
+        } else if (d < secondDist) {
+          secondIdx = j;
+          secondDist = d;
+        }
+      }
+
+      let targetIdx = firstIdx;
+      if (a.slotOffset > 0 && secondIdx >= 0 && secondDist <= firstDist + 52) {
+        targetIdx = secondIdx;
+      }
+
+      let moveX = 0;
+      let moveY = 0;
+      if (targetIdx >= 0) {
+        const target = s.enemies[targetIdx];
+        const dx = target.x - a.x;
+        const dy = target.y - a.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        a.aimAngle = Math.atan2(dy, dx);
+
+        if (dist > 44) {
+          moveX = dx / dist;
+          moveY = dy / dist;
+        } else if (dist < 22) {
+          moveX = (-dy / dist) * 0.6 * a.slotOffset;
+          moveY = (dx / dist) * 0.6 * a.slotOffset;
+        } else {
+          moveX = (dx / dist) * 0.25 + (-dy / dist) * 0.35 * a.slotOffset;
+          moveY = (dy / dist) * 0.25 + (dx / dist) * 0.35 * a.slotOffset;
+        }
+
+        const blocked = this._lineBlockedByObstacles(a.x, a.y, target.x, target.y);
+
+        // Close-quarters Reiver Combat Knife cleave!
+        if (dist <= 30 + target.radius && a.meleeCooldown <= 0 && !blocked) {
+          a.meleeCooldown = 0.45;
+          target.hp -= 32;
+          target.hitFlash = 0.09;
+          const kbScale = target.kind === 'warrior' ? 0.45 : 1;
+          target.vx += (dx / dist) * 110 * kbScale;
+          target.vy += (dy / dist) * 110 * kbScale;
+          s.slashes.push({
+            x: a.x,
+            y: a.y,
+            angle: a.aimAngle,
+            range: 30,
+            arcHalfAngle: 1.0,
+            isDual: false,
+            dir: a.slotOffset,
+            life: 0.13,
+            maxLife: 0.13,
+          });
+          this._spawnParticles(target.x, target.y, '#8cc4ff', 5, 65);
+          this.audio.knifeSlash(false);
+          if (target.hp <= 0) {
+            this._killEnemy(targetIdx);
+          } else {
+            this.audio.xenosHit();
+          }
+        } else if (dist <= 185 && a.fireCooldown <= 0 && !blocked) {
+          // Mid-range Reiver Bolt Carbine burst!
+          a.fireCooldown = 0.36;
+          a.muzzleTimer = 0.055;
+          const spread = (Math.random() - 0.5) * 0.06;
+          const shotAngle = a.aimAngle + spread;
+          s.bullets.push({
+            x: a.x + Math.cos(shotAngle) * 10,
+            y: a.y + Math.sin(shotAngle) * 10,
+            vx: Math.cos(shotAngle) * 285,
+            vy: Math.sin(shotAngle) * 285,
+            damage: 20,
+            knockback: 50,
+            pierce: 1,
+            hitIds: new Set(),
+            kind: 'bolt',
+            fromPlayer: true,
+            life: 1.15,
+            maxLife: 1.15,
+          });
+          this.audio.bolter();
+        }
+      } else {
+        // Escort Lieutenant in flanking formation between waves
+        const goalX = p.x + a.slotOffset * 22;
+        const goalY = p.y + 8;
+        const dx = goalX - a.x;
+        const dy = goalY - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 6) {
+          moveX = dx / dist;
+          moveY = dy / dist;
+          a.aimAngle = Math.atan2(dy, dx);
+        } else {
+          a.aimAngle = p.aimAngle;
+        }
+      }
+
+      // Soft separation from Lieutenant & sibling Reiver
+      let sepX = 0;
+      let sepY = 0;
+      const pdx = a.x - p.x;
+      const pdy = a.y - p.y;
+      const pDist = Math.hypot(pdx, pdy);
+      if (pDist > 0.01 && pDist < 17) {
+        sepX += (pdx / pDist) * (17 - pDist) * 4;
+        sepY += (pdy / pDist) * (17 - pDist) * 4;
+      }
+      for (let oi = 0; oi < s.allies.length; oi++) {
+        if (oi === i) continue;
+        const other = s.allies[oi];
+        const odx = a.x - other.x;
+        const ody = a.y - other.y;
+        const oDist = Math.hypot(odx, ody);
+        if (oDist > 0.01 && oDist < 18) {
+          sepX += (odx / oDist) * (18 - oDist) * 4.5;
+          sepY += (ody / oDist) * (18 - oDist) * 4.5;
+        }
+      }
+
+      a.moving = Math.hypot(moveX, moveY) > 0.1;
+      a.x += (moveX * a.speed + sepX + a.vx) * dt;
+      a.y += (moveY * a.speed + sepY + a.vy) * dt;
+      a.vx *= Math.pow(0.02, dt);
+      a.vy *= Math.pow(0.02, dt);
+      this._constrainEntity(a);
+
+      const octant = ((Math.round(a.aimAngle / (Math.PI / 4)) % 8) + 8) % 8;
+      a.facing = octant === 6 ? 'up' : octant === 2 ? 'down' : 'side';
+      a.flip = octant === 3 || octant === 4 || octant === 5;
+
+      // Enemy contact damage against allied Reiver (benefits from Reiver -25% armour!)
+      if (a.invulnTimer <= 0) {
+        for (let ei = 0; ei < s.enemies.length; ei++) {
+          const e = s.enemies[ei];
+          const cd = Math.hypot(a.x - e.x, a.y - e.y);
+          if (cd <= a.radius + e.radius + 2.5) {
+            const dmg = Math.max(1, Math.round(e.contactDamage * 0.75));
+            a.hp = Math.max(0, a.hp - dmg);
+            a.hitFlash = 0.12;
+            a.invulnTimer = 0.55;
+            this._spawnParticles(a.x, a.y, '#8cc4ff', 5, 55);
+            const pushD = cd || 1;
+            e.vx += ((e.x - a.x) / pushD) * 70;
+            e.vy += ((e.y - a.y) / pushD) * 70;
+            break;
+          }
+        }
+      }
+    }
+  }
+
   _resolveActorCollisions() {
     const s = this.state;
     const p = s.player;
     const enemies = s.enemies;
+    const allies = s.allies;
 
-    // Two solver passes prevent crowded swarms from ever pushing an enemy inside the player
+    // Two solver passes prevent crowded swarms from ever pushing an enemy inside the player or allies
     for (let pass = 0; pass < 2; pass++) {
       // 1. Solid enemy-vs-enemy separation
       for (let i = 0; i < enemies.length; i++) {
@@ -1564,7 +1895,31 @@ export class GameEngine {
         }
       }
 
-      // 2. Solid enemy-vs-player non-overlap (dash allows brief tactical slip-through)
+      // 2. Solid enemy-vs-allied-Reiver separation
+      for (let ai = 0; ai < allies.length; ai++) {
+        const ally = allies[ai];
+        for (let i = 0; i < enemies.length; i++) {
+          const e = enemies[i];
+          const minD = e.radius + ally.radius + 1.5;
+          const dx = e.x - ally.x;
+          const dy = e.y - ally.y;
+          const dSq = dx * dx + dy * dy;
+          if (dSq < minD * minD) {
+            const d = Math.sqrt(dSq);
+            const nx = d > 0.001 ? dx / d : Math.cos(e.animOffset);
+            const ny = d > 0.001 ? dy / d : Math.sin(e.animOffset);
+            const overlap = minD - d;
+            e.x += nx * overlap * 0.7;
+            e.y += ny * overlap * 0.7;
+            ally.x -= nx * overlap * 0.3;
+            ally.y -= ny * overlap * 0.3;
+            this._constrainEntity(e);
+            this._constrainEntity(ally);
+          }
+        }
+      }
+
+      // 3. Solid enemy-vs-player non-overlap (dash allows brief tactical slip-through)
       if (p.dashTimer <= 0) {
         for (let i = 0; i < enemies.length; i++) {
           const e = enemies[i];
@@ -1732,6 +2087,21 @@ export class GameEngine {
           this._spawnParticles(b.x, b.y, '#a8ff33', 6, 55);
           this._spawnExplosion(b.x, b.y, 0.18, 0.75);
           s.bullets.splice(i, 1);
+          continue;
+        }
+        for (let ai = 0; ai < s.allies.length; ai++) {
+          const ally = s.allies[ai];
+          if (Math.hypot(b.x - ally.x, b.y - ally.y) <= ally.radius + 2.5) {
+            if (ally.invulnTimer <= 0) {
+              ally.hp = Math.max(0, ally.hp - Math.max(1, Math.round(b.damage * 0.75)));
+              ally.hitFlash = 0.12;
+              ally.invulnTimer = 0.35;
+            }
+            this._spawnParticles(b.x, b.y, '#a8ff33', 6, 55);
+            this._spawnExplosion(b.x, b.y, 0.18, 0.75);
+            s.bullets.splice(i, 1);
+            break;
+          }
         }
       }
     }

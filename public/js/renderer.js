@@ -426,10 +426,11 @@ export class PixelRenderer {
       ctx.restore();
     }
 
-    // 7. Depth-sorted actors: Scout, Tyranids, and Explosive Promethium Barrels
+    // 7. Depth-sorted actors: Scout, Allied Reivers, Tyranids, and Explosive Promethium Barrels
     const drawables = [
       ...state.barrels.map((b) => ({ kind: 'barrel', y: b.y, obj: b })),
       ...state.enemies.map((e) => ({ kind: 'enemy', y: e.y, obj: e })),
+      ...(state.allies || []).map((a) => ({ kind: 'ally', y: a.y, obj: a })),
       { kind: 'player', y: state.player.y, obj: state.player },
     ];
     drawables.sort((a, b) => a.y - b.y);
@@ -437,6 +438,8 @@ export class PixelRenderer {
     for (const d of drawables) {
       if (d.kind === 'player') {
         this._drawScout(ctx, d.obj, state);
+      } else if (d.kind === 'ally') {
+        this._drawAllyReiver(ctx, d.obj, state);
       } else if (d.kind === 'enemy') {
         this._drawTyranid(ctx, d.obj, state.time);
       } else {
@@ -568,6 +571,9 @@ export class PixelRenderer {
     const facing = p.lastFacing || 'down';
     const sprite = shipPlayerSheet[facing].frames[frameIdx];
     this._drawSprite(ctx, sprite, px, py, facing === 'side' && p.lastFlip);
+    if (p.rank === 'lieutenant') {
+      this._drawLieutenantStripe(ctx, px, py, facing, p.lastFlip, frameIdx);
+    }
 
     // 7. Ambient 16-bit additive ship lighting (Drop Pad glow, Armoury forge glow, Cogitator glow)
     ctx.save();
@@ -672,6 +678,23 @@ export class PixelRenderer {
     if (state.player.dashTimer > 0) {
       ctx.globalAlpha = 0.8;
       this._stampGlow(ctx, this.glows.blue, state.player.x, state.player.y);
+    }
+
+    // Summoned allied Reivers grav-drop & muzzle light
+    for (const ally of state.allies || []) {
+      if (ally.life > ally.maxLife - 0.65) {
+        ctx.globalAlpha = 0.78;
+        this._stampGlow(ctx, this.glows.blue, ally.x, ally.y);
+      }
+      if (ally.muzzleTimer > 0) {
+        ctx.globalAlpha = 0.75;
+        this._stampGlow(
+          ctx,
+          this.glows.warm,
+          ally.x + Math.cos(ally.aimAngle) * 11,
+          ally.y + Math.sin(ally.aimAngle) * 11
+        );
+      }
     }
 
     // Active fiery explosions light up the whole sector!
@@ -1001,6 +1024,9 @@ export class PixelRenderer {
 
     if (!invulnSkip) {
       this._drawSprite(ctx, sprite, px, py, facing === 'side' && flipBody);
+      if (player.rank === 'lieutenant' && player.hitFlash <= 0) {
+        this._drawLieutenantStripe(ctx, px, py, facing, flipBody, frameIdx);
+      }
     }
 
     if (!weaponBeforeBody) {
@@ -1019,6 +1045,66 @@ export class PixelRenderer {
       ctx.fillStyle = '#ffd447';
       ctx.fillRect(bx + 1, by + 1, Math.round(16 * pct), 2);
     }
+  }
+
+  _drawLieutenantStripe(ctx, px, py, facing, flip = false, frameIdx = 0) {
+    // Classic Primaris Lieutenant white-bordered crimson helmet stripe
+    const sy = py - 9 + frameIdx;
+    if (facing === 'side') {
+      const sx = flip ? px - 3 : px - 1;
+      ctx.fillStyle = '#f4f8ff';
+      ctx.fillRect(sx, sy, 4, 2);
+      ctx.fillStyle = '#ff334b';
+      ctx.fillRect(sx, sy, 4, 1);
+    } else {
+      ctx.fillStyle = '#f4f8ff';
+      ctx.fillRect(px - 2, sy, 4, 2);
+      ctx.fillStyle = '#ff334b';
+      ctx.fillRect(px - 1, sy, 2, 2);
+    }
+  }
+
+  _drawAllyReiver(ctx, ally, state) {
+    const ax = Math.round(ally.x);
+    const ay = Math.round(ally.y);
+    this._drawPixelShadow(ctx, ax, ay + 8, 12);
+
+    const octant = this._getAimOctant(ally.aimAngle);
+    const facing = ally.facing || 'down';
+    const flipBody = Boolean(ally.flip);
+    const frameIdx = ally.moving ? (Math.floor(state.time * 10) & 1) : 0;
+    const sheet = this.sprites.reiver[facing];
+    const sprite = ally.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
+
+    const extractingBlink = ally.life < 2.5 && ((Math.floor(state.time * 14) & 1) === 0);
+    const weaponBeforeBody = octant === 5 || octant === 6 || octant === 7;
+    const fakeWeaponHolder = { weapon: 'bolter', muzzleTimer: ally.muzzleTimer || 0 };
+
+    ctx.save();
+    if (extractingBlink) ctx.globalAlpha = 0.45;
+
+    if (weaponBeforeBody) {
+      this._drawWeapon(ctx, ax, ay, octant, fakeWeaponHolder);
+    }
+    this._drawSprite(ctx, sprite, ax, ay, facing === 'side' && flipBody);
+    if (!weaponBeforeBody) {
+      this._drawWeapon(ctx, ax, ay, octant, fakeWeaponHolder);
+    }
+
+    // Crisp 16-bit emerald-cobalt friendly squad marker & mini HP bar above Reiver
+    const bw = 12;
+    const bx = ax - (bw >> 1);
+    const by = ay - 14;
+    ctx.fillStyle = '#080910';
+    ctx.fillRect(bx, by, bw, 3);
+    ctx.fillStyle = '#182438';
+    ctx.fillRect(bx + 1, by + 1, bw - 2, 1);
+    ctx.fillStyle = '#3df57d';
+    ctx.fillRect(bx + 1, by + 1, Math.max(1, Math.round((bw - 2) * (ally.hp / ally.maxHp))), 1);
+    // Tiny cyan/emerald friendly chevron pip above bar
+    ctx.fillStyle = '#8cc4ff';
+    ctx.fillRect(ax - 1, by - 2, 2, 1);
+    ctx.restore();
   }
 
   _drawWeapon(ctx, px, py, octant, player) {

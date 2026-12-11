@@ -295,4 +295,19 @@ export class RetroAudio {
       this._synthVoice({ type: 'sawtooth', freq: f, duration: 0.12, gain: 0.055, cutoff: 1600, delay: idx * 0.07 });
     });
   }
+
+  summonReivers() {
+    // 16-bit grav-chute drop-in whoosh + tactical Imperium vox chime
+    this._noise(0.16, 0.08, 1200, 'highpass');
+    [329.63, 440, 659.25].forEach((f, idx) => {
+      this._synthVoice({ type: 'sawtooth', freq: f, duration: 0.13, gain: 0.06, cutoff: 2000, delay: idx * 0.065 });
+    });
+  }
+
+  promotion() {
+    // Heroic 16-bit Lieutenant promotion fanfare!
+    [293.66, 369.99, 440, 587.33, 739.99].forEach((f, idx) => {
+      this._synthVoice({ type: 'square', freq: f, duration: 0.16, gain: 0.06, cutoff: 2600, delay: idx * 0.085 });
+    });
+  }
 }

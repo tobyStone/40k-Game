@@ -233,15 +233,22 @@
         </section>
 
         <section class="overlay" id="overlay-employment" aria-labelledby="employment-heading" hidden>
-          <div class="panel panel-compact">
-            <p class="panel-kicker">GLORIA-X // ADMINISTRATUM DECK</p>
-            <h2 id="employment-heading" class="panel-title panel-title-sm">EMPLOYMENT OFFICE</h2>
-            <div class="coming-soon-box">
-              <strong class="coming-soon-tag">CONTRACT BOARD // COMING SOON</strong>
-              <p class="coming-soon-copy">
-                Mercenary bounties, Tyranid skull requisitions, and specialist strike contracts will open here in a future update.
-              </p>
+          <div class="panel panel-wide">
+            <div class="ship-modal-head">
+              <div>
+                <p class="panel-kicker">GLORIA-X // CHAPTER COMMAND DECK</p>
+                <h2 id="employment-heading" class="panel-title panel-title-sm">EMPLOYMENT OFFICE</h2>
+              </div>
+              <div class="wallet-bar">
+                <span class="wallet-chip wallet-sk">
+                  <canvas class="hud-skull-icon" data-preview="skull" width="11" height="11"></canvas>
+                  <strong id="employment-skulls">0</strong>
+                </span>
+              </div>
             </div>
+
+            <div id="employment-body"></div>
+
             <div class="button-row">
               <button id="btn-employment-close" class="secondary-btn" type="button">EXIT OFFICE [E]</button>
             </div>
@@ -305,6 +312,15 @@
             <small id="slot-grenade-count">x3</small>
           </div>
         </button>
+
+        <button class="weapon-slot weapon-slot-summon" id="btn-summon" type="button" title="Lieutenant Ability: Summon 2 Reivers (F)" hidden>
+          <span class="slot-key">F</span>
+          <canvas class="weapon-icon weapon-icon-sq" data-preview="reiver" width="20" height="20"></canvas>
+          <div class="slot-meta">
+            <strong>REIVERS</strong>
+            <small id="slot-summon-status">RDY</small>
+          </div>
+        </button>
       </div>
 
       <div class="controls-legend">
@@ -312,6 +328,7 @@
         <span><kbd>E</kbd> INTERACT</span>
         <span><kbd>LMB</kbd> FIRE</span>
         <span><kbd>RMB</kbd>/<kbd>G</kbd> FRAG</span>
+        <span id="legend-summon" hidden><kbd>F</kbd> REIVERS</span>
         <span><kbd>1-5</kbd>/<kbd>Q</kbd> WEAPON</span>
         <span><kbd>SPACE</kbd> DASH</span>
       </div>
