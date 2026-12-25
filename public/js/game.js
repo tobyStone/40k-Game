@@ -2527,10 +2527,16 @@ export class GameEngine {
     this.audio.xenosDie();
 
     const isTacticus = s.player.armour === 'tacticus';
+    const isNecron =
+      e.kind === 'scarab' ||
+      e.kind === 'necron_warrior' ||
+      e.kind === 'flayed_one' ||
+      e.kind === 'immortal' ||
+      e.kind === 'overlord';
 
-    // 40% base chance to drop a physical Tyranid Skull (55% when wearing Tacticus Armour!)
+    // Only Tyranids drop physical Tyranid Skulls (40% base, 55% with Tacticus Armour); Necrons phase out cleanly!
     const skullChance = isTacticus ? 0.55 : 0.40;
-    const droppedSkull = Math.random() < skullChance;
+    const droppedSkull = !isNecron && Math.random() < skullChance;
     if (droppedSkull) {
       const sx = clamp(e.x + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_W - WALL_PAD - 8);
       const sy = clamp(e.y + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_H - WALL_PAD - 8);
