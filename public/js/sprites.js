@@ -74,7 +74,12 @@ export const PALETTE = {
 
 function makeOffscreen(width, height) {
   if (typeof OffscreenCanvas !== 'undefined') {
-    return new OffscreenCanvas(width, height);
+    try {
+      const oc = new OffscreenCanvas(width, height);
+      if (oc.getContext('2d')) return oc;
+    } catch {
+      // Fallback to HTMLCanvasElement
+    }
   }
   const canvas = document.createElement('canvas');
   canvas.width = width;

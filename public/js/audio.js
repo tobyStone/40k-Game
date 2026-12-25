@@ -8,17 +8,31 @@ export class RetroAudio {
     this.bgmTimer = null;
     this.bgmStep = 0;
     this.noiseBuffer = null;
+    this._sfxTimestamps = {};
+  }
+
+  _allowSfx(key, minGapSec = 0.03) {
+    if (this.muted || !this.ctx) return false;
+    const now = this.ctx.currentTime;
+    const last = this._sfxTimestamps[key] || -1;
+    if (now - last < minGapSec) return false;
+    this._sfxTimestamps[key] = now;
+    return true;
   }
 
   unlock() {
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      this.ctx = new AudioCtx();
-      this.noiseBuffer = this._createNoiseBuffer();
-    }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+    try {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+        this.noiseBuffer = this._createNoiseBuffer();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    } catch {
+      // Ignore Web Audio initialization issues
     }
   }
 
@@ -144,62 +158,78 @@ export class RetroAudio {
 
   _synthVoice({ type = 'sawtooth', freq, duration, gain = 0.05, cutoff = 1800, detune = 0, delay = 0 }) {
     if (this.muted || !this.ctx) return;
-    const now = this.ctx.currentTime + delay;
-    const osc = this.ctx.createOscillator();
-    const filter = this.ctx.createBiquadFilter();
-    const amp = this.ctx.createGain();
+    try {
+      const now = this.ctx.currentTime + Math.max(0, delay);
+      const dur = Math.max(0.015, duration);
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const amp = this.ctx.createGain();
 
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    if (detune) osc.detune.setValueAtTime(detune, now);
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(24, freq), now);
+      if (detune) osc.detune.setValueAtTime(detune, now);
 
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(cutoff, now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(160, cutoff * 0.35), now + duration);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(Math.max(80, cutoff), now);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(160, cutoff * 0.35), now + dur);
 
-    amp.gain.setValueAtTime(gain, now);
-    amp.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      amp.gain.setValueAtTime(Math.max(0.002, gain), now);
+      amp.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
-    osc.connect(filter).connect(amp).connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.01);
+      osc.connect(filter).connect(amp).connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.01);
+    } catch {
+      // Ignore transient Web Audio scheduling errors
+    }
   }
 
   _toneDrop(type, fStart, fEnd, duration, gain = 0.08, delay = 0) {
     if (this.muted || !this.ctx) return;
-    const now = this.ctx.currentTime + delay;
-    const osc = this.ctx.createOscillator();
-    const amp = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(fStart, now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(24, fEnd), now + duration);
-    amp.gain.setValueAtTime(gain, now);
-    amp.gain.exponentialRampToValueAtTime(0.001, now + duration);
-    osc.connect(amp).connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.01);
+    try {
+      const now = this.ctx.currentTime + Math.max(0, delay);
+      const dur = Math.max(0.015, duration);
+      const osc = this.ctx.createOscillator();
+      const amp = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(24, fStart), now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(24, fEnd), now + dur);
+      amp.gain.setValueAtTime(Math.max(0.002, gain), now);
+      amp.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(amp).connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.01);
+    } catch {
+      // Ignore transient Web Audio scheduling errors
+    }
   }
 
   _noise(duration, gain = 0.08, filterFreq = 1600, filterType = 'bandpass', delay = 0) {
     if (this.muted || !this.ctx || !this.noiseBuffer) return;
-    const now = this.ctx.currentTime + delay;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
+    try {
+      const now = this.ctx.currentTime + Math.max(0, delay);
+      const dur = Math.max(0.015, duration);
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
 
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.setValueAtTime(filterFreq, now);
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(Math.max(80, filterFreq), now);
 
-    const amp = this.ctx.createGain();
-    amp.gain.setValueAtTime(gain, now);
-    amp.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      const amp = this.ctx.createGain();
+      amp.gain.setValueAtTime(Math.max(0.002, gain), now);
+      amp.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
-    src.connect(filter).connect(amp).connect(this.ctx.destination);
-    src.start(now);
-    src.stop(now + duration);
+      src.connect(filter).connect(amp).connect(this.ctx.destination);
+      src.start(now);
+      src.stop(now + dur);
+    } catch {
+      // Ignore transient Web Audio scheduling errors
+    }
   }
 
   bolter() {
+    if (!this._allowSfx('bolter', 0.04)) return;
     this._toneDrop('sawtooth', 240, 56, 0.085, 0.075);
     this._toneDrop('square', 140, 48, 0.07, 0.045);
     this._noise(0.06, 0.08, 1750, 'bandpass');
@@ -244,6 +274,7 @@ export class RetroAudio {
   }
 
   explosion() {
+    if (!this._allowSfx('explosion', 0.06)) return;
     this._toneDrop('sawtooth', 120, 26, 0.36, 0.14);
     this._toneDrop('sine', 95, 24, 0.38, 0.13);
     this._noise(0.36, 0.14, 520, 'lowpass');
@@ -261,10 +292,12 @@ export class RetroAudio {
   }
 
   xenosHit() {
+    if (!this._allowSfx('xenosHit', 0.035)) return;
     this._toneDrop('square', 360, 130, 0.055, 0.05);
   }
 
   xenosDie() {
+    if (!this._allowSfx('xenosDie', 0.04)) return;
     this._toneDrop('sawtooth', 540, 88, 0.16, 0.07);
     this._noise(0.1, 0.06, 950, 'lowpass');
   }

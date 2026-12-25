@@ -1369,9 +1369,9 @@ export class GameEngine {
       }
     }
 
-    // Strike Promethium barrels inside melee arc
-    for (let bi = s.barrels.length - 1; bi >= 0; bi--) {
-      const barrel = s.barrels[bi];
+    // Strike Promethium barrels inside melee arc (iterate snapshot since detonation chain-reacts barrels!)
+    for (const barrel of [...s.barrels]) {
+      if (!s.barrels.includes(barrel)) continue;
       const dx = barrel.x - p.x;
       const dy = barrel.y - p.y;
       if (Math.hypot(dx, dy) <= def.range + barrel.radius) {
@@ -1379,7 +1379,7 @@ export class GameEngine {
         if (diff <= def.arcHalfAngle) {
           barrel.hp -= dmg;
           barrel.hitFlash = 0.08;
-          if (barrel.hp <= 0) this._detonateBarrel(bi);
+          if (barrel.hp <= 0) this._detonateBarrel(barrel);
         }
       }
     }
@@ -1481,9 +1481,9 @@ export class GameEngine {
       }
     }
 
-    // Also ignite Promethium barrels inside the torrent!
-    for (let bi = s.barrels.length - 1; bi >= 0; bi--) {
-      const barrel = s.barrels[bi];
+    // Also ignite Promethium barrels inside the torrent (iterate snapshot to safely support chain blasts!)
+    for (const barrel of [...s.barrels]) {
+      if (!s.barrels.includes(barrel)) continue;
       const dx = barrel.x - tx;
       const dy = barrel.y - ty;
       const forward = dx * cos + dy * sin;
@@ -1497,7 +1497,7 @@ export class GameEngine {
         barrel.hp -= def.damagePerFrame;
         if ((p.flamerFrameCount % 3) === 0) barrel.hitFlash = 0.05;
         if (barrel.hp <= 0) {
-          this._detonateBarrel(bi);
+          this._detonateBarrel(barrel);
         }
       }
     }
@@ -2417,10 +2417,15 @@ export class GameEngine {
     }
   }
 
-  _detonateBarrel(index) {
-    const barrel = this.state.barrels[index];
+  _detonateBarrel(barrelOrIndex) {
+    const barrels = this.state.barrels;
+    const index = typeof barrelOrIndex === 'number'
+      ? barrelOrIndex
+      : barrels.indexOf(barrelOrIndex);
+    if (index < 0 || index >= barrels.length) return;
+    const barrel = barrels[index];
     if (!barrel) return;
-    this.state.barrels.splice(index, 1);
+    barrels.splice(index, 1);
     this._detonateAoE(barrel.x, barrel.y, 64, 120, 'BOOM!');
   }
 
@@ -2436,9 +2441,10 @@ export class GameEngine {
     this._spawnPopup(x, y - 14, label, '#ffd447');
     s.shake = Math.max(s.shake, 5.5);
 
-    // Damage all Tyranids inside blast radius
+    // Damage all enemies inside blast radius
     for (let j = s.enemies.length - 1; j >= 0; j--) {
       const e = s.enemies[j];
+      if (!e) continue;
       const d = Math.hypot(e.x - x, e.y - y);
       if (d <= radius + e.radius) {
         const falloff = 1 - (d / (radius + e.radius)) * 0.45;
@@ -2453,11 +2459,11 @@ export class GameEngine {
       }
     }
 
-    // Chain-reaction nearby Promethium barrels!
-    for (let bi = s.barrels.length - 1; bi >= 0; bi--) {
-      const b = s.barrels[bi];
+    // Chain-reaction nearby Promethium barrels safely (snapshot prevents mutation-index crashes!)
+    for (const b of [...s.barrels]) {
+      if (!s.barrels.includes(b)) continue;
       if (Math.hypot(b.x - x, b.y - y) <= radius + 8) {
-        this._detonateBarrel(bi);
+        this._detonateBarrel(b);
       }
     }
   }
@@ -2465,6 +2471,7 @@ export class GameEngine {
   _killEnemy(index) {
     const s = this.state;
     const e = s.enemies[index];
+    if (!e) return;
 
     // Iconic Necron Reanimation Protocols (20% chance for Necron Warriors & Immortals to reassemble once!)
     if (e.canReanimate && !e.reanimated && Math.random() < 0.20) {
@@ -2689,15 +2696,24 @@ export class GameEngine {
   }
 
   _spawnExplosion(x, y, duration = 0.25, scale = 1.0) {
+    if (this.state.explosions.length > 80) {
+      this.state.explosions.shift();
+    }
     this.state.explosions.push({ x, y, life: duration, maxLife: duration, scale });
   }
 
   _spawnPopup(x, y, text, color = '#f4f8ff') {
+    if (this.state.popups.length > 60) {
+      this.state.popups.shift();
+    }
     this.state.popups.push({ x, y, text, color, life: 0.72 });
   }
 
   _spawnParticles(x, y, color, count, speed) {
     for (let i = 0; i < count; i++) {
+      if (this.state.particles.length > 420) {
+        this.state.particles.shift();
+      }
       const ang = Math.random() * Math.PI * 2;
       const spd = speed * (0.35 + Math.random() * 0.75);
       this.state.particles.push({

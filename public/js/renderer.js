@@ -58,7 +58,12 @@ const PIXEL_FONT = {
 
 function makeLayer(width, height) {
   if (typeof OffscreenCanvas !== 'undefined') {
-    return new OffscreenCanvas(width, height);
+    try {
+      const oc = new OffscreenCanvas(width, height);
+      if (oc.getContext('2d')) return oc;
+    } catch {
+      // Fallback to HTMLCanvasElement
+    }
   }
   const c = document.createElement('canvas');
   c.width = width;
@@ -471,7 +476,8 @@ export class PixelRenderer {
     // 6. Combat dash 16-bit cyan afterimage ghosts
     const playerSheet = this._getPlayerSheet(state.player.armour);
     for (const ghost of state.dashGhosts) {
-      const sprite = playerSheet[ghost.facing].flash[0];
+      const ghostSheet = playerSheet[ghost.facing] || playerSheet.side;
+      const sprite = ghostSheet.flash[0];
       ctx.save();
       ctx.globalAlpha = ghost.alpha * 0.4;
       this._drawSprite(ctx, sprite, ghost.x, ghost.y, ghost.flip);
@@ -607,7 +613,8 @@ export class PixelRenderer {
     // 5. Dash ghosts inside ship
     const shipPlayerSheet = this._getPlayerSheet(state.player.armour);
     for (const ghost of state.dashGhosts) {
-      const sprite = shipPlayerSheet[ghost.facing].flash[0];
+      const ghostSheet = shipPlayerSheet[ghost.facing] || shipPlayerSheet.side;
+      const sprite = ghostSheet.flash[0];
       ctx.save();
       ctx.globalAlpha = ghost.alpha * 0.4;
       this._drawSprite(ctx, sprite, ghost.x, ghost.y, ghost.flip);
@@ -1080,6 +1087,7 @@ export class PixelRenderer {
   }
 
   _getAimOctant(angle) {
+    if (!Number.isFinite(angle)) return 0;
     return ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
   }
 
@@ -1217,7 +1225,7 @@ export class PixelRenderer {
       { key: 'n', flip: false, ox: 0, oy: -(7 + reach), mx: 0, my: -(13 + reach), rx: 0, ry: 2 },
       { key: 'ne', flip: false, ox: 5 + reach, oy: -(4 + reach), mx: 10 + reach, my: -(9 + reach), rx: -1, ry: 1 },
     ];
-    const cfg = configs[octant];
+    const cfg = configs[octant] || configs[0];
     const wx = px + cfg.ox + (firing ? cfg.rx : 0);
     const wy = py + cfg.oy + (firing ? cfg.ry : 0);
 
@@ -1232,6 +1240,7 @@ export class PixelRenderer {
     const px = Math.round(enemy.x);
     const py = Math.round(enemy.y);
     const sheet = this.sprites[enemy.kind];
+    if (!sheet) return;
     const frameIdx = Math.floor(time * enemy.animSpeed + enemy.animOffset) & 1;
     const sprite = enemy.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
 

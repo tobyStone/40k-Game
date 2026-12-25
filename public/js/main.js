@@ -244,6 +244,7 @@ function updateHud(state) {
   for (const btn of weaponSlotButtons) {
     const id = btn.dataset.weapon;
     const slot = p.arsenal[id];
+    if (!slot) continue;
     btn.classList.toggle('is-active', p.weapon === id);
     btn.classList.toggle('is-empty', slot.mag === 0 && slot.reserve === 0);
   }
@@ -940,12 +941,16 @@ buttons.mute.addEventListener('click', () => {
 let lastTime = performance.now();
 
 function frame(now) {
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  requestAnimationFrame(frame);
+  const dt = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
   lastTime = now;
 
-  engine.update(dt);
-  renderer.render(engine.state);
-  requestAnimationFrame(frame);
+  try {
+    engine.update(dt);
+    renderer.render(engine.state);
+  } catch (err) {
+    console.error('Frame error recovered:', err);
+  }
 }
 
 requestAnimationFrame(frame);
