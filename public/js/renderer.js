@@ -121,14 +121,15 @@ export class PixelRenderer {
     };
   }
 
-  bakeArena(obstacles) {
+  bakeArena(obstacles, missionId = 'tyranid_outbreach') {
     const ctx = this.floorLayer.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     this.grateCoords = [];
 
+    const isNecron = missionId === 'necron_incursion';
     const cols = WORLD_W / TILE_SIZE;
     const rows = WORLD_H / TILE_SIZE;
-    const { floorA, floorB, grate, wallTop, wallBottom, wallSide, crate } = this.sprites.tiles;
+    const { floorA, floorB, grate, wallTop, wallBottom, wallSide, crate, pylon } = this.sprites.tiles;
 
     // 1. Lay 24x24 16-bit beveled tiles across the 16x9 battlefield
     for (let r = 0; r < rows; r++) {
@@ -156,42 +157,89 @@ export class PixelRenderer {
       }
     }
 
+    // Necron Tomb Vault blackstone-emerald atmosphere & glowing circuit veins!
+    if (isNecron) {
+      ctx.fillStyle = 'rgba(6, 20, 14, 0.44)';
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      ctx.fillStyle = 'rgba(22, 122, 66, 0.45)';
+      for (let x = WALL_PAD + TILE_SIZE; x < WORLD_W - WALL_PAD; x += TILE_SIZE * 2) {
+        ctx.fillRect(x, WALL_PAD + 2, 1, WORLD_H - WALL_PAD * 2 - 4);
+      }
+      for (let y = WALL_PAD + TILE_SIZE; y < WORLD_H - WALL_PAD; y += TILE_SIZE * 2) {
+        ctx.fillRect(WALL_PAD + 2, y, WORLD_W - WALL_PAD * 2 - 4, 1);
+      }
+      ctx.fillStyle = '#3df57d';
+      for (let x = WALL_PAD + TILE_SIZE; x < WORLD_W - WALL_PAD; x += TILE_SIZE * 2) {
+        for (let y = WALL_PAD + TILE_SIZE; y < WORLD_H - WALL_PAD; y += TILE_SIZE * 2) {
+          ctx.fillRect(x - 1, y - 1, 3, 3);
+        }
+      }
+    }
+
     // 2. Crisp dark recess edge framing the interior deck
-    ctx.fillStyle = '#080910';
+    ctx.fillStyle = isNecron ? '#167a42' : '#080910';
     ctx.fillRect(WALL_PAD, WALL_PAD, WORLD_W - WALL_PAD * 2, 1);
     ctx.fillRect(WALL_PAD, WORLD_H - WALL_PAD - 1, WORLD_W - WALL_PAD * 2, 1);
     ctx.fillRect(WALL_PAD, WALL_PAD, 1, WORLD_H - WALL_PAD * 2);
     ctx.fillRect(WORLD_W - WALL_PAD - 1, WALL_PAD, 1, WORLD_H - WALL_PAD * 2);
 
-    // 3. Central 16-bit Imperial Aquila drop-pad emblem
+    // 3. Central 16-bit Floor Emblem (Necron Tomb Ankh vs Imperial Aquila)
     const cx = WORLD_W >> 1;
     const cy = WORLD_H >> 1;
-    ctx.fillStyle = '#3a4b66';
-    // Outer beveled brackets
-    ctx.fillRect(cx - 26, cy - 20, 9, 2);
-    ctx.fillRect(cx - 26, cy - 20, 2, 9);
-    ctx.fillRect(cx + 17, cy - 20, 9, 2);
-    ctx.fillRect(cx + 24, cy - 20, 2, 9);
-    ctx.fillRect(cx - 26, cy + 18, 9, 2);
-    ctx.fillRect(cx - 26, cy + 11, 2, 9);
-    ctx.fillRect(cx + 17, cy + 18, 9, 2);
-    ctx.fillRect(cx + 24, cy + 11, 2, 9);
-    // Tarnished brass Imperial wings
-    ctx.fillStyle = '#5e4319';
-    ctx.fillRect(cx - 12, cy - 3, 24, 2);
-    ctx.fillRect(cx - 10, cy - 1, 20, 2);
-    ctx.fillRect(cx - 7, cy + 1, 14, 2);
-    ctx.fillRect(cx - 2, cy - 6, 4, 12);
-    ctx.fillStyle = '#8f6928';
-    ctx.fillRect(cx - 11, cy - 3, 22, 1);
-    ctx.fillRect(cx - 1, cy - 5, 2, 10);
+    if (isNecron) {
+      // Necron Dynasty Octagonal Blackstone Seal & Glowing Emerald Ankh
+      ctx.fillStyle = '#167a42';
+      ctx.fillRect(cx - 26, cy - 20, 9, 2);
+      ctx.fillRect(cx - 26, cy - 20, 2, 9);
+      ctx.fillRect(cx + 17, cy - 20, 9, 2);
+      ctx.fillRect(cx + 24, cy - 20, 2, 9);
+      ctx.fillRect(cx - 26, cy + 18, 9, 2);
+      ctx.fillRect(cx - 26, cy + 11, 2, 9);
+      ctx.fillRect(cx + 17, cy + 18, 9, 2);
+      ctx.fillRect(cx + 24, cy + 11, 2, 9);
+      // Ankh loop & crossbar
+      ctx.fillStyle = '#0d3b22';
+      ctx.fillRect(cx - 6, cy - 11, 12, 10);
+      ctx.fillRect(cx - 10, cy - 1, 20, 3);
+      ctx.fillRect(cx - 3, cy + 2, 6, 10);
+      ctx.fillStyle = '#3df57d';
+      ctx.fillRect(cx - 5, cy - 10, 10, 2);
+      ctx.fillRect(cx - 5, cy - 10, 2, 8);
+      ctx.fillRect(cx + 3, cy - 10, 2, 8);
+      ctx.fillRect(cx - 9, cy, 18, 1);
+      ctx.fillRect(cx - 1, cy - 2, 2, 13);
+      ctx.fillStyle = '#b8ffd2';
+      ctx.fillRect(cx - 1, cy - 6, 2, 2);
+    } else {
+      ctx.fillStyle = '#3a4b66';
+      // Outer beveled brackets
+      ctx.fillRect(cx - 26, cy - 20, 9, 2);
+      ctx.fillRect(cx - 26, cy - 20, 2, 9);
+      ctx.fillRect(cx + 17, cy - 20, 9, 2);
+      ctx.fillRect(cx + 24, cy - 20, 2, 9);
+      ctx.fillRect(cx - 26, cy + 18, 9, 2);
+      ctx.fillRect(cx - 26, cy + 11, 2, 9);
+      ctx.fillRect(cx + 17, cy + 18, 9, 2);
+      ctx.fillRect(cx + 24, cy + 11, 2, 9);
+      // Tarnished brass Imperial wings
+      ctx.fillStyle = '#5e4319';
+      ctx.fillRect(cx - 12, cy - 3, 24, 2);
+      ctx.fillRect(cx - 10, cy - 1, 20, 2);
+      ctx.fillRect(cx - 7, cy + 1, 14, 2);
+      ctx.fillRect(cx - 2, cy - 6, 4, 12);
+      ctx.fillStyle = '#8f6928';
+      ctx.fillRect(cx - 11, cy - 3, 22, 1);
+      ctx.fillRect(cx - 1, cy - 5, 2, 10);
+    }
 
-    // 4. 32x22 Armored Munitorum cover crates with crisp 16-bit drop shadows
+    // 4. 32x22 Cover Blocks (Necron Blackstone Pylons vs Armored Munitorum Crates)
+    const coverSprite = isNecron ? pylon : crate;
     for (const obs of obstacles) {
       ctx.fillStyle = '#080910';
       ctx.fillRect(obs.x + 3, obs.y + obs.h, obs.w - 1, 3);
       ctx.fillRect(obs.x + obs.w, obs.y + 3, 3, obs.h);
-      ctx.drawImage(crate, obs.x, obs.y);
+      ctx.drawImage(coverSprite, obs.x, obs.y);
     }
 
     this.clearDecals();
@@ -367,24 +415,28 @@ export class PixelRenderer {
     ctx.drawImage(this.floorLayer, 0, 0);
     ctx.drawImage(this.decalLayer, 0, 0);
 
-    // 2. Top bulkhead animated breach alarm beacons
+    // 2. Top bulkhead animated breach alarm beacons (Gauss Emerald on Necron Incursion!)
+    const isNecronMission = state.missionId === 'necron_incursion';
     const alarmOn = state.spawnQueue.length > 0 && ((Math.floor(state.time * 6) & 1) === 0);
     const beaconXs = [36, 192, 348];
     for (const bx of beaconXs) {
       ctx.fillStyle = '#080910';
       ctx.fillRect(bx - 4, 6, 8, 5);
-      ctx.fillStyle = alarmOn ? '#ff334b' : '#4a1520';
+      ctx.fillStyle = alarmOn
+        ? (isNecronMission ? '#3df57d' : '#ff334b')
+        : (isNecronMission ? '#103b24' : '#4a1520');
       ctx.fillRect(bx - 3, 7, 6, 3);
       if (alarmOn) {
-        ctx.fillStyle = '#fff4a3';
+        ctx.fillStyle = isNecronMission ? '#b8ffd2' : '#fff4a3';
         ctx.fillRect(bx - 1, 7, 2, 2);
       }
     }
 
-    // 3. Animated 24x24 Tyranid bio-breach pits
+    // 3. Animated 24x24 Spawn Portals (Necron Eternity Gates vs Tyranid Bio-Breach Pits)
+    const portalSet = isNecronMission ? this.sprites.tiles.tombPortal : this.sprites.tiles.vent;
     for (const vent of state.spawnVents) {
       const pulsing = vent.pulse > 0 && ((Math.floor(state.time * 12) & 1) === 0);
-      const sprite = this.sprites.tiles.vent[pulsing ? 1 : 0];
+      const sprite = portalSet[pulsing ? 1 : 0];
       ctx.drawImage(sprite, Math.round(vent.x - 12), Math.round(vent.y - 12));
     }
 
@@ -644,24 +696,30 @@ export class PixelRenderer {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Subtle pulsing forge-grate warm underglow
+    const isNecronMission = state.missionId === 'necron_incursion';
+
+    // Subtle pulsing forge-grate warm underglow (or Gauss emerald tomb glow on Necron Incursion)
     const gratePulse = 0.42 + Math.sin(state.time * 3.2) * 0.14;
     ctx.globalAlpha = gratePulse;
+    const grateGlow = isNecronMission ? this.glows.green : this.glows.warm;
     for (const g of this.grateCoords) {
-      this._stampGlow(ctx, this.glows.warm, g.x, g.y);
+      this._stampGlow(ctx, grateGlow, g.x, g.y);
     }
 
-    // Bio-breach vent eerie glow
+    // Bio-breach vent / Necron Eternity Gate eerie glow
     for (const v of state.spawnVents) {
-      ctx.globalAlpha = v.pulse > 0 ? 0.95 : 0.35;
-      this._stampGlow(ctx, v.pulse > 0 ? this.glows.purple : this.glows.green, v.x, v.y);
+      ctx.globalAlpha = v.pulse > 0 ? 0.95 : (isNecronMission ? 0.5 : 0.35);
+      const portalGlow = isNecronMission
+        ? this.glows.green
+        : (v.pulse > 0 ? this.glows.purple : this.glows.green);
+      this._stampGlow(ctx, portalGlow, v.x, v.y);
     }
 
     // Top wall breach sirens
     if (alarmOn) {
       ctx.globalAlpha = 0.7;
       for (const bx of beaconXs) {
-        this._stampGlow(ctx, this.glows.red, bx, 14);
+        this._stampGlow(ctx, isNecronMission ? this.glows.green : this.glows.red, bx, 14);
       }
     }
 
@@ -718,12 +776,14 @@ export class PixelRenderer {
       this._stampGlow(ctx, this.glows.blast, ft.x + cos * 34, ft.y + sin * 34);
     }
 
-    // Glowing enemy bio-projectiles (green acid & crimson Barbgaunt artillery shells)
+    // Glowing enemy projectiles (acid, crimson Barbgaunt shells, emerald Necron Gauss beams & orbs)
     for (let i = 0; i < state.bullets.length; i++) {
       const b = state.bullets[i];
       if (!b.fromPlayer) {
         const isBarb = b.kind === 'barb';
-        ctx.globalAlpha = isBarb ? 0.8 : 0.5;
+        const isGaussOrb = b.kind === 'gauss_orb';
+        const isGauss = b.kind === 'gauss';
+        ctx.globalAlpha = isBarb || isGaussOrb ? 0.82 : isGauss ? 0.65 : 0.5;
         this._stampGlow(ctx, isBarb ? this.glows.red : this.glows.green, b.x, b.y);
       }
     }
@@ -889,6 +949,29 @@ export class PixelRenderer {
         ctx.fillRect(tx - 1, ty - 1, 3, 3);
         const frame = this.sprites.barb[Math.floor(time * 14) & 1];
         ctx.drawImage(frame, bx - 4, by - 4);
+        return;
+      }
+      if (b.kind === 'gauss_orb') {
+        // Crackling Necron Overlord Gauss/Tachyon Energy Orb
+        const tx = Math.round(b.x - b.vx * 0.028);
+        const ty = Math.round(b.y - b.vy * 0.028);
+        ctx.fillStyle = '#167a42';
+        ctx.fillRect(tx - 1, ty - 1, 3, 3);
+        const frame = this.sprites.gaussOrb[Math.floor(time * 14) & 1];
+        ctx.drawImage(frame, bx - 4, by - 4);
+        return;
+      }
+      if (b.kind === 'gauss') {
+        // Crisp blazing emerald Necron Gauss Flayer / Blaster beam bolt!
+        const len = Math.hypot(b.vx, b.vy) || 1;
+        const ux = b.vx / len;
+        const uy = b.vy / len;
+        for (let t = 0; t <= 8; t += 2) {
+          const px = Math.round(b.x - ux * t);
+          const py = Math.round(b.y - uy * t);
+          ctx.fillStyle = t < 2 ? '#f4f8ff' : t < 6 ? '#3df57d' : '#167a42';
+          ctx.fillRect(px - 1, py - 1, t < 4 ? 3 : 2, t < 4 ? 3 : 2);
+        }
         return;
       }
       const frame = this.sprites.acid[Math.floor(time * 12) & 1];
@@ -1153,24 +1236,37 @@ export class PixelRenderer {
     const sprite = enemy.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
 
     const isWarrior = enemy.kind === 'warrior';
+    const isOverlord = enemy.kind === 'overlord';
+    const isBoss = isWarrior || isOverlord;
     const isBarb = enemy.kind === 'barbgaunt';
+    const isImmortal = enemy.kind === 'immortal';
+    const isElite = isBarb || isImmortal;
     const isStealer = enemy.kind === 'genestealer';
-    const shadowW = isWarrior ? 18 : isBarb ? 16 : isStealer ? 12 : 11;
-    const shadowY = isWarrior ? 10 : isBarb ? 8 : isStealer ? 8 : 7;
+    const isFlayed = enemy.kind === 'flayed_one';
+    const isFlanker = isStealer || isFlayed;
+    const shadowW = isBoss ? 18 : isElite ? 16 : isFlanker ? 12 : 11;
+    const shadowY = isBoss ? 10 : isElite ? 8 : isFlanker ? 8 : 7;
 
     this._drawPixelShadow(ctx, px, py + shadowY, shadowW);
     this._drawSprite(ctx, sprite, px, py, enemy.facingLeft);
 
-    // 16-bit segmented health bar above damaged heavy enemies (Warriors, Barbgaunts & Genestealers)
-    if (enemy.hp < enemy.maxHp && (isWarrior || isBarb || isStealer)) {
-      const w = isWarrior ? 22 : isBarb ? 18 : 14;
+    // 16-bit segmented health bar above damaged heavy enemies (Bosses, Elites & Flankers)
+    if (enemy.hp < enemy.maxHp && (isBoss || isElite || isFlanker)) {
+      const w = isBoss ? 22 : isElite ? 18 : 14;
       const bx = px - (w >> 1);
-      const by = py - (isWarrior ? 17 : isBarb ? 14 : 13);
-      ctx.fillStyle = isWarrior && enemy.maxHp > 260 ? '#ffd447' : '#080910';
+      const by = py - (isBoss ? 17 : isElite ? 14 : 13);
+      const goldTrim = isOverlord || (isWarrior && enemy.maxHp > 260);
+      ctx.fillStyle = goldTrim ? '#ffd447' : '#080910';
       ctx.fillRect(bx, by, w, 4);
-      ctx.fillStyle = '#3b1120';
+      ctx.fillStyle = '#182030';
       ctx.fillRect(bx + 1, by + 1, w - 2, 2);
-      ctx.fillStyle = isWarrior ? '#ff475c' : isBarb ? '#ff511c' : '#6284f0';
+      ctx.fillStyle = isOverlord || isImmortal
+        ? '#3df57d'
+        : isWarrior || isFlayed
+          ? '#ff475c'
+          : isBarb
+            ? '#ff511c'
+            : '#6284f0';
       ctx.fillRect(bx + 1, by + 1, Math.max(1, Math.round((w - 2) * (enemy.hp / enemy.maxHp))), 2);
     }
   }

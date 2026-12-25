@@ -7,7 +7,7 @@ import {
   ARMOURY_WEAPONS,
   ARMOURY_ARMOURS,
   CAPTAIN_QUEST,
-  FINAL_TYRANID_WAVE,
+  MISSION_DEFS,
 } from './game.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -40,12 +40,15 @@ const hud = {
   finalSkulls: document.getElementById('final-skulls'),
   finalScore: document.getElementById('final-score'),
   finalBest: document.getElementById('final-best'),
+  victoryKicker: document.getElementById('victory-kicker'),
+  victoryHeading: document.getElementById('victory-heading'),
   victoryWave: document.getElementById('victory-wave'),
   victoryKills: document.getElementById('victory-kills'),
   victoryCredits: document.getElementById('victory-credits'),
   victorySkulls: document.getElementById('victory-skulls'),
   victoryScore: document.getElementById('victory-score'),
   victoryBest: document.getElementById('victory-best'),
+  missionList: document.getElementById('mission-list'),
   armouryCredits: document.getElementById('armoury-credits'),
   armourySkulls: document.getElementById('armoury-skulls'),
   armouryList: document.getElementById('armoury-list'),
@@ -67,6 +70,7 @@ const hud = {
 
 const overlays = {
   title: document.getElementById('overlay-title'),
+  missions: document.getElementById('overlay-missions'),
   pause: document.getElementById('overlay-pause'),
   gameover: document.getElementById('overlay-gameover'),
   victory: document.getElementById('overlay-victory'),
@@ -75,8 +79,12 @@ const overlays = {
 };
 
 const buttons = {
-  start: document.getElementById('btn-start'),
+  missions: document.getElementById('btn-missions'),
+  missionsBack: document.getElementById('btn-missions-back'),
+  missionsDeath: document.getElementById('btn-missions-death'),
+  missionsVictory: document.getElementById('btn-missions-victory'),
   gloriaTitle: document.getElementById('btn-gloria-title'),
+  gloriaMissions: document.getElementById('btn-gloria-missions'),
   gloriaDeath: document.getElementById('btn-gloria-death'),
   victoryRestart: document.getElementById('btn-victory-restart'),
   gloriaVictory: document.getElementById('btn-gloria-victory'),
@@ -110,6 +118,11 @@ function renderHtmlSpritePreviews() {
     genestealer: renderer.sprites.genestealer.frames[0],
     warrior: renderer.sprites.warrior.frames[0],
     barbgaunt: renderer.sprites.barbgaunt.frames[0],
+    scarab: renderer.sprites.scarab.frames[0],
+    necron_warrior: renderer.sprites.necron_warrior.frames[0],
+    flayed_one: renderer.sprites.flayed_one.frames[0],
+    immortal: renderer.sprites.immortal.frames[0],
+    overlord: renderer.sprites.overlord.frames[0],
     bolter: renderer.sprites.weapons.bolter.e,
     shotgun: renderer.sprites.weapons.shotgun.e,
     sniper: renderer.sprites.weapons.sniper.e,
@@ -236,7 +249,8 @@ function updateHud(state) {
   }
 
   const remaining = state.enemies.length + state.spawnQueue.length;
-  hud.waveValue.textContent = `${padNumber(state.wave, 2)}/${padNumber(FINAL_TYRANID_WAVE, 2)}`;
+  const missionWaves = engine.getMissionDef(state.missionId).waves;
+  hud.waveValue.textContent = `${padNumber(state.wave, 2)}/${padNumber(missionWaves, 2)}`;
   hud.remainingValue.textContent = padNumber(remaining, 2);
   hud.creditsValue.textContent = String(state.credits);
   hud.skullsValue.textContent = String(state.skulls);
@@ -244,14 +258,27 @@ function updateHud(state) {
   hud.bestValue.textContent = padNumber(state.bestScore, 5);
 }
 
-function showWaveBanner(waveNum) {
-  const subtitle = waveNum === 1
-    ? 'HORMAGAUNT SWARM'
-    : waveNum === 2
-      ? 'GENESTEALERS & TERMAGANTS'
-      : waveNum === FINAL_TYRANID_WAVE
-        ? 'FINAL TYRANID ASSAULT - BARBGAUNTS!'
-        : 'SYNAPSE WARRIOR BREACH';
+function showWaveBanner(waveNum, missionId = engine.state.missionId) {
+  let subtitle;
+  if (missionId === 'necron_incursion') {
+    subtitle = waveNum === 1
+      ? 'SCARAB SWARM & NECRON WARRIORS'
+      : waveNum === 2
+        ? 'FLAYED ONE AMBUSH'
+        : waveNum === 3
+          ? 'IMMORTAL GAUSS PHALANX'
+          : waveNum === 4
+            ? 'TOMB OVERLORD AWAKENS'
+            : 'FINAL NECRON INCURSION!';
+  } else {
+    subtitle = waveNum === 1
+      ? 'HORMAGAUNT SWARM'
+      : waveNum === 2
+        ? 'GENESTEALERS & TERMAGANTS'
+        : waveNum >= 5
+          ? 'FINAL TYRANID ASSAULT - BARBGAUNTS!'
+          : 'SYNAPSE WARRIOR BREACH';
+  }
   hud.waveBannerTitle.textContent = `WAVE ${padNumber(waveNum, 2)} - ${subtitle}`;
   hud.waveBanner.hidden = false;
   clearTimeout(bannerTimeout);
@@ -520,18 +547,74 @@ function renderEmploymentOffice(state) {
   renderHtmlSpritePreviews();
 }
 
+let missionListOpen = false;
+
+function renderMissionList(state) {
+  hud.missionList.innerHTML = '';
+  for (const m of MISSION_DEFS) {
+    const cleared = Boolean(state.completedMissions?.[m.id]);
+    const isNecron = m.accent === 'necron';
+    const card = document.createElement('div');
+    card.className = `mission-card${isNecron ? ' is-necron' : ''}`;
+    card.innerHTML = `
+      <div class="mission-card-left">
+        <canvas class="mission-preview" data-preview="${m.preview}" width="26" height="26"></canvas>
+        <div>
+          <div class="mission-kicker-row">
+            <span class="mission-code">${m.code}</span>
+            <span class="mission-waves">${m.waves} WAVES</span>
+            ${cleared ? '<span class="mission-status">CLEARED</span>' : ''}
+          </div>
+          <strong>${m.name}</strong>
+          <small>${m.desc}</small>
+        </div>
+      </div>
+      <button class="mission-deploy-btn" type="button" data-mission="${m.id}">► DEPLOY</button>
+    `;
+    hud.missionList.appendChild(card);
+  }
+  buttons.gloriaMissions.hidden = state.mode === 'ship';
+  buttons.missionsBack.textContent = state.mode === 'ship' ? 'EXIT [E]' : 'BACK';
+  renderHtmlSpritePreviews();
+}
+
+function openMissionList() {
+  missionListOpen = true;
+  overlays.title.hidden = true;
+  overlays.gameover.hidden = true;
+  overlays.victory.hidden = true;
+  overlays.missions.hidden = false;
+  renderMissionList(engine.state);
+}
+
+function closeMissionList() {
+  missionListOpen = false;
+  if (engine.state.mode === 'ship') {
+    engine.closeShipModal();
+    return;
+  }
+  overlays.missions.hidden = true;
+  handleModeChange(engine.state.mode);
+}
+
 function handleShipModalChange(modal) {
   overlays.armoury.hidden = modal !== 'armoury';
   overlays.employment.hidden = modal !== 'employment';
+  overlays.missions.hidden = modal !== 'missions';
+  missionListOpen = modal === 'missions';
   if (modal === 'armoury') {
     renderArmouryShop(engine.state);
   } else if (modal === 'employment') {
     renderEmploymentOffice(engine.state);
+  } else if (modal === 'missions') {
+    renderMissionList(engine.state);
   }
 }
 
 function handleModeChange(mode) {
+  missionListOpen = false;
   overlays.title.hidden = mode !== 'title';
+  overlays.missions.hidden = true;
   overlays.pause.hidden = mode !== 'paused';
   overlays.gameover.hidden = mode !== 'gameover';
   overlays.victory.hidden = mode !== 'victory';
@@ -542,9 +625,10 @@ function handleModeChange(mode) {
   viewportFrame.classList.toggle('is-playing', mode === 'playing');
   buttons.pause.textContent = mode === 'paused' ? 'PLAY' : 'PAUSE';
 
+  const mission = engine.getMissionDef(engine.state.missionId);
   if (mode === 'gameover') {
     const s = engine.state;
-    hud.finalWave.textContent = `${padNumber(s.wave, 2)}/${padNumber(FINAL_TYRANID_WAVE, 2)}`;
+    hud.finalWave.textContent = `${padNumber(s.wave, 2)}/${padNumber(mission.waves, 2)}`;
     hud.finalKills.textContent = String(s.kills);
     hud.finalCredits.textContent = String(s.credits);
     hud.finalSkulls.textContent = String(s.skulls);
@@ -552,7 +636,9 @@ function handleModeChange(mode) {
     hud.finalBest.textContent = padNumber(s.bestScore, 5);
   } else if (mode === 'victory') {
     const s = engine.state;
-    hud.victoryWave.textContent = `${padNumber(s.wave, 2)}/${padNumber(FINAL_TYRANID_WAVE, 2)}`;
+    hud.victoryKicker.textContent = mission.victoryKicker;
+    hud.victoryHeading.textContent = mission.victoryTitle;
+    hud.victoryWave.textContent = `${padNumber(s.wave, 2)}/${padNumber(mission.waves, 2)}`;
     hud.victoryKills.textContent = String(s.kills);
     hud.victoryCredits.textContent = String(s.credits);
     hud.victorySkulls.textContent = String(s.skulls);
@@ -641,6 +727,8 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code === 'KeyE' && engine.state.mode === 'ship') {
     engine.interactShipZone();
+  } else if (e.code === 'Escape' && missionListOpen) {
+    closeMissionList();
   } else if (e.code === 'Escape' && engine.state.mode === 'ship' && engine.state.shipModal) {
     engine.closeShipModal();
   } else if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
@@ -670,7 +758,9 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyB') {
     syncBgmButton(audio.toggleBgm());
   } else if (e.code === 'Enter') {
-    if (engine.state.mode === 'title' || engine.state.mode === 'gameover' || engine.state.mode === 'victory') {
+    if (engine.state.mode === 'title' && !missionListOpen) {
+      openMissionList();
+    } else if (engine.state.mode === 'gameover' || engine.state.mode === 'victory') {
       engine.startNewGame();
     } else if (engine.state.mode === 'ship' && !engine.state.shipModal) {
       engine.interactShipZone();
@@ -708,14 +798,42 @@ buttons.summon.addEventListener('click', () => {
   engine.triggerSummonReivers();
 });
 
-buttons.start.addEventListener('click', () => {
+buttons.missions.addEventListener('click', () => {
   audio.unlock();
-  engine.startNewGame();
+  openMissionList();
+});
+
+buttons.missionsBack.addEventListener('click', () => {
+  audio.unlock();
+  closeMissionList();
+});
+
+buttons.missionsDeath.addEventListener('click', () => {
+  audio.unlock();
+  openMissionList();
+});
+
+buttons.missionsVictory.addEventListener('click', () => {
+  audio.unlock();
+  openMissionList();
 });
 
 buttons.gloriaTitle.addEventListener('click', () => {
   audio.unlock();
   engine.enterGloriaShip();
+});
+
+buttons.gloriaMissions.addEventListener('click', () => {
+  audio.unlock();
+  engine.enterGloriaShip();
+});
+
+hud.missionList.addEventListener('click', (e) => {
+  const deployBtn = e.target.closest('button[data-mission]');
+  if (!deployBtn) return;
+  audio.unlock();
+  missionListOpen = false;
+  engine.startNewGame(deployBtn.dataset.mission);
 });
 
 buttons.gloriaDeath.addEventListener('click', () => {

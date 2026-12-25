@@ -26,7 +26,7 @@ const SHIP_OBSTACLES = [
 // Interactive zones aboard Gloria-X
 const SHIP_ZONES = [
   { id: 'armoury', x: 132, y: 98, rx: 24, ry: 13, color: '#ff475c', prompt: 'OPEN ARMOURY' },
-  { id: 'deploy', x: 384, y: 88, rx: 24, ry: 17, color: '#3df57d', prompt: 'DEPLOY TO DECK 09' },
+  { id: 'deploy', x: 384, y: 88, rx: 24, ry: 17, color: '#3df57d', prompt: 'MISSION LIST' },
   { id: 'employment', x: 636, y: 98, rx: 24, ry: 13, color: '#6284f0', prompt: 'EMPLOYMENT OFFICE' },
 ];
 
@@ -89,6 +89,35 @@ export const ARMOURY_ARMOURS = [
 ];
 
 export const FINAL_TYRANID_WAVE = 5;
+
+export const MISSION_DEFS = [
+  {
+    id: 'tyranid_outbreach',
+    code: 'MISSION 01',
+    name: 'TYRANID OUTBREACH',
+    subtitle: 'HIVE FLEET LEVIATHAN // DECK 09',
+    desc: 'Purge 5 waves of Hormagaunts, Termagants, Genestealers, Synapse Warriors & Barbgaunts.',
+    waves: 5,
+    preview: 'barbgaunt',
+    accent: 'tyranid',
+    victoryKicker: 'DECK 09 SECURED // HIVE FLEET PURGED',
+    victoryTitle: 'TYRANIDS VANQUISHED!',
+    clearPopup: 'TYRANIDS PURGED!',
+  },
+  {
+    id: 'necron_incursion',
+    code: 'MISSION 02',
+    name: 'NECRON INCURSION',
+    subtitle: 'AWAKENED TOMB VAULT // SECTOR 04',
+    desc: 'Crush 5 waves of Canoptek Scarabs, Gauss Warriors, Flayed Ones, Immortals & Tomb Overlords.',
+    waves: 5,
+    preview: 'overlord',
+    accent: 'necron',
+    victoryKicker: 'TOMB VAULT SILENCED // DYNASTY SHATTERED',
+    victoryTitle: 'NECRONS PURGED!',
+    clearPopup: 'TOMB SILENCED!',
+  },
+];
 
 export const CAPTAIN_QUEST = {
   id: 'pathOfCaptain',
@@ -317,6 +346,7 @@ function loadProfile() {
     equippedWeapons: { flamer: false, knife: false, dualKnife: false },
     unlockedArmour: { reiver: false, tacticus: false },
     equippedArmour: { reiver: false, tacticus: false },
+    completedMissions: { tyranid_outbreach: false, necron_incursion: false },
   };
   try {
     const raw = localStorage.getItem(SAVE_PROFILE_KEY);
@@ -355,6 +385,10 @@ function loadProfile() {
         reiver: !tacticusEquipped && reiverUnlocked && Boolean(parsed.equippedArmour?.reiver),
         tacticus: tacticusEquipped,
       },
+      completedMissions: {
+        tyranid_outbreach: Boolean(parsed.completedMissions?.tyranid_outbreach),
+        necron_incursion: Boolean(parsed.completedMissions?.necron_incursion),
+      },
     };
   } catch {
     return defaults;
@@ -379,16 +413,23 @@ export class GameEngine {
     this.shipObstacles = SHIP_OBSTACLES;
     this.profile = loadProfile();
     this.state = this._createInitialState();
-    this.renderer.bakeArena(this.obstacles);
+    this.renderer.bakeArena(this.obstacles, this.state.missionId);
     if (this.renderer.bakeGloriaShip) {
       this.renderer.bakeGloriaShip(this.shipObstacles);
     }
   }
 
-  _createInitialState() {
+  getMissionDef(missionId = this.state?.missionId) {
+    return MISSION_DEFS.find((m) => m.id === missionId) || MISSION_DEFS[0];
+  }
+
+  _createInitialState(missionId = 'tyranid_outbreach') {
+    const validMission = MISSION_DEFS.some((m) => m.id === missionId) ? missionId : 'tyranid_outbreach';
     return {
-      mode: 'title', // 'title' | 'ship' | 'playing' | 'paused' | 'gameover'
-      shipModal: null, // null | 'armoury' | 'employment'
+      mode: 'title', // 'title' | 'ship' | 'playing' | 'paused' | 'gameover' | 'victory'
+      shipModal: null, // null | 'armoury' | 'employment' | 'missions'
+      missionId: validMission,
+      completedMissions: { ...this.profile.completedMissions },
       cameraX: (SHIP_W - WORLD_W) / 2,
       shipZones: SHIP_ZONES,
       activeShipZone: null,
@@ -515,8 +556,9 @@ export class GameEngine {
     const best = this.state.bestScore;
     const keys = this.state.keys;
     const mouse = this.state.mouse;
+    const prevMission = this.state.missionId;
 
-    this.state = this._createInitialState();
+    this.state = this._createInitialState(prevMission);
     this.state.bestScore = best;
     this.state.keys = keys;
     this.state.mouse = mouse;
@@ -549,7 +591,9 @@ export class GameEngine {
     if (!zone) return false;
 
     if (zone.id === 'deploy') {
-      this.startNewGame();
+      this.state.shipModal = 'missions';
+      this.audio.weaponSwap();
+      this.hooks.onShipModalChange?.('missions');
       return true;
     }
     if (zone.id === 'armoury' || zone.id === 'employment') {
@@ -770,20 +814,25 @@ export class GameEngine {
     });
   }
 
-  startNewGame() {
+  startNewGame(missionId = null) {
     const best = this.state.bestScore;
     const keys = this.state.keys;
     const mouse = this.state.mouse;
+    const chosenMission = MISSION_DEFS.some((m) => m.id === missionId)
+      ? missionId
+      : (this.state.missionId || 'tyranid_outbreach');
 
-    this.state = this._createInitialState();
+    this.state = this._createInitialState(chosenMission);
     this.state.bestScore = best;
     this.state.keys = keys;
     this.state.mouse = mouse;
     this.state.mode = 'playing';
 
+    this.renderer.bakeArena(this.obstacles, chosenMission);
     this.renderer.clearDecals();
     this.audio.setBattleBgm(true);
     this._startWave(1);
+    this.hooks.onShipModalChange?.(null);
     this.hooks.onModeChange('playing');
     this.hooks.onHudUpdate(this.state);
   }
@@ -961,8 +1010,37 @@ export class GameEngine {
       s.player.grenades = Math.min(s.player.maxGrenades, s.player.grenades + 1);
     }
 
+    const mission = this.getMissionDef();
+    const isNecron = mission.id === 'necron_incursion';
     const queue = [];
-    if (waveNum === FINAL_TYRANID_WAVE) {
+
+    if (isNecron) {
+      if (waveNum >= mission.waves) {
+        // Wave 5 Final Necron Incursion (20 Necrons):
+        // 5 Scarabs, 5 Necron Warriors, 3 Flayed Ones, 5 Immortals, 2 Tomb Overlords
+        queue.push(
+          'scarab', 'necron_warrior', 'immortal', 'scarab', 'necron_warrior',
+          'flayed_one', 'immortal', 'overlord', 'scarab', 'necron_warrior',
+          'immortal', 'flayed_one', 'scarab', 'necron_warrior', 'immortal',
+          'overlord', 'scarab', 'flayed_one', 'necron_warrior', 'immortal'
+        );
+      } else {
+        const total = 7 + waveNum * 3;
+        for (let i = 0; i < total; i++) {
+          if (waveNum >= 4 && i === total - 2) {
+            queue.push('overlord');
+          } else if (waveNum >= 3 && i > 0 && i % 5 === 0) {
+            queue.push('immortal');
+          } else if (waveNum >= 2 && i > 0 && i % 4 === 0) {
+            queue.push('flayed_one');
+          } else if (i % 2 === 1) {
+            queue.push('necron_warrior');
+          } else {
+            queue.push('scarab');
+          }
+        }
+      }
+    } else if (waveNum === FINAL_TYRANID_WAVE) {
       // Final Tyranid Assault (Wave 5): exact 19-enemy roster
       // 5 Barbgaunts, 2 empowered Tyranid Warriors (+12 HP & +12 DMG), 5 Hormagaunts, 5 Termagants, 2 Genestealers
       queue.push(
@@ -989,12 +1067,13 @@ export class GameEngine {
     s.spawnQueue = queue;
     s.spawnTimer = 0.45;
     this.audio.waveStart();
-    this.hooks.onWaveStart(waveNum);
+    this.hooks.onWaveStart(waveNum, mission.id);
+    const isFinalWave = waveNum >= mission.waves;
     this._spawnPopup(
       WORLD_W / 2,
       WORLD_H / 2 - 22,
-      waveNum === FINAL_TYRANID_WAVE ? 'FINAL WAVE 5!' : `WAVE ${waveNum}!`,
-      waveNum === FINAL_TYRANID_WAVE ? '#ff475c' : '#ffd447'
+      isFinalWave ? `FINAL WAVE ${waveNum}!` : `WAVE ${waveNum}!`,
+      isFinalWave ? (isNecron ? '#3df57d' : '#ff475c') : (isNecron ? '#8fff24' : '#ffd447')
     );
   }
 
@@ -1496,11 +1575,15 @@ export class GameEngine {
         s.spawnTimer = Math.max(0.3, 1.05 - s.wave * 0.07);
       }
     } else if (s.enemies.length === 0) {
-      if (s.wave >= FINAL_TYRANID_WAVE) {
+      const mission = this.getMissionDef();
+      if (s.wave >= mission.waves) {
         if (s.waveClearTimer <= 0) {
           s.waveClearTimer = 2.2;
+          this.profile.completedMissions[mission.id] = true;
+          saveProfile(this.profile);
+          s.completedMissions = { ...this.profile.completedMissions };
           this.audio.victory();
-          this._spawnPopup(WORLD_W / 2, WORLD_H / 2 - 20, 'TYRANIDS PURGED!', '#ffd447');
+          this._spawnPopup(WORLD_W / 2, WORLD_H / 2 - 20, mission.clearPopup, '#ffd447');
         } else {
           s.waveClearTimer -= dt;
           if (s.waveClearTimer <= 0) {
@@ -1587,6 +1670,58 @@ export class GameEngine {
         animSpeed: 6,
         shootCooldown: 1.9,
       },
+      // ---------- NECRON INCURSION ENEMIES ----------
+      scarab: {
+        hp: 24 + wave * 2,
+        speed: 68 + Math.min(24, wave * 2.0),
+        radius: 6,
+        contactDamage: 12,
+        rangedDamage: 0,
+        score: 110,
+        animSpeed: 13,
+      },
+      necron_warrior: {
+        hp: 48 + wave * 4,
+        speed: 38 + Math.min(14, wave * 1.4),
+        radius: 7,
+        contactDamage: 15,
+        rangedDamage: 16,
+        score: 180,
+        animSpeed: 7,
+        shootCooldown: 1.3 + Math.random() * 0.7,
+        canReanimate: true,
+      },
+      flayed_one: {
+        hp: 62 + wave * 5,
+        speed: 72 + Math.min(24, wave * 2.0),
+        radius: 7,
+        contactDamage: 22,
+        rangedDamage: 0,
+        score: 250,
+        animSpeed: 12,
+        weaveSign: Math.random() > 0.5 ? 1 : -1,
+      },
+      immortal: {
+        hp: 115 + wave * 8,
+        speed: 32 + Math.min(12, wave * 1.1),
+        radius: 8,
+        contactDamage: 24,
+        rangedDamage: 20,
+        score: 340,
+        animSpeed: 6,
+        shootCooldown: 1.6 + Math.random() * 0.6,
+        canReanimate: true,
+      },
+      overlord: {
+        hp: 195 + wave * 22,
+        speed: 34 + Math.min(12, wave * 1.1),
+        radius: 10,
+        contactDamage: 34,
+        rangedDamage: 24,
+        score: 700,
+        animSpeed: 6,
+        shootCooldown: 2.0,
+      },
     };
 
     const cfg = templates[kind];
@@ -1608,6 +1743,8 @@ export class GameEngine {
       animOffset: Math.random() * 10,
       shootCooldown: cfg.shootCooldown || 0,
       weaveSign: cfg.weaveSign || 1,
+      canReanimate: Boolean(cfg.canReanimate),
+      reanimated: false,
       hitFlash: 0,
       facingLeft: vent.x > p.x,
     });
@@ -1650,8 +1787,15 @@ export class GameEngine {
         // Slow lumbering bio-artillery plants itself at medium-long range to fire heavy bio-barbs
         if (dist < 110) moveScale = 0;
         else if (dist < 155) moveScale = 0.3;
-      } else if (e.kind === 'genestealer' && dist > 36) {
-        // Agile Space Hulk flanking weave!
+      } else if (e.kind === 'necron_warrior') {
+        // Implacable slow Necron silver tide march
+        if (dist < 92) moveScale = 0.25;
+        else moveScale = 0.85;
+      } else if (e.kind === 'immortal') {
+        if (dist < 108) moveScale = 0.2;
+        else moveScale = 0.8;
+      } else if ((e.kind === 'genestealer' || e.kind === 'flayed_one') && dist > 36) {
+        // Agile Space Hulk / Flayed One flanking weave!
         const strafe = Math.sin(s.time * 5.5 + e.animOffset) * 0.55 * e.weaveSign;
         const px = -dirY * strafe;
         const py = dirX * strafe;
@@ -1684,10 +1828,17 @@ export class GameEngine {
 
       this._constrainEntity(e);
 
-      // Ranged bio-attacks
-      if (e.kind === 'termagant' || e.kind === 'warrior' || e.kind === 'barbgaunt') {
+      // Ranged bio-attacks & Necron Gauss weaponry
+      if (
+        e.kind === 'termagant' ||
+        e.kind === 'warrior' ||
+        e.kind === 'barbgaunt' ||
+        e.kind === 'necron_warrior' ||
+        e.kind === 'immortal' ||
+        e.kind === 'overlord'
+      ) {
         e.shootCooldown -= dt;
-        const fireRange = e.kind === 'barbgaunt' ? 260 : 215;
+        const fireRange = e.kind === 'barbgaunt' ? 260 : (e.kind === 'immortal' || e.kind === 'overlord') ? 245 : 215;
         if (e.shootCooldown <= 0 && dist < fireRange) {
           const baseAngle = Math.atan2(dy, dx);
           if (e.kind === 'termagant') {
@@ -1698,6 +1849,24 @@ export class GameEngine {
             this._fireAcid(e.x, e.y, baseAngle, 116, e.rangedDamage || 36, 'barb');
             e.shootCooldown = 2.9 + Math.random() * 0.6;
             this.audio.barbShot();
+          } else if (e.kind === 'necron_warrior') {
+            this._fireAcid(e.x, e.y, baseAngle, 185, e.rangedDamage || 16, 'gauss');
+            e.shootCooldown = 1.75 + Math.random() * 0.55;
+            this.audio.gaussFire();
+          } else if (e.kind === 'immortal') {
+            // Twin-barrel Gauss Blaster burst!
+            this._fireAcid(e.x, e.y, baseAngle - 0.08, 195, e.rangedDamage || 20, 'gauss');
+            this._fireAcid(e.x, e.y, baseAngle + 0.08, 195, e.rangedDamage || 20, 'gauss');
+            e.shootCooldown = 2.05 + Math.random() * 0.55;
+            this.audio.gaussHeavy();
+          } else if (e.kind === 'overlord') {
+            // Triple Necron Overlord Gauss/Tachyon Orb salvo!
+            const oDmg = e.rangedDamage || 24;
+            this._fireAcid(e.x, e.y, baseAngle - 0.22, 145, oDmg, 'gauss_orb');
+            this._fireAcid(e.x, e.y, baseAngle, 150, oDmg, 'gauss_orb');
+            this._fireAcid(e.x, e.y, baseAngle + 0.22, 145, oDmg, 'gauss_orb');
+            e.shootCooldown = 2.35 + Math.random() * 0.55;
+            this.audio.gaussHeavy();
           } else {
             const wDmg = e.rangedDamage || 16;
             this._fireAcid(e.x, e.y, baseAngle - 0.16, 148, wDmg, 'acid');
@@ -2023,7 +2192,7 @@ export class GameEngine {
       damage,
       kind,
       fromPlayer: false,
-      life: kind === 'barb' ? 2.9 : 2.3,
+      life: (kind === 'barb' || kind === 'gauss_orb') ? 2.9 : 2.3,
     });
   }
 
@@ -2049,8 +2218,15 @@ export class GameEngine {
         b.y > WORLD_H - WALL_PAD
       ) {
         if (b.kind !== 'flame') {
-          const wallColor = b.fromPlayer ? '#ffd447' : (b.kind === 'barb' ? '#ff511c' : '#a8ff33');
-          this._spawnParticles(b.x, b.y, wallColor, b.kind === 'barb' ? 7 : 4, b.kind === 'barb' ? 68 : 48);
+          const isHeavyEnemy = b.kind === 'barb' || b.kind === 'gauss_orb';
+          const wallColor = b.fromPlayer
+            ? '#ffd447'
+            : b.kind === 'barb'
+              ? '#ff511c'
+              : (b.kind === 'gauss' || b.kind === 'gauss_orb')
+                ? '#3df57d'
+                : '#a8ff33';
+          this._spawnParticles(b.x, b.y, wallColor, isHeavyEnemy ? 7 : 4, isHeavyEnemy ? 68 : 48);
         }
         s.bullets.splice(i, 1);
         continue;
@@ -2058,7 +2234,7 @@ export class GameEngine {
 
       let hitWall = false;
       for (const obs of this.obstacles) {
-        if (circleIntersectsRect(b.x, b.y, b.kind === 'barb' ? 2.6 : 1.8, obs)) {
+        if (circleIntersectsRect(b.x, b.y, (b.kind === 'barb' || b.kind === 'gauss_orb') ? 2.6 : 1.8, obs)) {
           hitWall = true;
           break;
         }
@@ -2067,9 +2243,16 @@ export class GameEngine {
         if (b.kind === 'flame') {
           if (Math.random() < 0.35) this._spawnParticles(b.x, b.y, '#ff511c', 2, 28);
         } else {
-          const hitColor = b.fromPlayer ? '#ffd447' : (b.kind === 'barb' ? '#ff511c' : '#a8ff33');
-          this._spawnParticles(b.x, b.y, hitColor, b.kind === 'barb' ? 8 : 5, b.kind === 'barb' ? 72 : 55);
-          this._spawnExplosion(b.x, b.y, b.kind === 'barb' ? 0.24 : 0.16, b.kind === 'barb' ? 1.05 : 0.65);
+          const isHeavyEnemy = b.kind === 'barb' || b.kind === 'gauss_orb';
+          const hitColor = b.fromPlayer
+            ? '#ffd447'
+            : b.kind === 'barb'
+              ? '#ff511c'
+              : (b.kind === 'gauss' || b.kind === 'gauss_orb')
+                ? '#3df57d'
+                : '#a8ff33';
+          this._spawnParticles(b.x, b.y, hitColor, isHeavyEnemy ? 8 : 5, isHeavyEnemy ? 72 : 55);
+          this._spawnExplosion(b.x, b.y, isHeavyEnemy ? 0.24 : 0.16, isHeavyEnemy ? 1.05 : 0.65);
         }
         s.bullets.splice(i, 1);
         continue;
@@ -2106,23 +2289,37 @@ export class GameEngine {
           if (b.hitIds.has(e.id)) continue;
           if (Math.hypot(b.x - e.x, b.y - e.y) <= e.radius + hitPad) {
             b.hitIds.add(e.id);
-            const isCrit = b.kind === 'sniper' && (e.kind === 'warrior' || e.kind === 'barbgaunt');
+            const isCrit = b.kind === 'sniper' && (
+              e.kind === 'warrior' || e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'overlord'
+            );
             const dmg = isCrit ? Math.round(b.damage * 1.35) : b.damage;
             e.hp -= dmg;
             e.hitFlash = 0.08;
 
             const len = Math.hypot(b.vx, b.vy) || 1;
-            const kbScale = e.kind === 'warrior' ? 0.35 : e.kind === 'barbgaunt' ? 0.55 : 1;
+            const kbScale = (e.kind === 'warrior' || e.kind === 'overlord')
+              ? 0.35
+              : (e.kind === 'barbgaunt' || e.kind === 'immortal')
+                ? 0.55
+                : 1;
             e.vx += (b.vx / len) * (b.knockback || 60) * kbScale;
             e.vy += (b.vy / len) * (b.knockback || 60) * kbScale;
 
+            const isNecronEnemy =
+              e.kind === 'scarab' ||
+              e.kind === 'necron_warrior' ||
+              e.kind === 'flayed_one' ||
+              e.kind === 'immortal' ||
+              e.kind === 'overlord';
             const sparkColor = b.kind === 'flame'
               ? '#ff8a24'
-              : e.kind === 'genestealer'
-                ? '#6284f0'
-                : e.kind === 'barbgaunt'
-                  ? '#ff511c'
-                  : '#eb8cff';
+              : isNecronEnemy
+                ? '#3df57d'
+                : e.kind === 'genestealer'
+                  ? '#6284f0'
+                  : e.kind === 'barbgaunt'
+                    ? '#ff511c'
+                    : '#eb8cff';
             this._spawnParticles(b.x, b.y, sparkColor, b.kind === 'flame' ? 2 : 5, b.kind === 'flame' ? 35 : 65);
             if (isCrit) {
               this._spawnPopup(e.x, e.y - 14, 'CRIT!', '#8fff24');
@@ -2148,11 +2345,15 @@ export class GameEngine {
         }
       } else {
         const isBarb = b.kind === 'barb';
-        const hitR = isBarb ? 3.5 : 2.5;
+        const isGaussOrb = b.kind === 'gauss_orb';
+        const isGauss = b.kind === 'gauss' || isGaussOrb;
+        const isHeavyShot = isBarb || isGaussOrb;
+        const hitR = isHeavyShot ? 3.5 : 2.5;
+        const hitCol = isBarb ? '#ff511c' : isGauss ? '#3df57d' : '#a8ff33';
         if (Math.hypot(b.x - p.x, b.y - p.y) <= p.radius + hitR) {
           this._damagePlayer(b.damage);
-          this._spawnParticles(b.x, b.y, isBarb ? '#ff511c' : '#a8ff33', isBarb ? 10 : 6, isBarb ? 78 : 55);
-          this._spawnExplosion(b.x, b.y, isBarb ? 0.25 : 0.18, isBarb ? 1.15 : 0.75);
+          this._spawnParticles(b.x, b.y, hitCol, isHeavyShot ? 10 : 6, isHeavyShot ? 78 : 55);
+          this._spawnExplosion(b.x, b.y, isHeavyShot ? 0.25 : 0.18, isHeavyShot ? 1.15 : 0.75);
           s.bullets.splice(i, 1);
           continue;
         }
@@ -2164,8 +2365,8 @@ export class GameEngine {
               ally.hitFlash = 0.12;
               ally.invulnTimer = 0.35;
             }
-            this._spawnParticles(b.x, b.y, isBarb ? '#ff511c' : '#a8ff33', isBarb ? 10 : 6, isBarb ? 75 : 55);
-            this._spawnExplosion(b.x, b.y, isBarb ? 0.24 : 0.18, isBarb ? 1.1 : 0.75);
+            this._spawnParticles(b.x, b.y, hitCol, isHeavyShot ? 10 : 6, isHeavyShot ? 75 : 55);
+            this._spawnExplosion(b.x, b.y, isHeavyShot ? 0.24 : 0.18, isHeavyShot ? 1.1 : 0.75);
             s.bullets.splice(i, 1);
             break;
           }
@@ -2264,6 +2465,19 @@ export class GameEngine {
   _killEnemy(index) {
     const s = this.state;
     const e = s.enemies[index];
+
+    // Iconic Necron Reanimation Protocols (20% chance for Necron Warriors & Immortals to reassemble once!)
+    if (e.canReanimate && !e.reanimated && Math.random() < 0.20) {
+      e.reanimated = true;
+      e.hp = Math.max(12, Math.round(e.maxHp * 0.35));
+      e.hitFlash = 0.22;
+      this._spawnParticles(e.x, e.y, '#3df57d', 12, 72);
+      this._spawnParticles(e.x, e.y, '#b8ffd2', 6, 48);
+      this._spawnPopup(e.x, e.y - 14, 'REANIMATED!', '#3df57d');
+      this.audio.reanimate();
+      return;
+    }
+
     s.enemies.splice(index, 1);
 
     // Update combo streak!
@@ -2291,18 +2505,25 @@ export class GameEngine {
       genestealer: ['#1c2b66', '#6284f0'],
       barbgaunt: ['#6e1022', '#ff511c'],
       warrior: ['#6b1448', '#ff475c'],
+      scarab: ['#103b24', '#3df57d'],
+      necron_warrior: ['#103b24', '#3df57d'],
+      flayed_one: ['#6e1022', '#3df57d'],
+      immortal: ['#165934', '#b8ffd2'],
+      overlord: ['#165934', '#ffd447'],
     };
     const [ichorMain, ichorHi] = ichorColors[e.kind] || ichorColors.hormagaunt;
 
-    const isHeavy = e.kind === 'warrior' || e.kind === 'barbgaunt';
-    this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, e.kind === 'warrior' ? 14 : e.kind === 'barbgaunt' ? 11 : 8);
-    this._spawnExplosion(e.x, e.y, e.kind === 'warrior' ? 0.34 : e.kind === 'barbgaunt' ? 0.28 : 0.24, e.kind === 'warrior' ? 1.6 : e.kind === 'barbgaunt' ? 1.25 : 1.0);
+    const isBoss = e.kind === 'warrior' || e.kind === 'overlord';
+    const isElite = e.kind === 'barbgaunt' || e.kind === 'immortal';
+    const isHeavy = isBoss || isElite;
+    this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, isBoss ? 14 : isElite ? 11 : 8);
+    this._spawnExplosion(e.x, e.y, isBoss ? 0.34 : isElite ? 0.28 : 0.24, isBoss ? 1.6 : isElite ? 1.25 : 1.0);
     this._spawnParticles(e.x, e.y, ichorHi, isHeavy ? 12 : 8, 85);
 
     const scoreLabel = s.combo >= 3 ? `+${gained} X${s.combo}` : `+${gained}`;
     this._spawnPopup(e.x, e.y - 12, scoreLabel, s.combo >= 3 || isHeavy ? '#ffd447' : '#f4f8ff');
     this._spawnPopup(e.x, e.y - 4, '+20CR', '#f5c747');
-    s.shake = Math.max(s.shake, e.kind === 'warrior' ? 4.0 : e.kind === 'barbgaunt' ? 2.8 : 2.0);
+    s.shake = Math.max(s.shake, isBoss ? 4.0 : isElite ? 2.8 : 2.0);
     this.audio.xenosDie();
 
     const isTacticus = s.player.armour === 'tacticus';
@@ -2320,7 +2541,7 @@ export class GameEngine {
     const lowHp = s.player.hp < 130;
     const bonusHeal = isTacticus ? 0.05 : 0;
     let pickupType = null;
-    if (e.kind === 'warrior') {
+    if (isBoss) {
       const medChance = (lowHp ? 0.68 : 0.45) + bonusHeal;
       pickupType = Math.random() < medChance ? 'medkit' : 'ammo';
     } else {

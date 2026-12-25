@@ -279,6 +279,25 @@ export class RetroAudio {
     this._noise(0.14, 0.075, 420, 'lowpass');
   }
 
+  gaussFire() {
+    // Crisp high-tech Necron Gauss Flayer energy beam zap!
+    this._toneDrop('sawtooth', 1320, 310, 0.1, 0.055);
+    this._synthVoice({ type: 'square', freq: 880, duration: 0.05, gain: 0.035, cutoff: 3200, delay: 0.015 });
+  }
+
+  gaussHeavy() {
+    // Deep crackling Necron Overlord / Immortal Gauss Orb blast!
+    this._toneDrop('sawtooth', 620, 110, 0.2, 0.085);
+    this._synthVoice({ type: 'triangle', freq: 1180, duration: 0.11, gain: 0.05, cutoff: 2800 });
+  }
+
+  reanimate() {
+    // Eerie rising living-metal Reanimation Protocols hum!
+    [220, 329.63, 440, 659.25].forEach((f, idx) => {
+      this._synthVoice({ type: 'triangle', freq: f, duration: 0.09, gain: 0.05, cutoff: 2400, delay: idx * 0.045 });
+    });
+  }
+
   playerHit() {
     this._toneDrop('sawtooth', 160, 44, 0.2, 0.11);
     this._noise(0.14, 0.09, 550, 'lowpass');

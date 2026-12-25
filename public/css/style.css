@@ -413,6 +413,127 @@ body {
   box-shadow: inset 0 0 10px rgba(255, 71, 92, 0.14);
 }
 
+.dossier-card-necron {
+  border-color: #167a42;
+  box-shadow: inset 0 0 10px rgba(61, 245, 125, 0.14);
+}
+
+.mission-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.mission-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  background: linear-gradient(180deg, #131c2e 0%, #0b101b 100%);
+  border: 2px solid #c92039;
+  box-shadow: inset 0 0 14px rgba(201, 32, 57, 0.18);
+}
+
+.mission-card.is-necron {
+  border-color: var(--auspex);
+  box-shadow: inset 0 0 16px rgba(61, 245, 125, 0.18);
+}
+
+.mission-card-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mission-preview {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  padding: 3px;
+  background: #080b14;
+  border: 2px solid var(--metal-edge);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.mission-card.is-necron .mission-preview {
+  border-color: var(--auspex);
+}
+
+.mission-kicker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.mission-code {
+  font-size: 6px;
+  color: var(--text-muted);
+}
+
+.mission-waves {
+  font-size: 6px;
+  color: var(--gold);
+}
+
+.mission-status {
+  padding: 2px 5px;
+  font-size: 6px;
+  color: #090a14;
+  background: var(--auspex);
+}
+
+.mission-card strong {
+  display: block;
+  font-size: 10px;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 #000;
+  margin-bottom: 5px;
+}
+
+.mission-card.is-necron strong {
+  color: var(--auspex);
+}
+
+.mission-card small {
+  display: block;
+  font-size: 6px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.mission-deploy-btn {
+  flex-shrink: 0;
+  font-family: var(--font-retro);
+  font-size: 8px;
+  padding: 10px 12px;
+  color: #090a14;
+  background: linear-gradient(180deg, #ffe98a 0%, var(--gold) 100%);
+  border: 2px solid var(--gold-hi);
+  box-shadow: 0 3px 0 var(--gold-dark);
+  cursor: pointer;
+}
+
+.mission-card.is-necron .mission-deploy-btn {
+  background: linear-gradient(180deg, #b8ffd2 0%, var(--auspex) 100%);
+  border-color: #e2ffec;
+  box-shadow: 0 3px 0 #167a42;
+}
+
+.mission-deploy-btn:hover {
+  filter: brightness(1.08);
+}
+
+.mission-deploy-btn:active {
+  transform: translateY(2px);
+}
+
 .game-title {
   margin: 0;
   font-size: clamp(16px, 2.7vw, 24px);
