@@ -494,7 +494,7 @@ function showWaveBanner(waveNum, missionId = engine.state.missionId) {
         : 'RAZORBACK TOMB ASSAULT';
   } else if (missionId === 'chaos_vehicle') {
     subtitle = waveNum >= 8
-      ? 'BOSS: EXALTED BLOODTHIRSTER!'
+      ? 'BOSS: EXALTED BLOODMASTER!'
       : waveNum === 7
         ? 'HEAVY RAZORBACK WARP BREACH!'
         : 'RAZORBACK KHORNE CHARGE';
@@ -506,7 +506,7 @@ function showWaveBanner(waveNum, missionId = engine.state.missionId) {
         : waveNum === 3
           ? 'KHORNE BERZERKER ASSAULT'
           : waveNum === 4
-            ? 'BLOODTHIRSTER MANIFESTS!'
+            ? 'BLOODMASTER MANIFESTS!'
             : 'FINAL KHORNE WARP BREACH!';
   } else if (missionId === 'necron_incursion') {
     subtitle = waveNum === 1

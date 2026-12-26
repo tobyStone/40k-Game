@@ -145,7 +145,7 @@ export const MISSION_DEFS = [
     code: 'MISSION 03',
     name: 'CHAOS INCURSION',
     subtitle: 'CHAOS MARINES & DAEMONS OF KHORNE // WARP RIFT 08',
-    desc: 'Fewer, far tougher elites: Chaos Space Marines, Bloodletters, Flesh Hounds, Khorne Berzerkers & Bloodthirsters.',
+    desc: 'Fewer, far tougher elites: Chaos Space Marines, Bloodletters, Flesh Hounds, Khorne Berzerkers & Bloodmasters.',
     waves: 5,
     preview: 'bloodthirster',
     accent: 'chaos',
@@ -193,7 +193,7 @@ export const MISSION_DEFS = [
     code: 'VEHICLE 03',
     name: 'RAZORBACK: CHAOS BREACH',
     subtitle: 'ARMORED ASSAULT // WIDE WARP RIFT 08',
-    desc: '8 waves of massive Chaos Marine, Berzerker & Bloodthirster hosts + Wave 8 Boss! Pilot a 1000 HP Razorback (-10% DMG, classes disabled).',
+    desc: '8 waves of massive Chaos Marine, Berzerker & Bloodmaster hosts + Wave 8 Boss! Pilot a 1000 HP Razorback (-10% DMG, classes disabled).',
     waves: 8,
     preview: 'razorback',
     accent: 'chaos',
@@ -2208,7 +2208,7 @@ export class GameEngine {
     const popX = s.isVehicleMission ? s.player.x : WORLD_W / 2;
     const popY = s.isVehicleMission ? s.player.y - 26 : WORLD_H / 2 - 22;
     const waveLabel = isVehicleBoss
-      ? (isChaos ? 'BOSS: BLOODTHIRSTER!' : isNecron ? 'BOSS: DOOMSTALKER!' : 'BOSS: CARNIFEX!')
+      ? (isChaos ? 'BOSS: BLOODMASTER!' : isNecron ? 'BOSS: DOOMSTALKER!' : 'BOSS: CARNIFEX!')
       : isFinalWave
         ? `FINAL WAVE ${waveNum}!`
         : `WAVE ${waveNum}!`;
@@ -3154,7 +3154,7 @@ export class GameEngine {
     const isWaveBoss = Boolean(cfg.isWaveBoss || promoteToWave8Boss);
     const bossTitle = cfg.bossTitle || (
       promoteToWave8Boss
-        ? (kind === 'overlord' ? 'NECRON PHAEREKH OVERLORD' : 'EXALTED BLOODTHIRSTER')
+        ? (kind === 'overlord' ? 'NECRON PHAEREKH OVERLORD' : 'EXALTED BLOODMASTER')
         : null
     );
 
