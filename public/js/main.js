@@ -9,6 +9,7 @@ import {
   CAPTAIN_QUEST,
   CAPTAIN_RANK,
   CHAPLAIN_QUEST,
+  CHAPLAIN_RANK,
   MISSION_DEFS,
   GRENADE_CORE_COST,
 } from './game.js';
@@ -128,6 +129,7 @@ function renderHtmlSpritePreviews() {
     scout: renderer.sprites.scout.down.frames[0],
     reiver: renderer.sprites.reiver.down.frames[0],
     tacticus: renderer.sprites.tacticus.down.frames[0],
+    chaplain: renderer.sprites.chaplain.down.frames[0],
     judiciar: renderer.sprites.judiciarIcon,
     hormagaunt: renderer.sprites.hormagaunt.frames[0],
     termagant: renderer.sprites.termagant.frames[0],
@@ -152,6 +154,7 @@ function renderHtmlSpritePreviews() {
     knife: renderer.sprites.weapons.knife.e,
     dualKnife: renderer.sprites.weapons.dualKnife.icon,
     relicBlade: renderer.sprites.weapons.relicBlade.icon,
+    crozius: renderer.sprites.weapons.crozius.icon,
     grenade: renderer.sprites.grenade,
     skull: renderer.sprites.skull,
     gaussCore: renderer.sprites.gaussCore,
@@ -193,9 +196,11 @@ function updateHud(state) {
     ? 'CPT. '
     : p.rank === 'lieutenant'
       ? 'LT. '
-      : p.rank === 'judiciar'
-        ? 'JUD. '
-        : '';
+      : p.rank === 'chaplain'
+        ? 'CHP. '
+        : p.rank === 'judiciar'
+          ? 'JUD. '
+          : '';
   const armourText = p.armour === 'tacticus'
     ? 'TACTICUS -30%'
     : p.armour === 'reiver'
@@ -239,12 +244,14 @@ function updateHud(state) {
   hud.comboFill.style.setProperty('--pct', `${comboPct.toFixed(1)}%`);
   hud.comboBadge.classList.toggle('is-hot', state.combo >= 2);
 
-  // Weapon hotbar counts & active highlight (Judiciar swaps Slot 1 -> Absolvor & Slot 5 -> Relic Blade!)
+  // Weapon hotbar counts & active highlight (Judiciar/Chaplain swap Slot 1 -> Absolvor & Slot 5 -> Relic Blade/Crozius!)
   const isJudiciar = p.rank === 'judiciar';
-  const primaryId = isJudiciar ? 'absolvor' : 'bolter';
+  const isChaplain = p.rank === 'chaplain';
+  const usesAbsolvor = isJudiciar || isChaplain;
+  const primaryId = usesAbsolvor ? 'absolvor' : 'bolter';
   if (hud.slotBolterBtn.dataset.weapon !== primaryId) {
     hud.slotBolterBtn.dataset.weapon = primaryId;
-    hud.slotBolterLabel.textContent = isJudiciar ? 'ABSOLVOR' : 'BOLTER';
+    hud.slotBolterLabel.textContent = usesAbsolvor ? 'ABSOLVOR' : 'BOLTER';
     hud.slotBolterIcon.dataset.preview = primaryId;
     renderHtmlSpritePreviews();
   }
@@ -256,12 +263,24 @@ function updateHud(state) {
 
   const hasDual = Boolean(state.equippedWeapons.dualKnife);
   const hasKnife = Boolean(state.equippedWeapons.knife);
-  const meleeWeaponId = isJudiciar ? 'relicBlade' : (hasDual ? 'dualKnife' : 'knife');
-  hud.slotKnifeBtn.hidden = !isJudiciar && !hasDual && !hasKnife;
+  const meleeWeaponId = isChaplain
+    ? 'crozius'
+    : isJudiciar
+      ? 'relicBlade'
+      : (hasDual ? 'dualKnife' : 'knife');
+  hud.slotKnifeBtn.hidden = !usesAbsolvor && !hasDual && !hasKnife;
   if (hud.slotKnifeBtn.dataset.weapon !== meleeWeaponId) {
     hud.slotKnifeBtn.dataset.weapon = meleeWeaponId;
-    hud.slotKnifeLabel.textContent = isJudiciar ? 'RELIC BLADE' : (hasDual ? 'DUAL KNIFE' : 'KNIFE');
-    hud.slotKnifeAmmo.textContent = isJudiciar ? 'HEAVY MELEE' : (hasDual ? '2X MELEE' : 'MELEE');
+    hud.slotKnifeLabel.textContent = isChaplain
+      ? 'CROZIUS'
+      : isJudiciar
+        ? 'RELIC BLADE'
+        : (hasDual ? 'DUAL KNIFE' : 'KNIFE');
+    hud.slotKnifeAmmo.textContent = isChaplain
+      ? 'POWER MAUL'
+      : isJudiciar
+        ? 'HEAVY MELEE'
+        : (hasDual ? '2X MELEE' : 'MELEE');
     hud.slotKnifeIcon.dataset.preview = meleeWeaponId;
     renderHtmlSpritePreviews();
   }
@@ -269,34 +288,52 @@ function updateHud(state) {
   hud.slotGrenadeCount.textContent = `x${p.grenades}`;
   buttons.grenade.classList.toggle('is-empty', p.grenades <= 0);
 
-  const hasCommandRank = state.rank === 'lieutenant' || state.rank === 'captain';
+  const hasCommandRank = state.rank === 'lieutenant' || state.rank === 'captain' || state.rank === 'chaplain';
   const isCaptain = state.rank === 'captain';
   buttons.summon.hidden = !hasCommandRank;
   hud.legendSummon.hidden = !hasCommandRank;
   if (hasCommandRank) {
-    const wantedPreview = isCaptain ? 'tacticus' : 'reiver';
+    const wantedPreview = isChaplain ? 'chaplain' : isCaptain ? 'tacticus' : 'reiver';
     if (hud.slotSummonIcon.dataset.preview !== wantedPreview) {
       hud.slotSummonIcon.dataset.preview = wantedPreview;
-      hud.slotSummonLabel.textContent = isCaptain ? 'TACTICUS' : 'REIVERS';
-      hud.legendSummonLabel.textContent = isCaptain ? 'TACTICUS' : 'REIVERS';
-      buttons.summon.title = isCaptain
-        ? 'Captain Ability: Summon 2 Tacticus Marines (F)'
-        : 'Lieutenant Ability: Summon 2 Reivers (F)';
+      hud.slotSummonLabel.textContent = isChaplain ? 'LITANY' : isCaptain ? 'TACTICUS' : 'REIVERS';
+      hud.legendSummonLabel.textContent = isChaplain ? 'LITANY' : isCaptain ? 'TACTICUS' : 'REIVERS';
+      buttons.summon.title = isChaplain
+        ? 'Chaplain Ability: 15s Faster Attacks, More Damage & Speed (45s Recharge) (F)'
+        : isCaptain
+          ? 'Captain Ability: Summon 2 Tacticus Marines (F)'
+          : 'Lieutenant Ability: Summon 2 Reivers (F)';
       renderHtmlSpritePreviews();
     }
-    const activeAllies = (state.allies || []).length;
-    if (activeAllies > 0) {
-      hud.slotSummonStatus.textContent = `LIVE x${activeAllies}`;
-      buttons.summon.classList.add('is-active');
-      buttons.summon.classList.remove('is-empty');
-    } else if (p.summonCooldown > 0) {
-      hud.slotSummonStatus.textContent = `${Math.ceil(p.summonCooldown)}S`;
-      buttons.summon.classList.remove('is-active');
-      buttons.summon.classList.add('is-empty');
+    if (isChaplain) {
+      if ((p.litanyTimer || 0) > 0) {
+        hud.slotSummonStatus.textContent = `ON ${Math.ceil(p.litanyTimer)}S`;
+        buttons.summon.classList.add('is-active');
+        buttons.summon.classList.remove('is-empty');
+      } else if ((p.litanyCooldown || 0) > 0) {
+        hud.slotSummonStatus.textContent = `${Math.ceil(p.litanyCooldown)}S`;
+        buttons.summon.classList.remove('is-active');
+        buttons.summon.classList.add('is-empty');
+      } else {
+        hud.slotSummonStatus.textContent = 'RDY';
+        buttons.summon.classList.remove('is-active');
+        buttons.summon.classList.remove('is-empty');
+      }
     } else {
-      hud.slotSummonStatus.textContent = 'RDY';
-      buttons.summon.classList.remove('is-active');
-      buttons.summon.classList.remove('is-empty');
+      const activeAllies = (state.allies || []).length;
+      if (activeAllies > 0) {
+        hud.slotSummonStatus.textContent = `LIVE x${activeAllies}`;
+        buttons.summon.classList.add('is-active');
+        buttons.summon.classList.remove('is-empty');
+      } else if (p.summonCooldown > 0) {
+        hud.slotSummonStatus.textContent = `${Math.ceil(p.summonCooldown)}S`;
+        buttons.summon.classList.remove('is-active');
+        buttons.summon.classList.add('is-empty');
+      } else {
+        hud.slotSummonStatus.textContent = 'RDY';
+        buttons.summon.classList.remove('is-active');
+        buttons.summon.classList.remove('is-empty');
+      }
     }
   }
 
@@ -582,8 +619,8 @@ function renderEmploymentOffice(state) {
               </div>
             </div>
             <ul class="path-choice-list">
-              <li><strong>STAGE 1 (100 DEMON HORNS):</strong> Become a <strong>Judiciar</strong>.</li>
-              <li><strong>WARGEAR:</strong> Absolvor Bolt Pistol + slow, ultra-wide Executioner Relic Blade + 15% Attack Block (0.3s Stun).</li>
+              <li><strong>STAGE 1 (100 HORNS):</strong> Judiciar — Absolvor, ultra-wide Relic Blade &amp; 15% Block (0.3s Stun).</li>
+              <li><strong>STAGE 2 (310 HORNS):</strong> Chaplain — Full Black Tacticus Suit, Crozius Arcanum, Absolvor &amp; 15s Litany [F].</li>
             </ul>
           </div>
           <button class="path-choice-btn" type="button" data-choose-path="chaplain">► START CHAPLAIN PATH</button>
@@ -600,7 +637,10 @@ function renderEmploymentOffice(state) {
   // ==================== PATH OF THE CHAPLAIN ====================
   if (activePath === 'chaplain') {
     const judiciarUnlocked = Boolean(state.unlockedRanks?.judiciar);
+    const chaplainUnlocked = Boolean(state.unlockedRanks?.chaplain);
     const judiciarEquipped = state.rank === 'judiciar';
+    const chaplainEquipped = state.rank === 'chaplain';
+    const hasTacticusOn = Boolean(state.equippedArmour?.tacticus);
     const pathBar = `
       <div class="path-active-bar is-chaplain">
         <span>ACTIVE PATH: PATH OF THE CHAPLAIN</span>
@@ -613,42 +653,70 @@ function renderEmploymentOffice(state) {
       </div>
     `;
 
-    if (judiciarUnlocked) {
+    // Stage 1: Judiciar Trial (100 Chaos Demon Horns)
+    if (!judiciarUnlocked) {
+      const reqHorns = CHAPLAIN_QUEST.requiredHorns;
+      const delHorns = Math.min(reqHorns, state.chaplainQuestHorns || 0);
+      const pctHorns = Math.min(100, (delHorns / reqHorns) * 100);
+      const remHorns = reqHorns - delHorns;
+      const giveHorns = Math.min(state.demonHorns || 0, remHorns);
+      const willPromote = delHorns + giveHorns >= reqHorns;
+      const btnText = giveHorns <= 0
+        ? `NEED ${remHorns} MORE HORNS`
+        : willPromote
+          ? `GIVE ${giveHorns} HORNS -> JUDICIAR`
+          : `GIVE ${giveHorns} HORNS (${delHorns + giveHorns}/${reqHorns})`;
+
       body.innerHTML = `
         <div class="rank-roster">
           ${pathBar}
-          <div class="quest-card quest-card-chaplain${judiciarEquipped ? ' quest-card-complete' : ''}">
+          <div class="quest-card quest-card-chaplain">
             <div class="quest-head">
               <div class="quest-title-wrap">
                 <canvas class="armoury-armour-preview" data-preview="judiciar" width="20" height="20"></canvas>
                 <div>
-                  <span class="quest-kicker">RECLUSIAM EXECUTIONER // OATH SWORN</span>
-                  <strong class="quest-title">PRIMARIS JUDICIAR</strong>
+                  <span class="quest-kicker">RECLUSIAM PROMOTION QUEST</span>
+                  <strong class="quest-title">${CHAPLAIN_QUEST.name}</strong>
                 </div>
               </div>
-              <button class="upgrade-equip-btn${judiciarEquipped ? ' is-equipped' : ''}" type="button" data-equip-rank="judiciar">
-                ${judiciarEquipped ? 'EQUIPPED' : 'EQUIP'}
-              </button>
+              <span class="quest-badge">${reqHorns} HORNS</span>
+            </div>
+
+            <div class="quest-progress-wrap">
+              <div class="quest-progress-label">
+                <span>CHAOS DEMON HORNS DELIVERED</span>
+                <span>${delHorns} / ${reqHorns} HORNS</span>
+              </div>
+              <div class="quest-progress-bar">
+                <div class="quest-progress-fill quest-progress-fill-horn" style="--pct: ${pctHorns.toFixed(1)}%"></div>
+              </div>
             </div>
 
             <ul class="quest-perks">
               <li>
-                <strong>ABSOLVOR BOLT PISTOL [1]</strong>
-                Heavy higher-damage bolt pistol (42 DMG/shot) replacing standard Bolter.
+                <strong>ABSOLVOR BOLT PISTOL</strong>
+                High-damage Chaplain bolt pistol replacing standard Bolter on Slot [1].
               </li>
               <li>
-                <strong>EXECUTIONER RELIC BLADE [5]</strong>
-                Slow, devastating melee blade (135 DMG) with an ultra-wide sweep wider than Dual Knives.
+                <strong>EXECUTIONER RELIC BLADE</strong>
+                Slow, massive-damage melee blade with ultra-wide sweep on Slot [5].
               </li>
               <li>
-                <strong>TEMPORMORTIS BLOCK (15%)</strong>
-                15% chance to block any incoming attack and stun the attacker for 0.3s.
+                <strong>15% ATTACK BLOCK + 0.3S STUN</strong>
+                15% chance to negate any incoming attack and stun the attacker for 0.3 seconds.
               </li>
               <li>
-                <strong>CHAPLAIN COWL &amp; MASK</strong>
-                Obsidian hood and bone skull half-mask active in battle &amp; Gloria-X.
+                <strong>REWARD: JUDICIAR RANK</strong>
+                Consume 100 Chaos Demon Horns to ascend as a Chapter Judiciar.
               </li>
             </ul>
+
+            <div class="quest-footer">
+              <span class="quest-note">Giving Demon Horns consumes them toward your Judiciar oath.</span>
+              <button class="quest-donate-btn" type="button" data-donate-horns ${giveHorns <= 0 ? 'disabled' : ''}>
+                ${btnText}
+              </button>
+            </div>
           </div>
           ${lockedOther}
         </div>
@@ -657,66 +725,129 @@ function renderEmploymentOffice(state) {
       return;
     }
 
-    const reqHorns = CHAPLAIN_QUEST.requiredHorns;
-    const delHorns = Math.min(reqHorns, state.chaplainQuestHorns || 0);
-    const pctHorns = Math.min(100, (delHorns / reqHorns) * 100);
-    const remHorns = reqHorns - delHorns;
-    const giveHorns = Math.min(state.demonHorns || 0, remHorns);
-    const willPromote = delHorns + giveHorns >= reqHorns;
-    const btnText = giveHorns <= 0
-      ? `NEED ${remHorns} MORE HORNS`
-      : willPromote
-        ? `GIVE ${giveHorns} HORNS -> JUDICIAR`
-        : `GIVE ${giveHorns} HORNS (${delHorns + giveHorns}/${reqHorns})`;
+    const judiciarCompactHtml = `
+      <div class="quest-card quest-card-chaplain quest-card-compact${judiciarEquipped ? ' quest-card-complete' : ''}">
+        <div class="quest-head">
+          <div class="quest-title-wrap">
+            <canvas class="armoury-armour-preview" data-preview="judiciar" width="20" height="20"></canvas>
+            <div>
+              <span class="quest-kicker">UNLOCKED RANK // PATH OF THE CHAPLAIN</span>
+              <strong class="quest-title">PRIMARIS JUDICIAR</strong>
+              <span class="quest-subcopy">ABSOLVOR [1] · ULTRA-WIDE RELIC BLADE [5] · 15% BLOCK (0.3S STUN)</span>
+            </div>
+          </div>
+          <button class="upgrade-equip-btn${judiciarEquipped ? ' is-equipped' : ''}" type="button" data-equip-rank="judiciar">
+            ${judiciarEquipped ? 'EQUIPPED' : 'EQUIP'}
+          </button>
+        </div>
+      </div>
+    `;
+
+    // Stage 3: Primaris Chaplain Unlocked!
+    if (chaplainUnlocked) {
+      const equipChapLabel = chaplainEquipped
+        ? 'EQUIPPED'
+        : hasTacticusOn
+          ? 'EQUIP'
+          : 'NEED TACTICUS';
+      body.innerHTML = `
+        <div class="rank-roster">
+          ${pathBar}
+          <div class="quest-card quest-card-chaplain${chaplainEquipped ? ' quest-card-complete' : ''}">
+            <div class="quest-head">
+              <div class="quest-title-wrap">
+                <canvas class="armoury-armour-preview" data-preview="chaplain" width="20" height="20"></canvas>
+                <div>
+                  <span class="quest-kicker">RECLUSIAM MASTER // FULL BLACK TACTICUS SUIT</span>
+                  <strong class="quest-title">${CHAPLAIN_RANK.name}</strong>
+                </div>
+              </div>
+              <button class="upgrade-equip-btn${chaplainEquipped ? ' is-equipped' : ''}" type="button" data-equip-rank="chaplain" ${(!chaplainEquipped && !hasTacticusOn) ? 'disabled' : ''}>
+                ${equipChapLabel}
+              </button>
+            </div>
+
+            <ul class="quest-perks">
+              <li>
+                <strong>CROZIUS ARCANUM [5]</strong>
+                129 DMG (6 less than Relic Blade), Dual Knife range (44px) &amp; quicker swing.
+              </li>
+              <li>
+                <strong>ABSOLVOR BOLT PISTOL [1]</strong>
+                High-damage heavy Chaplain bolt pistol (42 DMG/shot).
+              </li>
+              <li>
+                <strong>LITANY OF HATE [F] (15S / 45S CD)</strong>
+                15s of faster attacks, +30% damage &amp; +25% speed with 45s recharge.
+              </li>
+              <li>
+                <strong>FULL BLACK SUIT (TACTICUS ONLY)</strong>
+                Jet-black Chaplain armour; requires Tacticus Armour equipped.
+              </li>
+            </ul>
+          </div>
+          ${judiciarCompactHtml}
+          ${lockedOther}
+        </div>
+      `;
+      renderHtmlSpritePreviews();
+      return;
+    }
+
+    // Stage 2: Primaris Chaplain Trial (310 Chaos Demon Horns)
+    const reqChapHorns = CHAPLAIN_RANK.requiredHorns;
+    const delChapHorns = Math.min(reqChapHorns, state.chaplainRankHorns || 0);
+    const pctChapHorns = Math.min(100, (delChapHorns / reqChapHorns) * 100);
+    const remChapHorns = reqChapHorns - delChapHorns;
+    const giveChapHorns = Math.min(state.demonHorns || 0, remChapHorns);
+    const willPromoteChap = delChapHorns + giveChapHorns >= reqChapHorns;
+    const chapBtnText = giveChapHorns <= 0
+      ? `NEED ${remChapHorns} MORE HORNS`
+      : willPromoteChap
+        ? `GIVE ${giveChapHorns} HORNS -> CHAPLAIN`
+        : `GIVE ${giveChapHorns} HORNS (${delChapHorns + giveChapHorns}/${reqChapHorns})`;
 
     body.innerHTML = `
       <div class="rank-roster">
         ${pathBar}
+        ${judiciarCompactHtml}
         <div class="quest-card quest-card-chaplain">
           <div class="quest-head">
             <div class="quest-title-wrap">
-              <canvas class="armoury-armour-preview" data-preview="judiciar" width="20" height="20"></canvas>
+              <canvas class="armoury-armour-preview" data-preview="chaplain" width="20" height="20"></canvas>
               <div>
-                <span class="quest-kicker">RECLUSIAM PROMOTION QUEST</span>
-                <strong class="quest-title">${CHAPLAIN_QUEST.name}</strong>
+                <span class="quest-kicker">RECLUSIAM ASCENSION // TACTICUS ONLY</span>
+                <strong class="quest-title">${CHAPLAIN_RANK.name}</strong>
               </div>
             </div>
-            <span class="quest-badge">${reqHorns} HORNS</span>
+            <span class="quest-badge">${reqChapHorns} HORNS</span>
           </div>
 
           <div class="quest-progress-wrap">
             <div class="quest-progress-label">
               <span>CHAOS DEMON HORNS DELIVERED</span>
-              <span>${delHorns} / ${reqHorns} HORNS</span>
+              <span>${delChapHorns} / ${reqChapHorns} HORNS</span>
             </div>
             <div class="quest-progress-bar">
-              <div class="quest-progress-fill quest-progress-fill-horn" style="--pct: ${pctHorns.toFixed(1)}%"></div>
+              <div class="quest-progress-fill quest-progress-fill-horn" style="--pct: ${pctChapHorns.toFixed(1)}%"></div>
             </div>
           </div>
 
           <ul class="quest-perks">
             <li>
-              <strong>ABSOLVOR BOLT PISTOL</strong>
-              High-damage Chaplain bolt pistol replacing standard Bolter on Slot [1].
+              <strong>CROZIUS ARCANUM &amp; ABSOLVOR</strong>
+              Crozius power maul (129 DMG, 44px range, quicker than Relic Blade) + Absolvor Pistol.
             </li>
             <li>
-              <strong>EXECUTIONER RELIC BLADE</strong>
-              Slow, massive-damage melee blade with ultra-wide sweep on Slot [5].
-            </li>
-            <li>
-              <strong>15% ATTACK BLOCK + 0.3S STUN</strong>
-              15% chance to negate any incoming attack and stun the attacker for 0.3 seconds.
-            </li>
-            <li>
-              <strong>REWARD: JUDICIAR RANK</strong>
-              Consume 100 Chaos Demon Horns to ascend as a Chapter Judiciar.
+              <strong>FULL BLACK SUIT &amp; 15S LITANY [F]</strong>
+              Tacticus-only black suit + 15s faster attacks, more damage &amp; speed (45s recharge).
             </li>
           </ul>
 
           <div class="quest-footer">
-            <span class="quest-note">Giving Demon Horns consumes them toward your Judiciar oath.</span>
-            <button class="quest-donate-btn" type="button" data-donate-horns ${giveHorns <= 0 ? 'disabled' : ''}>
-              ${btnText}
+            <span class="quest-note">Requires 310 Chaos Demon Horns. Usable only while wearing Tacticus Armour.</span>
+            <button class="quest-donate-btn" type="button" data-donate-chaplain ${giveChapHorns <= 0 ? 'disabled' : ''}>
+              ${chapBtnText}
             </button>
           </div>
         </div>
@@ -1146,7 +1277,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyR') {
     engine.triggerReload();
   } else if (e.code === 'Digit1') {
-    engine.selectWeapon(engine.state.rank === 'judiciar' ? 'absolvor' : 'bolter');
+    engine.selectWeapon((engine.state.rank === 'judiciar' || engine.state.rank === 'chaplain') ? 'absolvor' : 'bolter');
   } else if (e.code === 'Digit2') {
     engine.selectWeapon('shotgun');
   } else if (e.code === 'Digit3') {
@@ -1155,9 +1286,11 @@ window.addEventListener('keydown', (e) => {
     engine.selectWeapon('flamer');
   } else if (e.code === 'Digit5') {
     engine.selectWeapon(
-      engine.state.rank === 'judiciar'
-        ? 'relicBlade'
-        : (engine.state.equippedWeapons.dualKnife ? 'dualKnife' : 'knife')
+      engine.state.rank === 'chaplain'
+        ? 'crozius'
+        : engine.state.rank === 'judiciar'
+          ? 'relicBlade'
+          : (engine.state.equippedWeapons.dualKnife ? 'dualKnife' : 'knife')
     );
   } else if (e.code === 'KeyQ') {
     engine.cycleWeapon(1);
@@ -1337,6 +1470,12 @@ hud.employmentBody.addEventListener('click', (e) => {
   if (donateHornsBtn) {
     audio.unlock();
     engine.donateChaplainQuestHorns();
+    return;
+  }
+  const donateChapBtn = e.target.closest('button[data-donate-chaplain]');
+  if (donateChapBtn) {
+    audio.unlock();
+    engine.donateChaplainRankHorns();
     return;
   }
   const donateBtn = e.target.closest('button[data-donate-skulls]');

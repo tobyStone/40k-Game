@@ -279,6 +279,21 @@ export class RetroAudio {
     this._toneDrop('triangle', 1120, 210, 0.16, 0.06);
   }
 
+  croziusSlash() {
+    // Crackling golden Crozius Arcanum power-maul smash!
+    this._noise(0.12, 0.095, 2500, 'bandpass');
+    this._toneDrop('sawtooth', 880, 165, 0.14, 0.08);
+    this._toneDrop('square', 1320, 310, 0.11, 0.05);
+  }
+
+  chaplainLitany() {
+    // Heroic booming Litany of Hate battle chant chord!
+    this._noise(0.15, 0.075, 1100, 'bandpass');
+    [220, 329.63, 440, 554.37, 659.25].forEach((f, idx) => {
+      this._synthVoice({ type: 'sawtooth', freq: f, duration: 0.22, gain: 0.06, cutoff: 2600, delay: idx * 0.055 });
+    });
+  }
+
   judiciarBlock() {
     // Crisp metallic Tempormortis parry *CLANG!* + stasis chime
     if (!this._allowSfx('judiciarBlock', 0.06)) return;

@@ -531,7 +531,7 @@ export class PixelRenderer {
     }
 
     // 6. Combat dash 16-bit cyan afterimage ghosts
-    const playerSheet = this._getPlayerSheet(state.player.armour);
+    const playerSheet = this._getPlayerSheet(state.player.armour, state.player.rank);
     for (const ghost of state.dashGhosts) {
       const ghostSheet = playerSheet[ghost.facing] || playerSheet.side;
       const sprite = ghostSheet.flash[0];
@@ -668,7 +668,7 @@ export class PixelRenderer {
     }
 
     // 5. Dash ghosts inside ship
-    const shipPlayerSheet = this._getPlayerSheet(state.player.armour);
+    const shipPlayerSheet = this._getPlayerSheet(state.player.armour, state.player.rank);
     for (const ghost of state.dashGhosts) {
       const ghostSheet = shipPlayerSheet[ghost.facing] || shipPlayerSheet.side;
       const sprite = ghostSheet.flash[0];
@@ -691,6 +691,8 @@ export class PixelRenderer {
       this._drawCaptainCrest(ctx, px, py, facing, p.lastFlip, frameIdx);
     } else if (p.rank === 'lieutenant') {
       this._drawLieutenantStripe(ctx, px, py, facing, p.lastFlip, frameIdx);
+    } else if (p.rank === 'judiciar') {
+      this._drawJudiciarCowl(ctx, px, py, facing, p.lastFlip, frameIdx);
     }
 
     // 7. Ambient 16-bit additive ship lighting (Drop Pad glow, Armoury forge glow, Cogitator glow)
@@ -801,10 +803,16 @@ export class PixelRenderer {
       this._stampGlow(ctx, glow, lx, ly);
     }
 
-    // Dash thruster blue aura
+    // Dash thruster blue aura & Chaplain Litany of Hate blazing golden-crimson aura!
     if (state.player.dashTimer > 0) {
       ctx.globalAlpha = 0.8;
       this._stampGlow(ctx, this.glows.blue, state.player.x, state.player.y);
+    }
+    if ((state.player.litanyTimer || 0) > 0) {
+      ctx.globalAlpha = 0.65 + Math.sin(state.time * 16) * 0.18;
+      this._stampGlow(ctx, this.glows.warm, state.player.x, state.player.y);
+      ctx.globalAlpha = 0.45;
+      this._stampGlow(ctx, this.glows.red, state.player.x, state.player.y);
     }
 
     // Summoned allied Reivers grav-drop & muzzle light
@@ -987,19 +995,19 @@ export class PixelRenderer {
       const headA = startA + (endA - startA) * Math.min(1, prog * 1.35);
       const tailA = startA + (endA - startA) * Math.max(0, prog * 1.1 - 0.55);
 
-      const steps = sl.isRelicBlade ? 28 : sl.isDual ? 20 : 16;
+      const steps = sl.isRelicBlade ? 28 : sl.isCrozius ? 22 : sl.isDual ? 20 : 16;
       for (let i = 0; i <= steps; i++) {
         const f = i / steps;
         const a = tailA + (headA - tailA) * f;
         const rOuter = sl.range - 3 + Math.sin(f * Math.PI) * (sl.isRelicBlade ? 4 : 3);
-        const rInner = rOuter - (sl.isRelicBlade ? 10 : sl.isDual ? 7 : 5);
+        const rInner = rOuter - (sl.isRelicBlade ? 10 : sl.isCrozius ? 8 : sl.isDual ? 7 : 5);
 
         const ox = Math.round(sl.x + Math.cos(a) * rOuter);
         const oy = Math.round(sl.y + Math.sin(a) * rOuter);
         const ix = Math.round(sl.x + Math.cos(a) * rInner);
         const iy = Math.round(sl.y + Math.sin(a) * rInner);
 
-        // Trailing Executioner Relic Blade (crimson-gold), Dual Knives (solar-gold), or Combat Knife (steel-blue)
+        // Trailing Relic Blade (crimson-gold), Crozius (blazing white-gold power field), Dual Knives, or Combat Knife
         if (sl.isRelicBlade) {
           const rMid = (rOuter + rInner) * 0.5;
           const mx = Math.round(sl.x + Math.cos(a) * rMid);
@@ -1009,6 +1017,16 @@ export class PixelRenderer {
           ctx.fillStyle = f > 0.45 ? '#ffe98a' : '#ff475c';
           ctx.fillRect(mx - 1, my - 1, 3, 3);
           ctx.fillStyle = f > 0.40 ? '#c92039' : '#6e1022';
+          ctx.fillRect(ix, iy, 2, 2);
+        } else if (sl.isCrozius) {
+          const rMid = (rOuter + rInner) * 0.5;
+          const mx = Math.round(sl.x + Math.cos(a) * rMid);
+          const my = Math.round(sl.y + Math.sin(a) * rMid);
+          ctx.fillStyle = f > 0.52 ? '#ffffff' : f > 0.22 ? '#fff4a3' : '#ffd447';
+          ctx.fillRect(ox - 1, oy - 1, f > 0.42 ? 3 : 2, f > 0.42 ? 3 : 2);
+          ctx.fillStyle = f > 0.45 ? '#ffd447' : '#c28625';
+          ctx.fillRect(mx - 1, my - 1, 2, 2);
+          ctx.fillStyle = f > 0.5 ? '#8cc4ff' : '#c28625';
           ctx.fillRect(ix, iy, 2, 2);
         } else if (sl.isDual) {
           ctx.fillStyle = f > 0.62 ? '#ffffff' : f > 0.28 ? '#ffe98a' : '#f5c747';
@@ -1210,7 +1228,8 @@ export class PixelRenderer {
     return ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
   }
 
-  _getPlayerSheet(armour) {
+  _getPlayerSheet(armour, rank = null) {
+    if (rank === 'chaplain') return this.sprites.chaplain;
     if (armour === 'tacticus') return this.sprites.tacticus;
     if (armour === 'reiver') return this.sprites.reiver;
     return this.sprites.scout;
@@ -1221,6 +1240,14 @@ export class PixelRenderer {
     const py = Math.round(player.y);
     this._drawPixelShadow(ctx, px, py + 8, 12);
 
+    // Subtle pulsing golden battle ring beneath Chaplain during active 15s Litany of Hate!
+    if ((player.litanyTimer || 0) > 0) {
+      const pulse = Math.round(Math.sin(state.time * 14) * 1);
+      ctx.strokeStyle = '#ffd447';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px - 9 - pulse + 0.5, py + 4 + 0.5, 18 + pulse * 2, 7);
+    }
+
     const octant = this._getAimOctant(player.aimAngle);
     const facing = octant === 6 ? 'up' : octant === 2 ? 'down' : 'side';
     const flipBody = octant === 3 || octant === 4 || octant === 5;
@@ -1228,7 +1255,7 @@ export class PixelRenderer {
     player.lastFlip = flipBody;
 
     const frameIdx = player.moving ? (Math.floor(state.time * 10) & 1) : 0;
-    const armourSheet = this._getPlayerSheet(player.armour);
+    const armourSheet = this._getPlayerSheet(player.armour, player.rank);
     const sheet = armourSheet[facing];
     const sprite = player.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
 
@@ -1386,7 +1413,8 @@ export class PixelRenderer {
     const weaponSprites = this.sprites.weapons[player.weapon] || this.sprites.weapons.bolter;
     const isSniper = player.weapon === 'sniper';
     const isRelicBlade = player.weapon === 'relicBlade';
-    const reach = isRelicBlade ? 3 : isSniper ? 2 : 0;
+    const isCrozius = player.weapon === 'crozius';
+    const reach = isRelicBlade ? 3 : (isSniper || isCrozius) ? 2 : 0;
     const firing = player.muzzleTimer > 0;
 
     const configs = [
@@ -1503,14 +1531,15 @@ export class PixelRenderer {
     const isKnife = state.player.weapon === 'knife';
     const isDualKnife = state.player.weapon === 'dualKnife';
     const isRelicBlade = state.player.weapon === 'relicBlade';
+    const isCrozius = state.player.weapon === 'crozius';
     const isAbsolvor = state.player.weapon === 'absolvor';
-    const baseR = isRelicBlade ? 9 : isFlamer ? 8 : (isShotgun || isDualKnife) ? 7 : isKnife ? 6 : isSniper ? 4 : 5;
+    const baseR = isRelicBlade ? 9 : isFlamer ? 8 : (isShotgun || isDualKnife || isCrozius) ? 7 : isKnife ? 6 : isSniper ? 4 : 5;
     const r = state.player.muzzleTimer > 0 ? baseR + 2 : baseR;
     const color = state.player.reloadTimer > 0
       ? '#ffd447'
       : isRelicBlade
         ? '#ff5c70'
-        : isAbsolvor
+        : (isAbsolvor || isCrozius)
           ? '#ffd447'
           : isFlamer
             ? '#ff511c'
