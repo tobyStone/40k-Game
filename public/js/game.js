@@ -3003,7 +3003,7 @@ export class GameEngine {
         shootCooldown: 1.9,
       },
       carnifex: {
-        hp: 800,
+        hp: 1300,
         speed: 44,
         radius: 17,
         contactDamage: 45,
