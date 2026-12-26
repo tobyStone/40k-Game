@@ -157,6 +157,7 @@ function renderHtmlSpritePreviews() {
     flayed_one: renderer.sprites.flayed_one.frames[0],
     immortal: renderer.sprites.immortal.frames[0],
     overlord: renderer.sprites.overlord.frames[0],
+    doomstalker: renderer.sprites.doomstalker.frames[0],
     bloodletter: renderer.sprites.bloodletter.frames[0],
     flesh_hound: renderer.sprites.flesh_hound.frames[0],
     chaos_marine: renderer.sprites.chaos_marine.frames[0],
@@ -459,7 +460,7 @@ function updateHud(state) {
       const bossPct = Math.max(0, Math.min(100, (activeBoss.hp / activeBoss.maxHp) * 100));
       const bossPreview = activeBoss.bossPreview || activeBoss.kind;
       hud.bossHud.hidden = false;
-      hud.bossHud.classList.toggle('is-necron', activeBoss.kind === 'overlord');
+      hud.bossHud.classList.toggle('is-necron', activeBoss.kind === 'overlord' || activeBoss.kind === 'doomstalker');
       hud.bossName.textContent = activeBoss.bossTitle || 'WAVE 08 BOSS';
       hud.bossHpText.textContent = `${Math.max(0, Math.ceil(activeBoss.hp))} / ${activeBoss.maxHp}`;
       hud.bossHpFill.style.setProperty('--pct', `${bossPct.toFixed(1)}%`);
@@ -487,7 +488,7 @@ function showWaveBanner(waveNum, missionId = engine.state.missionId) {
         : 'RAZORBACK ARMORED SPEARHEAD';
   } else if (missionId === 'necron_vehicle') {
     subtitle = waveNum >= 8
-      ? 'BOSS: NECRON PHAEREKH OVERLORD!'
+      ? 'BOSS: CANOPTEK DOOMSTALKER!'
       : waveNum === 7
         ? 'HEAVY RAZORBACK NECRON PHALANX!'
         : 'RAZORBACK TOMB ASSAULT';

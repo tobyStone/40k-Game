@@ -444,6 +444,28 @@ export class RetroAudio {
     this._noise(0.2, 0.085, 650, 'lowpass');
   }
 
+  doomstalkerSwing() {
+    if (!this._allowSfx('doomstalkerSwing', 0.1)) return;
+    // Giant metallic Necron stilt-scythe sweep!
+    this._toneDrop('sawtooth', 420, 68, 0.22, 0.11);
+    this._noise(0.18, 0.1, 1400, 'bandpass');
+  }
+
+  teslaCannon() {
+    if (!this._allowSfx('teslaCannon', 0.04)) return;
+    // Snappy crackling rapid-fire Necron Tesla arc zap!
+    this._toneDrop('square', 1180, 260, 0.075, 0.075);
+    this._noise(0.055, 0.05, 3200, 'highpass');
+  }
+
+  doomsdayLaser() {
+    if (!this._allowSfx('doomsdayLaser', 0.12)) return;
+    // Booming wide-spread Necron Doomsday Blaster multi-beam discharge!
+    this._toneDrop('sawtooth', 880, 72, 0.42, 0.13);
+    this._toneDrop('square', 520, 54, 0.38, 0.09);
+    this._noise(0.32, 0.12, 1800, 'bandpass');
+  }
+
   playerHit() {
     this._toneDrop('sawtooth', 160, 44, 0.2, 0.11);
     this._noise(0.14, 0.09, 550, 'lowpass');

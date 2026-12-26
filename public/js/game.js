@@ -177,16 +177,16 @@ export const MISSION_DEFS = [
     code: 'VEHICLE 02',
     name: 'RAZORBACK: NECRON PHALANX',
     subtitle: 'ARMORED ASSAULT // WIDE TOMB SECTOR 04',
-    desc: '8 waves of huge Flayed One, Immortal & Overlord phalanxes + Wave 8 Boss! Pilot a 1000 HP Razorback across a wide battlefield.',
+    desc: '8 waves of huge Flayed One, Immortal & Overlord phalanxes + Wave 8 Canoptek Doomstalker Boss! Pilot a 1000 HP Razorback.',
     waves: 8,
     preview: 'razorback',
     accent: 'necron',
     theme: 'necron',
     isVehicle: true,
     baseMissionId: 'necron_incursion',
-    victoryKicker: 'ARMORED SPEARHEAD VICTORIOUS // PHALANX SHATTERED',
-    victoryTitle: 'PHALANX SHATTERED!',
-    clearPopup: 'PHALANX SHATTERED!',
+    victoryKicker: 'ARMORED SPEARHEAD VICTORIOUS // DOOMSTALKER SHATTERED',
+    victoryTitle: 'DOOMSTALKER SHATTERED!',
+    clearPopup: 'DOOMSTALKER SLAIN!',
   },
   {
     id: 'chaos_vehicle',
@@ -1806,7 +1806,7 @@ export class GameEngine {
       if (perp <= e.radius + 6) {
         this._applyDamageToEnemy(e, def.damage, { antiArmor: true });
         e.hitFlash = 0.16;
-        const kbScale = e.kind === 'carnifex'
+        const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker')
           ? 0.22
           : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
             ? 0.45
@@ -2085,7 +2085,7 @@ export class GameEngine {
         if (isChaos) {
           queue.push('bloodthirster', 'berzerker', 'berzerker', 'chaos_marine', 'chaos_marine');
         } else if (isNecron) {
-          queue.push('overlord', 'immortal', 'immortal', 'immortal', 'immortal');
+          queue.push('doomstalker');
         } else {
           queue.push('carnifex');
         }
@@ -2208,7 +2208,7 @@ export class GameEngine {
     const popX = s.isVehicleMission ? s.player.x : WORLD_W / 2;
     const popY = s.isVehicleMission ? s.player.y - 26 : WORLD_H / 2 - 22;
     const waveLabel = isVehicleBoss
-      ? (isChaos ? 'BOSS: BLOODTHIRSTER!' : isNecron ? 'BOSS: OVERLORD!' : 'BOSS: CARNIFEX!')
+      ? (isChaos ? 'BOSS: BLOODTHIRSTER!' : isNecron ? 'BOSS: DOOMSTALKER!' : 'BOSS: CARNIFEX!')
       : isFinalWave
         ? `FINAL WAVE ${waveNum}!`
         : `WAVE ${waveNum}!`;
@@ -2440,7 +2440,7 @@ export class GameEngine {
             p.ramHitIds.add(e.id);
             this._applyDamageToEnemy(e, p.ramDamage || 95, { antiArmor: true });
             e.hitFlash = 0.14;
-            const kbScale = e.kind === 'carnifex'
+            const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker')
               ? 0.25
               : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
                 ? 0.55
@@ -2619,7 +2619,7 @@ export class GameEngine {
       e.hitFlash = (def.isRelicBlade || def.isCrozius) ? 0.12 : 0.09;
       const nx = dist > 0.01 ? dx / dist : Math.cos(p.aimAngle);
       const ny = dist > 0.01 ? dy / dist : Math.sin(p.aimAngle);
-      const kbScale = e.kind === 'carnifex'
+      const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker')
         ? 0.20
         : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
           ? 0.45
@@ -2775,7 +2775,7 @@ export class GameEngine {
           e.hitFlash = 0.05;
           this._spawnParticles(e.x, e.y, def.isFlamestorm ? '#ffd447' : '#ff8a24', def.isFlamestorm ? 2 : 1, 38);
         }
-        const kbScale = (e.kind === 'carnifex' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.25 : 1;
+        const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.25 : 1;
         e.vx += cos * def.knockback * kbScale * dt * 8;
         e.vy += sin * def.knockback * kbScale * dt * 8;
 
@@ -2954,7 +2954,7 @@ export class GameEngine {
     const s = this.state;
     const p = s.player;
 
-    const minVentDist = (kind === 'carnifex' || (s.isVehicleMission && s.wave >= 8)) ? 130 : 72;
+    const minVentDist = (kind === 'carnifex' || kind === 'doomstalker' || (s.isVehicleMission && s.wave >= 8)) ? 145 : 72;
     const candidates = s.spawnVents.filter((v) => Math.hypot(v.x - p.x, v.y - p.y) > minVentDist);
     const pool = candidates.length > 0 ? candidates : s.spawnVents;
     const vent = pool[Math.floor(Math.random() * pool.length)];
@@ -3076,6 +3076,19 @@ export class GameEngine {
         animSpeed: 6,
         shootCooldown: 2.0,
       },
+      doomstalker: {
+        hp: 1300,
+        speed: 54,
+        radius: 17,
+        contactDamage: 42,
+        rangedDamage: 24,
+        score: 5000,
+        animSpeed: 5,
+        isWaveBoss: true,
+        bossTitle: 'CANOPTEK DOOMSTALKER',
+        bossPreview: 'doomstalker',
+        weaveSign: Math.random() > 0.5 ? 1 : -1,
+      },
       // ---------- CHAOS INCURSION (CHAOS MARINES & DAEMONS OF KHORNE) ----------
       bloodletter: {
         hp: 95 + wave * 12,
@@ -3136,8 +3149,7 @@ export class GameEngine {
       !hasWaveBossAlready &&
       s.isVehicleMission &&
       s.wave >= 8 &&
-      ((s.missionId === 'necron_vehicle' && kind === 'overlord') ||
-        (s.missionId === 'chaos_vehicle' && kind === 'bloodthirster'));
+      (s.missionId === 'chaos_vehicle' && kind === 'bloodthirster');
     const spawnHp = promoteToWave8Boss ? 800 : cfg.hp;
     const isWaveBoss = Boolean(cfg.isWaveBoss || promoteToWave8Boss);
     const bossTitle = cfg.bossTitle || (
@@ -3185,6 +3197,13 @@ export class GameEngine {
       devourerWavesLeft: 0,
       devourerWaveTimer: 0,
       devourerBaseAngle: 0,
+      teslaCooldown: 1.5,
+      teslaShotsLeft: 0,
+      teslaShotTimer: 0,
+      doomLaserCooldown: 3.1,
+      doomLaserTelegraphTimer: 0,
+      doomLaserAngle: 0,
+      doomLaserSpread: [-0.44, -0.22, 0, 0.22, 0.44],
       hitFlash: 0,
       stunTimer: 0,
       facingLeft: vent.x > p.x,
@@ -3515,6 +3534,245 @@ export class GameEngine {
     }
   }
 
+  _doomstalkerWideMelee(e) {
+    const s = this.state;
+    const p = s.player;
+    const angle = Math.atan2(p.y - e.y, p.x - e.x);
+    const range = 84;        // Quite large sweeping tripod-leg melee swing!
+    const arcHalfAngle = 1.62; // ~186° huge sweeping arc
+
+    e.meleeCooldown = 1.55;
+    s.shake = Math.max(s.shake, 4.2);
+    this.audio.doomstalkerSwing();
+    s.slashes.push({
+      x: e.x,
+      y: e.y,
+      angle,
+      range,
+      arcHalfAngle,
+      isDoomstalkerSwing: true,
+      dir: (Math.floor(s.time * 4) & 1) === 0 ? 1 : -1,
+      life: 0.24,
+      maxLife: 0.24,
+    });
+    this._spawnParticles(e.x + Math.cos(angle) * 28, e.y + Math.sin(angle) * 28, '#3df57d', 12, 95);
+    this._spawnParticles(e.x + Math.cos(angle) * 28, e.y + Math.sin(angle) * 28, '#b8ffd2', 8, 82);
+
+    const dx = p.x - e.x;
+    const dy = p.y - e.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= range + p.radius) {
+      let diff = Math.atan2(dy, dx) - angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) <= arcHalfAngle) {
+        this._damagePlayer(52, e);
+        // Heavy metallic knockback pushes the Razorback back out to standoff range!
+        const nx = dist > 0.01 ? dx / dist : Math.cos(angle);
+        const ny = dist > 0.01 ? dy / dist : Math.sin(angle);
+        p.x += nx * 18;
+        p.y += ny * 18;
+        this._constrainEntity(p);
+      }
+    }
+  }
+
+  _doomstalkerFireTeslaShot(e) {
+    const p = this.state.player;
+    const baseAngle = Math.atan2(p.y - e.y, p.x - e.x);
+    const jitter = (Math.random() - 0.5) * 0.10;
+    const ang = baseAngle + jitter;
+    this._fireAcid(
+      e.x + Math.cos(ang) * 16,
+      e.y + Math.sin(ang) * 16,
+      ang,
+      255,
+      14,
+      'tesla',
+      e
+    );
+    this.audio.teslaCannon();
+    e.teslaShotsLeft -= 1;
+    e.teslaShotTimer = 0.13; // Rapid quick-fire Tesla bursts!
+  }
+
+  _fireDoomstalkerWideLaser(e) {
+    const s = this.state;
+    const p = s.player;
+    const baseAngle = e.doomLaserAngle || 0;
+    const spreadOffsets = e.doomLaserSpread || [-0.44, -0.22, 0, 0.22, 0.44];
+    const worldW = s.worldW || WORLD_W;
+    const worldH = s.worldH || WORLD_H;
+    const minX = WALL_PAD;
+    const maxX = worldW - WALL_PAD;
+    const minY = WALL_PAD;
+    const maxY = worldH - WALL_PAD;
+
+    let hitPlayer = false;
+    for (const offset of spreadOffsets) {
+      const ang = baseAngle + offset;
+      const cos = Math.cos(ang);
+      const sin = Math.sin(ang);
+      const startX = e.x + cos * 16;
+      const startY = e.y + sin * 16;
+
+      let maxDist = Math.hypot(worldW, worldH);
+      if (Math.abs(cos) > 0.0001) {
+        const tx = (cos > 0 ? maxX - startX : minX - startX) / cos;
+        if (tx > 0 && tx < maxDist) maxDist = tx;
+      }
+      if (Math.abs(sin) > 0.0001) {
+        const ty = (sin > 0 ? maxY - startY : minY - startY) / sin;
+        if (ty > 0 && ty < maxDist) maxDist = ty;
+      }
+      const endX = clamp(startX + cos * maxDist, minX, maxX);
+      const endY = clamp(startY + sin * maxDist, minY, maxY);
+      const segLen = Math.hypot(endX - startX, endY - startY) || 1;
+      const ux = (endX - startX) / segLen;
+      const uy = (endY - startY) / segLen;
+
+      s.lasBeams.push({
+        x1: startX,
+        y1: startY,
+        x2: endX,
+        y2: endY,
+        kind: 'doomsday',
+        life: 0.46,
+        maxLife: 0.46,
+      });
+      this.renderer.stampScorch(endX, endY, 7);
+      this._spawnParticles(endX, endY, '#3df57d', 6, 75);
+
+      if (!hitPlayer && p.dashTimer <= 0) {
+        const dx = p.x - startX;
+        const dy = p.y - startY;
+        const proj = dx * ux + dy * uy;
+        const perp = Math.abs(-dx * uy + dy * ux);
+        if (proj >= -p.radius && proj <= segLen + p.radius && perp <= p.radius + 6) {
+          hitPlayer = true;
+        }
+      }
+    }
+
+    this.audio.doomsdayLaser();
+    s.shake = Math.max(s.shake, 5.2);
+    if (hitPlayer) {
+      this._damagePlayer(42, e);
+      this._spawnParticles(p.x, p.y, '#3df57d', 12, 85);
+      this._spawnParticles(p.x, p.y, '#b8ffd2', 6, 65);
+    }
+
+    e.doomLaserCooldown = 5.4;
+  }
+
+  _updateDoomstalkerBoss(e, dt, dx, dy, dist) {
+    const s = this.state;
+    e.meleeCooldown = Math.max(0, (e.meleeCooldown || 0) - dt);
+    e.teslaCooldown = Math.max(0, (e.teslaCooldown || 0) - dt);
+    e.doomLaserCooldown = Math.max(0, (e.doomLaserCooldown || 0) - dt);
+
+    // 1. Active quick-fire mid-range Tesla Cannon burst
+    if ((e.teslaShotsLeft || 0) > 0) {
+      e.teslaShotTimer -= dt;
+      if (e.teslaShotTimer <= 0) {
+        this._doomstalkerFireTeslaShot(e);
+      }
+    }
+
+    // 2. Active far-range wide-spread Doomsday Laser telegraph -> fire 5 fanning lasers!
+    if ((e.doomLaserTelegraphTimer || 0) > 0) {
+      e.doomLaserTelegraphTimer -= dt;
+      if (e.doomLaserTelegraphTimer <= 0) {
+        e.doomLaserTelegraphTimer = 0;
+        this._fireDoomstalkerWideLaser(e);
+      }
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      e.vx *= Math.pow(0.02, dt);
+      e.vy *= Math.pow(0.02, dt);
+      this._constrainEntity(e);
+      return;
+    }
+
+    // 3. Standoff / Into-View Movement:
+    //    - If player moves away so Doomstalker is out of view (or past edge), walk into view, then STOP closing!
+    //    - If player pushes too close (< 126px), backpedal & strafe to keep its preferred standoff distance!
+    //    - In standoff sweet spot (in view, 126..168px), hold distance and strafe smoothly!
+    const dirX = dx / dist;
+    const dirY = dy / dist;
+    const perpX = -dirY * (e.weaveSign || 1);
+    const perpY = dirX * (e.weaveSign || 1);
+    e.facingLeft = dx < 0;
+
+    const outOfView = Math.abs(dx) > 148 || Math.abs(dy) > 82 || dist > 168;
+    let moveX = 0;
+    let moveY = 0;
+    let speedMult = 1;
+
+    if (outOfView) {
+      // Walk steadily into view, steering cleanly around cover pylons, then stop advancing closer!
+      const aheadBlocked = this._lineBlockedByObstacles(e.x, e.y, e.x + dirX * 28, e.y + dirY * 28);
+      if (aheadBlocked) {
+        moveX = dirX * 0.35 + perpX * 0.94;
+        moveY = dirY * 0.35 + perpY * 0.94;
+        const mLen = Math.hypot(moveX, moveY) || 1;
+        moveX /= mLen;
+        moveY /= mLen;
+      } else {
+        moveX = dirX;
+        moveY = dirY;
+      }
+      speedMult = 1.15;
+    } else if (dist < 126) {
+      // Prefers to keep its distance: back away from the Razorback while strafing!
+      const worldW = s.worldW || VEHICLE_W;
+      const worldH = s.worldH || VEHICLE_H;
+      const nearWall =
+        e.x < WALL_PAD + 38 ||
+        e.x > worldW - WALL_PAD - 38 ||
+        e.y < WALL_PAD + 38 ||
+        e.y > worldH - WALL_PAD - 38;
+      moveX = nearWall ? (perpX * 0.9 - dirX * 0.35) : (-dirX * 0.88 + perpX * 0.35);
+      moveY = nearWall ? (perpY * 0.9 - dirY * 0.35) : (-dirY * 0.88 + perpY * 0.35);
+      const mLen = Math.hypot(moveX, moveY) || 1;
+      moveX /= mLen;
+      moveY /= mLen;
+      speedMult = 0.92;
+    } else {
+      // Comfortably in view at preferred standoff range: hold distance, gently strafe!
+      moveX = perpX * 0.45;
+      moveY = perpY * 0.45;
+      speedMult = 1.0;
+    }
+
+    e.x += (moveX * e.speed * speedMult + e.vx) * dt;
+    e.y += (moveY * e.speed * speedMult + e.vy) * dt;
+    e.vx *= Math.pow(0.02, dt);
+    e.vy *= Math.pow(0.02, dt);
+    this._constrainEntity(e);
+
+    // 4. Quite Large Close-Range Melee Swings if player pushes into melee range!
+    if (dist <= 82 && e.meleeCooldown <= 0) {
+      this._doomstalkerWideMelee(e);
+    }
+
+    // 5. Mid-Range Quick-Fire Tesla Cannon (rapid 5-shot burst when in mid range!)
+    if (dist <= 215 && e.teslaCooldown <= 0 && (e.teslaShotsLeft || 0) <= 0 && (e.doomLaserTelegraphTimer || 0) <= 0) {
+      e.teslaShotsLeft = 5;
+      e.teslaShotTimer = 0;
+      e.teslaCooldown = 2.75;
+      this._spawnPopup(e.x, e.y - 24, 'TESLA!', '#3df57d');
+      this._doomstalkerFireTeslaShot(e);
+    }
+
+    // 6. Far-Range, Wide-Spread Doomsday Laser!
+    if (dist >= 115 && e.doomLaserCooldown <= 0 && (e.doomLaserTelegraphTimer || 0) <= 0) {
+      e.doomLaserAngle = Math.atan2(dy, dx);
+      e.doomLaserTelegraphTimer = 0.72;
+      this._spawnPopup(e.x, e.y - 24, 'DOOMSDAY LASER!', '#b8ffd2');
+    }
+  }
+
   _updateEnemies(dt) {
     const s = this.state;
     const p = s.player;
@@ -3540,6 +3798,10 @@ export class GameEngine {
 
       if (e.kind === 'carnifex') {
         this._updateCarnifexBoss(e, dt, dx, dy, dist);
+        continue;
+      }
+      if (e.kind === 'doomstalker') {
+        this._updateDoomstalkerBoss(e, dt, dx, dy, dist);
         continue;
       }
 
@@ -4037,7 +4299,7 @@ export class GameEngine {
               ? '#eb8cff'
               : (b.kind === 'barb' || b.kind === 'chaos_bolt' || b.kind === 'warpfire')
                 ? '#ff511c'
-                : (b.kind === 'gauss' || b.kind === 'gauss_orb')
+                : (b.kind === 'gauss' || b.kind === 'gauss_orb' || b.kind === 'tesla')
                   ? '#3df57d'
                   : '#a8ff33';
           this._spawnParticles(b.x, b.y, wallColor, isHeavyEnemy ? 7 : 4, isHeavyEnemy ? 68 : 48);
@@ -4064,7 +4326,7 @@ export class GameEngine {
               ? '#eb8cff'
               : (b.kind === 'barb' || b.kind === 'chaos_bolt' || b.kind === 'warpfire')
                 ? '#ff511c'
-                : (b.kind === 'gauss' || b.kind === 'gauss_orb')
+                : (b.kind === 'gauss' || b.kind === 'gauss_orb' || b.kind === 'tesla')
                   ? '#3df57d'
                   : '#a8ff33';
           this._spawnParticles(b.x, b.y, hitColor, isHeavyEnemy ? 8 : 5, isHeavyEnemy ? 72 : 55);
@@ -4107,6 +4369,7 @@ export class GameEngine {
             b.hitIds.add(e.id);
             const isCrit = b.kind === 'sniper' && (
               e.kind === 'carnifex' ||
+              e.kind === 'doomstalker' ||
               e.kind === 'warrior' ||
               e.kind === 'barbgaunt' ||
               e.kind === 'immortal' ||
@@ -4120,7 +4383,7 @@ export class GameEngine {
             e.hitFlash = 0.08;
 
             const len = Math.hypot(b.vx, b.vy) || 1;
-            const kbScale = e.kind === 'carnifex'
+            const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker')
               ? 0.18
               : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
                 ? 0.30
@@ -4135,7 +4398,8 @@ export class GameEngine {
               e.kind === 'necron_warrior' ||
               e.kind === 'flayed_one' ||
               e.kind === 'immortal' ||
-              e.kind === 'overlord';
+              e.kind === 'overlord' ||
+              e.kind === 'doomstalker';
             const isChaosEnemy =
               e.kind === 'bloodletter' ||
               e.kind === 'flesh_hound' ||
@@ -4181,7 +4445,7 @@ export class GameEngine {
         const isWarpfire = b.kind === 'warpfire';
         const isChaosBolt = b.kind === 'chaos_bolt';
         const isGaussOrb = b.kind === 'gauss_orb';
-        const isGauss = b.kind === 'gauss' || isGaussOrb;
+        const isGauss = b.kind === 'gauss' || isGaussOrb || b.kind === 'tesla';
         const isHeavyShot = isBarb || isGaussOrb || isWarpfire;
         const hitR = isHeavyShot ? 3.5 : 2.5;
         const hitCol = b.kind === 'devourer'
@@ -4300,7 +4564,7 @@ export class GameEngine {
         this._applyDamageToEnemy(e, Math.round(damage * falloff), { antiArmor: true });
         e.hitFlash = 0.12;
         const push = Math.max(1, d);
-        const kbMult = e.kind === 'carnifex' ? 0.25 : 1;
+        const kbMult = (e.kind === 'carnifex' || e.kind === 'doomstalker') ? 0.25 : 1;
         e.vx += ((e.x - x) / push) * 140 * kbMult;
         e.vy += ((e.y - y) / push) * 140 * kbMult;
         if (e.hp <= 0) {
@@ -4356,7 +4620,8 @@ export class GameEngine {
       e.kind === 'necron_warrior' ||
       e.kind === 'flayed_one' ||
       e.kind === 'immortal' ||
-      e.kind === 'overlord';
+      e.kind === 'overlord' ||
+      e.kind === 'doomstalker';
 
     const gained = e.score * s.combo;
     const creditReward = e.isWaveBoss ? 250 : isChaos ? 40 : 20;
@@ -4382,6 +4647,7 @@ export class GameEngine {
       flayed_one: ['#6e1022', '#3df57d'],
       immortal: ['#165934', '#b8ffd2'],
       overlord: ['#165934', '#ffd447'],
+      doomstalker: ['#103b24', '#3df57d'],
       bloodletter: ['#6e1022', '#ff475c'],
       flesh_hound: ['#6e1022', '#ff511c'],
       chaos_marine: ['#6e1022', '#ffd447'],
@@ -4390,7 +4656,7 @@ export class GameEngine {
     };
     const [ichorMain, ichorHi] = ichorColors[e.kind] || ichorColors.hormagaunt;
 
-    const isBoss = e.kind === 'carnifex' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster';
+    const isBoss = e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster';
     const isElite = e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'chaos_marine' || e.kind === 'berzerker';
     const isHeavy = isBoss || isElite;
     this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, e.isWaveBoss ? 22 : isBoss ? 15 : isElite ? 11 : 8);

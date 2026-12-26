@@ -511,7 +511,7 @@ export class PixelRenderer {
       ctx.drawImage(sprite, Math.round(vent.x - 12), Math.round(vent.y - 12));
     }
 
-    // 4. Stalker Sniper laser sight line & Carnifex Heavy Venom Cannon lock-on telegraph (drawn on deck under actors)
+    // 4. Stalker Sniper laser sight line & Wave 8 Boss laser lock-on telegraphs (drawn on deck under actors)
     if (state.mode === 'playing' && state.player.weapon === 'sniper' && state.player.reloadTimer <= 0) {
       this._drawLaserSight(ctx, state);
     }
@@ -519,6 +519,8 @@ export class PixelRenderer {
       for (const e of state.enemies) {
         if (e.kind === 'carnifex' && (e.venomTelegraphTimer || 0) > 0) {
           this._drawVenomTelegraph(ctx, e, state);
+        } else if (e.kind === 'doomstalker' && (e.doomLaserTelegraphTimer || 0) > 0) {
+          this._drawDoomsdayTelegraph(ctx, e, state);
         }
       }
     }
@@ -882,7 +884,7 @@ export class PixelRenderer {
     for (const beam of state.lasBeams || []) {
       const pct = beam.life / beam.maxLife;
       ctx.globalAlpha = pct * 0.9;
-      if (beam.kind === 'venom') {
+      if (beam.kind === 'venom' || beam.kind === 'doomsday') {
         this._stampGlow(ctx, this.glows.green, beam.x1, beam.y1);
         this._stampGlow(ctx, this.glows.green, (beam.x1 + beam.x2) * 0.5, (beam.y1 + beam.y2) * 0.5);
         this._stampGlow(ctx, this.glows.green, beam.x2, beam.y2);
@@ -968,9 +970,10 @@ export class PixelRenderer {
       if (!b.fromPlayer) {
         const isFiery = b.kind === 'barb' || b.kind === 'warpfire' || b.kind === 'chaos_bolt';
         const isDevourer = b.kind === 'devourer';
+        const isTesla = b.kind === 'tesla';
         const isGaussOrb = b.kind === 'gauss_orb';
         const isGauss = b.kind === 'gauss';
-        ctx.globalAlpha = b.kind === 'barb' || b.kind === 'warpfire' || isGaussOrb ? 0.85 : (isGauss || b.kind === 'chaos_bolt') ? 0.68 : isDevourer ? 0.45 : 0.5;
+        ctx.globalAlpha = b.kind === 'barb' || b.kind === 'warpfire' || isGaussOrb ? 0.85 : (isGauss || isTesla || b.kind === 'chaos_bolt') ? 0.68 : isDevourer ? 0.45 : 0.5;
         this._stampGlow(ctx, isFiery ? this.glows.red : isDevourer ? this.glows.purple : this.glows.green, b.x, b.y);
       }
     }
@@ -1006,6 +1009,39 @@ export class PixelRenderer {
       if (x <= WALL_PAD || x >= worldW - WALL_PAD || y <= WALL_PAD || y >= worldH - WALL_PAD) break;
       if ((step & 4) === 0) {
         ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+      }
+    }
+  }
+
+  _drawDoomsdayTelegraph(ctx, enemy, state) {
+    const baseAngle = enemy.doomLaserAngle || 0;
+    const spreadOffsets = enemy.doomLaserSpread || [-0.44, -0.22, 0, 0.22, 0.44];
+    const worldW = state.worldW || WORLD_W;
+    const worldH = state.worldH || WORLD_H;
+    const maxLen = Math.hypot(worldW, worldH);
+    const imminent = enemy.doomLaserTelegraphTimer < 0.25;
+    const blink = (Math.floor(state.time * 24) & 1) === 0;
+
+    // Bright charging Doomsday Blaster crystal at Doomstalker crown
+    ctx.fillStyle = imminent && blink ? '#ffffff' : '#3df57d';
+    ctx.fillRect(Math.round(enemy.x) - 4, Math.round(enemy.y) - 12, 8, 6);
+    ctx.fillStyle = '#e8fff2';
+    ctx.fillRect(Math.round(enemy.x) - 2, Math.round(enemy.y) - 11, 4, 4);
+
+    ctx.fillStyle = imminent && blink ? 'rgba(232, 255, 242, 0.88)' : 'rgba(61, 245, 125, 0.62)';
+    for (const offset of spreadOffsets) {
+      const ang = baseAngle + offset;
+      const cos = Math.cos(ang);
+      const sin = Math.sin(ang);
+      let x = enemy.x + cos * 16;
+      let y = enemy.y + sin * 16;
+      for (let step = 0; step < maxLen; step += 5) {
+        x += cos * 5;
+        y += sin * 5;
+        if (x <= WALL_PAD || x >= worldW - WALL_PAD || y <= WALL_PAD || y >= worldH - WALL_PAD) break;
+        if ((step % 10) === 0) {
+          ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+        }
       }
     }
   }
@@ -1130,20 +1166,30 @@ export class PixelRenderer {
       const headA = startA + (endA - startA) * Math.min(1, prog * 1.35);
       const tailA = startA + (endA - startA) * Math.max(0, prog * 1.1 - 0.55);
 
-      const steps = sl.isCarnifexCleave ? 32 : sl.isRelicBlade ? 28 : sl.isCrozius ? 22 : sl.isDual ? 20 : 16;
+      const steps = sl.isDoomstalkerSwing ? 34 : sl.isCarnifexCleave ? 32 : sl.isRelicBlade ? 28 : sl.isCrozius ? 22 : sl.isDual ? 20 : 16;
       for (let i = 0; i <= steps; i++) {
         const f = i / steps;
         const a = tailA + (headA - tailA) * f;
-        const rOuter = sl.range - 3 + Math.sin(f * Math.PI) * (sl.isCarnifexCleave ? 5 : sl.isRelicBlade ? 4 : 3);
-        const rInner = rOuter - (sl.isCarnifexCleave ? 13 : sl.isRelicBlade ? 10 : sl.isCrozius ? 8 : sl.isDual ? 7 : 5);
+        const rOuter = sl.range - 3 + Math.sin(f * Math.PI) * ((sl.isCarnifexCleave || sl.isDoomstalkerSwing) ? 5 : sl.isRelicBlade ? 4 : 3);
+        const rInner = rOuter - (sl.isDoomstalkerSwing ? 14 : sl.isCarnifexCleave ? 13 : sl.isRelicBlade ? 10 : sl.isCrozius ? 8 : sl.isDual ? 7 : 5);
 
         const ox = Math.round(sl.x + Math.cos(a) * rOuter);
         const oy = Math.round(sl.y + Math.sin(a) * rOuter);
         const ix = Math.round(sl.x + Math.cos(a) * rInner);
         const iy = Math.round(sl.y + Math.sin(a) * rInner);
 
-        // Trailing Carnifex Scything Talon Cleave, Relic Blade, Crozius, Dual Knives, or Combat Knife
-        if (sl.isCarnifexCleave) {
+        // Trailing Doomstalker Phase-Scythe, Carnifex Talon Cleave, Relic Blade, Crozius, Dual Knives, or Combat Knife
+        if (sl.isDoomstalkerSwing) {
+          const rMid = (rOuter + rInner) * 0.5;
+          const mx = Math.round(sl.x + Math.cos(a) * rMid);
+          const my = Math.round(sl.y + Math.sin(a) * rMid);
+          ctx.fillStyle = f > 0.55 ? '#ffffff' : f > 0.25 ? '#b8ffd2' : '#3df57d';
+          ctx.fillRect(ox - 2, oy - 2, f > 0.35 ? 5 : 4, f > 0.35 ? 5 : 4);
+          ctx.fillStyle = f > 0.45 ? '#3df57d' : '#167a42';
+          ctx.fillRect(mx - 1, my - 1, 4, 4);
+          ctx.fillStyle = f > 0.40 ? '#8fa6c9' : '#103b24';
+          ctx.fillRect(ix - 1, iy - 1, 3, 3);
+        } else if (sl.isCarnifexCleave) {
           const rMid = (rOuter + rInner) * 0.5;
           const mx = Math.round(sl.x + Math.cos(a) * rMid);
           const my = Math.round(sl.y + Math.sin(a) * rMid);
@@ -1210,6 +1256,22 @@ export class PixelRenderer {
         ctx.fillRect(tx - 1, ty - 1, 3, 3);
         const frame = this.sprites.gaussOrb[Math.floor(time * 14) & 1];
         ctx.drawImage(frame, bx - 4, by - 4);
+        return;
+      }
+      if (b.kind === 'tesla') {
+        // Crackling high-voltage Canoptek Doomstalker Tesla Cannon arc bolt!
+        const len = Math.hypot(b.vx, b.vy) || 1;
+        const ux = b.vx / len;
+        const uy = b.vy / len;
+        const px = -uy;
+        const py = ux;
+        for (let t = 0; t <= 10; t += 2) {
+          const zig = ((Math.floor(time * 32) + t) & 2) ? 1.6 : -1.6;
+          const ax = Math.round(b.x - ux * t + px * (t > 0 && t < 10 ? zig : 0));
+          const ay = Math.round(b.y - uy * t + py * (t > 0 && t < 10 ? zig : 0));
+          ctx.fillStyle = t < 3 ? '#ffffff' : t < 7 ? '#3df57d' : '#8cc4ff';
+          ctx.fillRect(ax - 1, ay - 1, t < 5 ? 3 : 2, t < 5 ? 3 : 2);
+        }
         return;
       }
       if (b.kind === 'gauss') {
@@ -1402,22 +1464,27 @@ export class PixelRenderer {
     for (const b of beams) {
       const pct = Math.max(0, b.life / b.maxLife);
       const isVenom = b.kind === 'venom';
+      const isDoomsday = b.kind === 'doomsday';
       ctx.save();
       ctx.lineCap = 'butt';
-      // Outer corona (Toxic bio-emerald for Carnifex Heavy Venom Cannon, crimson anti-armor heat for Razorback Lascannon)
-      ctx.strokeStyle = isVenom
-        ? `rgba(33, 105, 13, ${(pct * 0.90).toFixed(2)})`
-        : `rgba(255, 71, 92, ${(pct * 0.85).toFixed(2)})`;
-      ctx.lineWidth = Math.max(2, Math.round((isVenom ? 12 : 10) * pct));
+      // Outer corona (Necron emerald Doomsday, toxic bio-acid Venom, or crimson Razorback Lascannon)
+      ctx.strokeStyle = isDoomsday
+        ? `rgba(22, 122, 66, ${(pct * 0.90).toFixed(2)})`
+        : isVenom
+          ? `rgba(33, 105, 13, ${(pct * 0.90).toFixed(2)})`
+          : `rgba(255, 71, 92, ${(pct * 0.85).toFixed(2)})`;
+      ctx.lineWidth = Math.max(2, Math.round((isVenom ? 12 : isDoomsday ? 10 : 10) * pct));
       ctx.beginPath();
       ctx.moveTo(Math.round(b.x1), Math.round(b.y1));
       ctx.lineTo(Math.round(b.x2), Math.round(b.y2));
       ctx.stroke();
 
-      // Inner high-energy beam (Neon bio-acid lime vs solar gold)
-      ctx.strokeStyle = isVenom
-        ? `rgba(168, 255, 51, ${(pct * 0.96).toFixed(2)})`
-        : `rgba(255, 212, 71, ${(pct * 0.95).toFixed(2)})`;
+      // Inner high-energy beam
+      ctx.strokeStyle = isDoomsday
+        ? `rgba(61, 245, 125, ${(pct * 0.96).toFixed(2)})`
+        : isVenom
+          ? `rgba(168, 255, 51, ${(pct * 0.96).toFixed(2)})`
+          : `rgba(255, 212, 71, ${(pct * 0.95).toFixed(2)})`;
       ctx.lineWidth = Math.max(1, Math.round((isVenom ? 7 : 6) * pct));
       ctx.beginPath();
       ctx.moveTo(Math.round(b.x1), Math.round(b.y1));
@@ -1425,9 +1492,11 @@ export class PixelRenderer {
       ctx.stroke();
 
       // Blinding beam core
-      ctx.strokeStyle = isVenom
-        ? `rgba(244, 255, 224, ${pct.toFixed(2)})`
-        : `rgba(255, 255, 255, ${pct.toFixed(2)})`;
+      ctx.strokeStyle = isDoomsday
+        ? `rgba(232, 255, 242, ${pct.toFixed(2)})`
+        : isVenom
+          ? `rgba(244, 255, 224, ${pct.toFixed(2)})`
+          : `rgba(255, 255, 255, ${pct.toFixed(2)})`;
       ctx.lineWidth = Math.max(1, Math.round(2.5 * pct));
       ctx.beginPath();
       ctx.moveTo(Math.round(b.x1), Math.round(b.y1));
@@ -1807,10 +1876,11 @@ export class PixelRenderer {
     const sprite = enemy.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
 
     const isCarnifex = enemy.kind === 'carnifex';
+    const isDoomstalker = enemy.kind === 'doomstalker';
     const isWarrior = enemy.kind === 'warrior';
     const isOverlord = enemy.kind === 'overlord';
     const isBloodthirster = enemy.kind === 'bloodthirster';
-    const isBoss = isCarnifex || isWarrior || isOverlord || isBloodthirster;
+    const isBoss = isCarnifex || isDoomstalker || isWarrior || isOverlord || isBloodthirster;
     const isBarb = enemy.kind === 'barbgaunt';
     const isImmortal = enemy.kind === 'immortal';
     const isChaosMarine = enemy.kind === 'chaos_marine';
@@ -1821,8 +1891,8 @@ export class PixelRenderer {
     const isBloodletter = enemy.kind === 'bloodletter';
     const isFleshHound = enemy.kind === 'flesh_hound';
     const isFlanker = isStealer || isFlayed || isBloodletter || isFleshHound;
-    const shadowW = isCarnifex ? 28 : isBoss ? 19 : isElite ? 16 : isFlanker ? 12 : 11;
-    const shadowY = isCarnifex ? 13 : isBoss ? 10 : isElite ? 8 : isFlanker ? 8 : 7;
+    const shadowW = (isCarnifex || isDoomstalker) ? 28 : isBoss ? 19 : isElite ? 16 : isFlanker ? 12 : 11;
+    const shadowY = (isCarnifex || isDoomstalker) ? 13 : isBoss ? 10 : isElite ? 8 : isFlanker ? 8 : 7;
 
     this._drawPixelShadow(ctx, px, py + shadowY, shadowW);
     this._drawSprite(ctx, sprite, px, py, enemy.facingLeft);
