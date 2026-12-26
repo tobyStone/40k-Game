@@ -875,6 +875,168 @@ const DUAL_KNIFE_ICON = [
   '.KKK....KKK.',
 ];
 
+// 16-Bit Primaris Judiciar Portrait (20x20) — Hooded Chaplain cowl, bone skull half-mask & Tempormortis relic
+const JUDICIAR_ICON = [
+  '.....KKKKKKKKKK.....',
+  '....K2333333332K....',
+  '...K122111111221K...',
+  '...K12KqqqqqqK21K...',
+  '...K12KqEqqEqK21K...',
+  '...K12KNqKKqNK21K...',
+  '....KK1KqKKqK1KK....',
+  '..KKII11KKKK11IIKK..',
+  '.KIiY211RRRR112YiIK.',
+  '.KYI211RRIiRR112IYK.',
+  '.K12111rrYYrr11121K.',
+  '..K11K11RRRR11K11K..',
+  '...KKK12YIIY21KKK...',
+  '.....K12KKKK21K.....',
+  '.....K12K..K21K.....',
+  '....K231K..K132K....',
+  '....K121K..K121K....',
+  '....KYY1K..K1YYK....',
+  '....KKKK....KKKK....',
+  '....................',
+];
+
+// 16-Bit Absolvor Bolt Pistol (Heavy ornate Chaplain bolt pistol — obsidian, gold trim & crimson seal)
+const ABSOLVOR_E = [
+  '............',
+  '.KKKKKKKKKK.',
+  'K12II5555WWK',
+  'K1RYY22344WK',
+  'K1r112233KK.',
+  '.KKK12KKKK..',
+  '...K12K.....',
+  '...KKKK.....',
+];
+const ABSOLVOR_NE = [
+  '.......KKKK.',
+  '......K55WWK',
+  '.....K2344WK',
+  '....K2II33K.',
+  '...K1RYY2K..',
+  '..K1r12KK...',
+  '.K121KK.....',
+  '.KKKK.......',
+];
+const ABSOLVOR_SE = [
+  '.KKKK.......',
+  '.K121KK.....',
+  '..K1r12KK...',
+  '...K1RYY2K..',
+  '....K2II33K.',
+  '.....K2344WK',
+  '......K55WWK',
+  '.......KKKK.',
+];
+const ABSOLVOR_N = [
+  '....KKKK....',
+  '....KWWK....',
+  '...K4554K...',
+  '...K2II2K...',
+  '...K1RR1K...',
+  '...K1YY1K...',
+  '...K1221K...',
+  '....KKKK....',
+];
+const ABSOLVOR_S = [
+  '....KKKK....',
+  '...K1221K...',
+  '...K1YY1K...',
+  '...K1RR1K...',
+  '...K2II2K...',
+  '...K4554K...',
+  '....KWWK....',
+  '....KKKK....',
+];
+
+// 16-Bit Executioner Relic Blade (Flat-tipped heavy two-handed Judiciar greatsword)
+const RELIC_BLADE_E = [
+  '....KKK.........',
+  '....KIK.........',
+  'KKKKKIKKKKKKKKKK',
+  'KR12II5555555WWK',
+  'Kr12II3344445WWK',
+  'KKKKKIKKKKKKKKKK',
+  '....KIK.........',
+  '....KKK.........',
+];
+const RELIC_BLADE_NE = [
+  '........KKKK',
+  '.......K5WWK',
+  '......K55WWK',
+  '.....K455WWK',
+  '....K4455WK.',
+  '...K3445WK..',
+  '..KI334WK...',
+  '..KII33K....',
+  '.K2IIKK.....',
+  'KR12KK......',
+  'Kr1K........',
+  'KKK.........',
+];
+const RELIC_BLADE_SE = [
+  'KKK.........',
+  'Kr1K........',
+  'KR12KK......',
+  '.K2IIKK.....',
+  '..KII33K....',
+  '..KI334WK...',
+  '...K3445WK..',
+  '....K4455WK.',
+  '.....K455WWK',
+  '......K55WWK',
+  '.......K5WWK',
+  '........KKKK',
+];
+const RELIC_BLADE_N = [
+  '..KKKKKK..',
+  '..KWWWWK..',
+  '..K555WK..',
+  '..K455WK..',
+  '..K455WK..',
+  '..K445WK..',
+  '..K345WK..',
+  '..K344WK..',
+  '..K344WK..',
+  '..K234WK..',
+  'KIIIIIIIIK',
+  'KKK2222KKK',
+  '...K12K...',
+  '...KRrK...',
+  '...K12K...',
+  '...KKKK...',
+];
+const RELIC_BLADE_S = [
+  '...KKKK...',
+  '...K12K...',
+  '...KRrK...',
+  '...K12K...',
+  'KKK2222KKK',
+  'KIIIIIIIIK',
+  '..K234WK..',
+  '..K344WK..',
+  '..K344WK..',
+  '..K345WK..',
+  '..K445WK..',
+  '..K455WK..',
+  '..K455WK..',
+  '..K555WK..',
+  '..KWWWWK..',
+  '..KKKKKK..',
+];
+const RELIC_BLADE_ICON = [
+  '...KKK......',
+  '...KIK......',
+  'KKKKIKKKKKKK',
+  'KR1II5555WWK',
+  'Kr1II3345WWK',
+  'KKKKIKKKKKKK',
+  '...KIK......',
+  '...KKK......',
+];
+
 // =========================================================================
 // 16-BIT TYRANIDS (Hormagaunt 18x18, Termagant 18x18, Genestealer 20x20, Warrior 26x26)
 // =========================================================================
@@ -2491,6 +2653,9 @@ export const RAW_SPRITES = {
   FLAMER_E, FLAMER_NE, FLAMER_SE, FLAMER_N, FLAMER_S,
   KNIFE_E, KNIFE_NE, KNIFE_SE, KNIFE_N, KNIFE_S,
   DUAL_KNIFE_E, DUAL_KNIFE_NE, DUAL_KNIFE_SE, DUAL_KNIFE_N, DUAL_KNIFE_S, DUAL_KNIFE_ICON,
+  JUDICIAR_ICON,
+  ABSOLVOR_E, ABSOLVOR_NE, ABSOLVOR_SE, ABSOLVOR_N, ABSOLVOR_S,
+  RELIC_BLADE_E, RELIC_BLADE_NE, RELIC_BLADE_SE, RELIC_BLADE_N, RELIC_BLADE_S, RELIC_BLADE_ICON,
   GAUNT_0, GAUNT_1,
   TERMAGANT_0, TERMAGANT_1,
   STEALER_0, STEALER_1,
@@ -2536,6 +2701,7 @@ export function createSpriteSheet() {
       down: bakeAnim([TACTICUS_DOWN_0, TACTICUS_DOWN_1]),
       up: bakeAnim([TACTICUS_UP_0, TACTICUS_UP_1]),
     },
+    judiciarIcon: bakeSprite(JUDICIAR_ICON),
     weapons: {
       bolter: {
         e: bakeSprite(BOLTER_E),
@@ -2579,6 +2745,21 @@ export function createSpriteSheet() {
         n: bakeSprite(DUAL_KNIFE_N),
         s: bakeSprite(DUAL_KNIFE_S),
         icon: bakeSprite(DUAL_KNIFE_ICON),
+      },
+      absolvor: {
+        e: bakeSprite(ABSOLVOR_E),
+        ne: bakeSprite(ABSOLVOR_NE),
+        se: bakeSprite(ABSOLVOR_SE),
+        n: bakeSprite(ABSOLVOR_N),
+        s: bakeSprite(ABSOLVOR_S),
+      },
+      relicBlade: {
+        e: bakeSprite(RELIC_BLADE_E),
+        ne: bakeSprite(RELIC_BLADE_NE),
+        se: bakeSprite(RELIC_BLADE_SE),
+        n: bakeSprite(RELIC_BLADE_N),
+        s: bakeSprite(RELIC_BLADE_S),
+        icon: bakeSprite(RELIC_BLADE_ICON),
       },
     },
     hormagaunt: bakeAnim([GAUNT_0, GAUNT_1]),

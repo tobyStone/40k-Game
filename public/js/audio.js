@@ -235,6 +235,14 @@ export class RetroAudio {
     this._noise(0.06, 0.08, 1750, 'bandpass');
   }
 
+  absolvor() {
+    // Deep heavy-caliber Primaris Chaplain Absolvor Bolt Pistol roar!
+    if (!this._allowSfx('absolvor', 0.045)) return;
+    this._toneDrop('sawtooth', 195, 42, 0.125, 0.095);
+    this._toneDrop('square', 118, 36, 0.11, 0.06);
+    this._noise(0.09, 0.1, 1300, 'bandpass');
+  }
+
   shotgun() {
     this._toneDrop('sawtooth', 165, 36, 0.19, 0.11);
     this._toneDrop('triangle', 110, 32, 0.16, 0.09);
@@ -262,6 +270,21 @@ export class RetroAudio {
     // Sharp 16-bit metallic mono-blade cleave *SHING!* (higher harmonic on 2nd dual cross-slash)
     this._noise(0.085, 0.08, isFollowup ? 4200 : 3400, 'highpass');
     this._toneDrop('triangle', isFollowup ? 1780 : 1480, isFollowup ? 410 : 320, 0.095, 0.065);
+  }
+
+  relicBladeSlash() {
+    // Heavy Executioner Relic Blade sweeping greatsword cleave!
+    this._noise(0.16, 0.105, 1950, 'bandpass');
+    this._toneDrop('sawtooth', 640, 115, 0.19, 0.085);
+    this._toneDrop('triangle', 1120, 210, 0.16, 0.06);
+  }
+
+  judiciarBlock() {
+    // Crisp metallic Tempormortis parry *CLANG!* + stasis chime
+    if (!this._allowSfx('judiciarBlock', 0.06)) return;
+    this._toneDrop('triangle', 1960, 740, 0.16, 0.09);
+    this._synthVoice({ type: 'square', freq: 1318.5, duration: 0.11, gain: 0.065, cutoff: 3400, delay: 0.015 });
+    this._noise(0.08, 0.085, 3600, 'highpass');
   }
 
   weaponSwap() {

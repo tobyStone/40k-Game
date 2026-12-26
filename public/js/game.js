@@ -149,6 +149,14 @@ export const CAPTAIN_RANK = {
   requiresRank: 'lieutenant',
 };
 
+export const CHAPLAIN_QUEST = {
+  id: 'pathOfChaplain',
+  name: 'PATH OF THE CHAPLAIN',
+  requiredHorns: 100,
+  requiresArmour: 'tacticus',
+  rewardRank: 'judiciar',
+};
+
 export const ARMOURY_WEAPONS = [
   {
     id: 'flamer',
@@ -213,6 +221,23 @@ export const WEAPON_DEFS = {
     shake: 1.3,
     casingColor: '#d9a132',
     bulletKind: 'bolt',
+  },
+  absolvor: {
+    id: 'absolvor',
+    label: 'ABSOLVOR',
+    magSize: 16,
+    startReserve: Infinity,
+    fireRate: 0.18,
+    reloadDuration: 0.85,
+    speed: 335,
+    damage: 42,           // Heavy higher-damage Chaplain Absolvor Bolt Pistol
+    pellets: 1,
+    spread: 0.03,
+    knockback: 90,
+    pierce: 1,
+    shake: 1.8,
+    casingColor: '#f5c747',
+    bulletKind: 'absolvor',
   },
   shotgun: {
     id: 'shotgun',
@@ -298,9 +323,26 @@ export const WEAPON_DEFS = {
     casingColor: null,
     bulletKind: 'melee',
   },
+  relicBlade: {
+    id: 'relicBlade',
+    label: 'RELIC BLADE',
+    magSize: Infinity,
+    startReserve: Infinity,
+    isMelee: true,
+    isRelicBlade: true,
+    fireRate: 0.54,       // Slow, deliberate two-handed Executioner Relic Blade swing
+    reloadDuration: 0,
+    range: 56,            // Long reach greatsword cleave
+    arcHalfAngle: 1.68,   // ~192° ultra-wide sweep (wider than Dual Combat Knife's 1.22)
+    damage: 135,          // Devastating high-damage melee strike
+    knockback: 210,
+    shake: 3.2,
+    casingColor: null,
+    bulletKind: 'melee',
+  },
 };
 
-export const WEAPON_ORDER = ['bolter', 'shotgun', 'sniper', 'flamer', 'knife', 'dualKnife'];
+export const WEAPON_ORDER = ['bolter', 'absolvor', 'shotgun', 'sniper', 'flamer', 'knife', 'dualKnife', 'relicBlade'];
 
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -364,11 +406,13 @@ function loadProfile() {
     gaussCores: 0,
     demonHorns: 0,
     grenades: 3,
+    employmentPath: null, // null | 'captain' | 'chaplain'
     rank: 'scout',
     captainQuestSkulls: 0,
     captainRankSkulls: 0,
     captainRankCores: 0,
-    unlockedRanks: { lieutenant: false, captain: false },
+    chaplainQuestHorns: 0,
+    unlockedRanks: { lieutenant: false, captain: false, judiciar: false },
     upgrades: { carapace: 0, firepower: 0, munitions: 0, servo: 0 },
     unlockedWeapons: { flamer: false, knife: false, dualKnife: false },
     equippedWeapons: { flamer: false, knife: false, dualKnife: false },
@@ -387,29 +431,78 @@ function loadProfile() {
     const tacticusUnlocked = reiverUnlocked && Boolean(parsed.unlockedArmour?.tacticus);
     const dualEquipped = dualKnifeUnlocked && Boolean(parsed.equippedWeapons?.dualKnife);
     const tacticusEquipped = tacticusUnlocked && Boolean(parsed.equippedArmour?.tacticus);
-    const questSkulls = Math.max(0, Math.min(CAPTAIN_QUEST.requiredSkulls, Number(parsed.captainQuestSkulls) || 0));
-    const ltUnlocked = Boolean(
+
+    let questSkulls = Math.max(0, Math.min(CAPTAIN_QUEST.requiredSkulls, Number(parsed.captainQuestSkulls) || 0));
+    let ltUnlocked = Boolean(
       parsed.unlockedRanks?.lieutenant ||
       parsed.rank === 'lieutenant' ||
       parsed.rank === 'captain' ||
       questSkulls >= CAPTAIN_QUEST.requiredSkulls
     );
-    const capSkulls = Math.max(0, Math.min(CAPTAIN_RANK.requiredSkulls, Number(parsed.captainRankSkulls) || 0));
-    const capCores = Math.max(0, Math.min(CAPTAIN_RANK.requiredCores, Number(parsed.captainRankCores) || 0));
-    const capUnlocked = ltUnlocked && Boolean(
+    let capSkulls = Math.max(0, Math.min(CAPTAIN_RANK.requiredSkulls, Number(parsed.captainRankSkulls) || 0));
+    let capCores = Math.max(0, Math.min(CAPTAIN_RANK.requiredCores, Number(parsed.captainRankCores) || 0));
+    let capUnlocked = ltUnlocked && Boolean(
       parsed.unlockedRanks?.captain ||
       parsed.rank === 'captain' ||
       (capSkulls >= CAPTAIN_RANK.requiredSkulls && capCores >= CAPTAIN_RANK.requiredCores)
     );
-    let rank = 'scout';
-    if (parsed.rank === 'captain' && capUnlocked) {
-      rank = 'captain';
-    } else if (parsed.rank === 'lieutenant' && ltUnlocked) {
-      rank = 'lieutenant';
-    } else if (parsed.rank !== 'scout') {
-      if (capUnlocked) rank = 'captain';
-      else if (ltUnlocked) rank = 'lieutenant';
+
+    let chaplainHorns = Math.max(0, Math.min(CHAPLAIN_QUEST.requiredHorns, Number(parsed.chaplainQuestHorns) || 0));
+    let judiciarUnlocked = Boolean(
+      parsed.unlockedRanks?.judiciar ||
+      parsed.rank === 'judiciar' ||
+      chaplainHorns >= CHAPLAIN_QUEST.requiredHorns
+    );
+
+    let employmentPath = null;
+    if (parsed.employmentPath === 'captain' || parsed.employmentPath === 'chaplain') {
+      employmentPath = parsed.employmentPath;
+    } else if (parsed.employmentPath === undefined) {
+      if (ltUnlocked || capUnlocked || questSkulls > 0 || capSkulls > 0 || capCores > 0) {
+        employmentPath = 'captain';
+      } else if (judiciarUnlocked || chaplainHorns > 0) {
+        employmentPath = 'chaplain';
+      }
     }
+
+    // Enforce strict mutual exclusivity between Path of the Captain and Path of the Chaplain
+    if (employmentPath === 'chaplain') {
+      questSkulls = 0;
+      capSkulls = 0;
+      capCores = 0;
+      ltUnlocked = false;
+      capUnlocked = false;
+    } else if (employmentPath === 'captain') {
+      chaplainHorns = 0;
+      judiciarUnlocked = false;
+    } else {
+      questSkulls = 0;
+      capSkulls = 0;
+      capCores = 0;
+      chaplainHorns = 0;
+      ltUnlocked = false;
+      capUnlocked = false;
+      judiciarUnlocked = false;
+    }
+
+    let rank = 'scout';
+    if (employmentPath === 'chaplain') {
+      if (parsed.rank === 'judiciar' && judiciarUnlocked) {
+        rank = 'judiciar';
+      } else if (parsed.rank !== 'scout' && judiciarUnlocked) {
+        rank = 'judiciar';
+      }
+    } else if (employmentPath === 'captain') {
+      if (parsed.rank === 'captain' && capUnlocked) {
+        rank = 'captain';
+      } else if (parsed.rank === 'lieutenant' && ltUnlocked) {
+        rank = 'lieutenant';
+      } else if (parsed.rank !== 'scout') {
+        if (capUnlocked) rank = 'captain';
+        else if (ltUnlocked) rank = 'lieutenant';
+      }
+    }
+
     const munitionsRank = Math.max(0, Math.min(3, Number(parsed.upgrades?.munitions) || 0));
     const maxGrenades = 5 + munitionsRank;
     const savedGrenades = parsed.grenades === undefined || parsed.grenades === null
@@ -421,11 +514,13 @@ function loadProfile() {
       gaussCores: Math.max(0, Number(parsed.gaussCores) || 0),
       demonHorns: Math.max(0, Number(parsed.demonHorns) || 0),
       grenades: savedGrenades,
+      employmentPath,
       rank,
       captainQuestSkulls: ltUnlocked ? CAPTAIN_QUEST.requiredSkulls : questSkulls,
       captainRankSkulls: capUnlocked ? CAPTAIN_RANK.requiredSkulls : capSkulls,
       captainRankCores: capUnlocked ? CAPTAIN_RANK.requiredCores : capCores,
-      unlockedRanks: { lieutenant: ltUnlocked, captain: capUnlocked },
+      chaplainQuestHorns: judiciarUnlocked ? CHAPLAIN_QUEST.requiredHorns : chaplainHorns,
+      unlockedRanks: { lieutenant: ltUnlocked, captain: capUnlocked, judiciar: judiciarUnlocked },
       upgrades: {
         carapace: Math.max(0, Math.min(4, Number(parsed.upgrades?.carapace) || 0)),
         firepower: Math.max(0, Math.min(4, Number(parsed.upgrades?.firepower) || 0)),
@@ -502,10 +597,12 @@ export class GameEngine {
       skulls: this.profile.skulls,
       gaussCores: this.profile.gaussCores,
       demonHorns: this.profile.demonHorns,
+      employmentPath: this.profile.employmentPath,
       rank: this.profile.rank,
       captainQuestSkulls: this.profile.captainQuestSkulls,
       captainRankSkulls: this.profile.captainRankSkulls,
       captainRankCores: this.profile.captainRankCores,
+      chaplainQuestHorns: this.profile.chaplainQuestHorns,
       unlockedRanks: { ...this.profile.unlockedRanks },
       upgrades: { ...this.profile.upgrades },
       unlockedWeapons: { ...this.profile.unlockedWeapons },
@@ -554,6 +651,7 @@ export class GameEngine {
     const munitionsMult = 1 + up.munitions * 0.5;
     const isCaptain = this.profile.rank === 'captain';
     const isLieutenant = this.profile.rank === 'lieutenant';
+    const isJudiciar = this.profile.rank === 'judiciar';
     const maxHp = 250 + up.carapace * 25 + (isCaptain ? 50 : 0);
     const armour = this.profile.equippedArmour.tacticus
       ? 'tacticus'
@@ -572,6 +670,15 @@ export class GameEngine {
     }
 
     const maxDashCharges = isCaptain ? 2 : 1;
+    const defaultWeapon = isJudiciar
+      ? 'relicBlade'
+      : this.profile.equippedWeapons.dualKnife
+        ? 'dualKnife'
+        : this.profile.equippedWeapons.knife
+          ? 'knife'
+          : this.profile.equippedWeapons.flamer
+            ? 'flamer'
+            : 'bolter';
 
     return {
       x: WORLD_W / 2,
@@ -585,13 +692,7 @@ export class GameEngine {
       hp: maxHp,
       maxHp,
       armour,
-      weapon: this.profile.equippedWeapons.dualKnife
-        ? 'dualKnife'
-        : this.profile.equippedWeapons.knife
-          ? 'knife'
-          : this.profile.equippedWeapons.flamer
-            ? 'flamer'
-            : 'bolter',
+      weapon: defaultWeapon,
       arsenal,
       grenades: Math.max(0, Math.min(5 + up.munitions, this.profile.grenades)),
       maxGrenades: 5 + up.munitions,
@@ -751,6 +852,16 @@ export class GameEngine {
       p.dashRecharge = 0;
       p.dashCooldown = 0;
     }
+    const avail = this.getAvailableWeapons();
+    if (!avail.includes(p.weapon)) {
+      if (p.rank === 'judiciar') {
+        p.weapon = (p.weapon === 'knife' || p.weapon === 'dualKnife') ? 'relicBlade' : 'absolvor';
+      } else {
+        p.weapon = 'bolter';
+      }
+      p.reloadTimer = 0;
+      p.dualKnifeFollowupTimer = 0;
+    }
   }
 
   buyArmouryArmour(armourId) {
@@ -868,8 +979,70 @@ export class GameEngine {
     return true;
   }
 
+  chooseEmploymentPath(pathId) {
+    if (!this.profile.unlockedArmour.tacticus) return false;
+    if (pathId !== 'captain' && pathId !== 'chaplain') return false;
+    // Must quit current path (resetting its progress) before starting the other path
+    if (this.profile.employmentPath && this.profile.employmentPath !== pathId) return false;
+    if (this.profile.employmentPath === pathId) return true;
+
+    this.profile.employmentPath = pathId;
+    saveProfile(this.profile);
+    this.state.employmentPath = this.profile.employmentPath;
+    this.audio.weaponSwap();
+    this._spawnPopup(
+      this.state.player.x,
+      this.state.player.y - 16,
+      pathId === 'chaplain' ? 'CHAPLAIN PATH!' : 'CAPTAIN PATH!',
+      pathId === 'chaplain' ? '#ff5c70' : '#ffd447'
+    );
+    this.hooks.onHudUpdate(this.state);
+    this.hooks.onShipModalChange?.(this.state.shipModal);
+    return true;
+  }
+
+  quitEmploymentPath() {
+    const active = this.profile.employmentPath;
+    if (!active) return false;
+
+    if (active === 'captain') {
+      this.profile.captainQuestSkulls = 0;
+      this.profile.captainRankSkulls = 0;
+      this.profile.captainRankCores = 0;
+      this.profile.unlockedRanks.lieutenant = false;
+      this.profile.unlockedRanks.captain = false;
+      if (this.profile.rank === 'lieutenant' || this.profile.rank === 'captain') {
+        this.profile.rank = 'scout';
+      }
+    } else if (active === 'chaplain') {
+      this.profile.chaplainQuestHorns = 0;
+      this.profile.unlockedRanks.judiciar = false;
+      if (this.profile.rank === 'judiciar') {
+        this.profile.rank = 'scout';
+      }
+    }
+    this.profile.employmentPath = null;
+    saveProfile(this.profile);
+
+    this.state.employmentPath = null;
+    this.state.captainQuestSkulls = this.profile.captainQuestSkulls;
+    this.state.captainRankSkulls = this.profile.captainRankSkulls;
+    this.state.captainRankCores = this.profile.captainRankCores;
+    this.state.chaplainQuestHorns = this.profile.chaplainQuestHorns;
+    this.state.unlockedRanks = { ...this.profile.unlockedRanks };
+    this.state.rank = this.profile.rank;
+    this._syncPlayerArmourStats();
+
+    this.audio.weaponSwap();
+    this._spawnPopup(this.state.player.x, this.state.player.y - 16, 'PATH RESET!', '#ff475c');
+    this.hooks.onHudUpdate(this.state);
+    this.hooks.onShipModalChange?.(this.state.shipModal);
+    return true;
+  }
+
   donateCaptainQuestSkulls(amount = null) {
     if (!this.profile.unlockedArmour.tacticus) return false;
+    if (this.profile.employmentPath === 'chaplain') return false;
     if (this.profile.unlockedRanks.lieutenant) return false;
 
     const remaining = CAPTAIN_QUEST.requiredSkulls - this.profile.captainQuestSkulls;
@@ -879,6 +1052,7 @@ export class GameEngine {
     const toGive = Math.min(this.profile.skulls, remaining, requested);
     if (toGive <= 0) return false;
 
+    this.profile.employmentPath = 'captain';
     this.profile.skulls -= toGive;
     this.profile.captainQuestSkulls += toGive;
 
@@ -890,6 +1064,7 @@ export class GameEngine {
     }
     saveProfile(this.profile);
 
+    this.state.employmentPath = this.profile.employmentPath;
     this.state.skulls = this.profile.skulls;
     this.state.captainQuestSkulls = this.profile.captainQuestSkulls;
     this.state.unlockedRanks = { ...this.profile.unlockedRanks };
@@ -912,6 +1087,7 @@ export class GameEngine {
   }
 
   donateCaptainRankResources(skullAmount = null, coreAmount = null) {
+    if (this.profile.employmentPath !== 'captain') return false;
     if (!this.profile.unlockedRanks.lieutenant) return false;
     if (this.profile.unlockedRanks.captain) return false;
 
@@ -962,8 +1138,57 @@ export class GameEngine {
     return true;
   }
 
+  donateChaplainQuestHorns(amount = null) {
+    if (!this.profile.unlockedArmour.tacticus) return false;
+    if (this.profile.employmentPath === 'captain') return false;
+    if (this.profile.unlockedRanks.judiciar) return false;
+
+    const remaining = CHAPLAIN_QUEST.requiredHorns - this.profile.chaplainQuestHorns;
+    if (remaining <= 0 || this.profile.demonHorns <= 0) return false;
+
+    const requested = amount == null ? remaining : Math.max(0, Math.floor(amount));
+    const toGive = Math.min(this.profile.demonHorns, remaining, requested);
+    if (toGive <= 0) return false;
+
+    this.profile.employmentPath = 'chaplain';
+    this.profile.demonHorns -= toGive;
+    this.profile.chaplainQuestHorns += toGive;
+
+    const promoted = this.profile.chaplainQuestHorns >= CHAPLAIN_QUEST.requiredHorns;
+    if (promoted) {
+      this.profile.chaplainQuestHorns = CHAPLAIN_QUEST.requiredHorns;
+      this.profile.unlockedRanks.judiciar = true;
+      this.profile.rank = CHAPLAIN_QUEST.rewardRank;
+    }
+    saveProfile(this.profile);
+
+    this.state.employmentPath = this.profile.employmentPath;
+    this.state.demonHorns = this.profile.demonHorns;
+    this.state.chaplainQuestHorns = this.profile.chaplainQuestHorns;
+    this.state.unlockedRanks = { ...this.profile.unlockedRanks };
+    this.state.rank = this.profile.rank;
+    this._syncPlayerArmourStats();
+    if (promoted) {
+      this.state.player.weapon = 'relicBlade';
+    }
+
+    if (promoted) {
+      this.audio.promotion();
+      this._spawnPopup(this.state.player.x, this.state.player.y - 16, 'JUDICIAR!', '#ffd447');
+      this._spawnParticles(this.state.player.x, this.state.player.y, '#ffd447', 18, 90);
+      this._spawnParticles(this.state.player.x, this.state.player.y, '#ff475c', 12, 70);
+    } else {
+      this.audio.demonHornPickup();
+      this._spawnPopup(this.state.player.x, this.state.player.y - 16, `-${toGive} HORNS`, '#ff5c70');
+    }
+
+    this.hooks.onHudUpdate(this.state);
+    this.hooks.onShipModalChange?.(this.state.shipModal);
+    return true;
+  }
+
   equipRank(rankId) {
-    if (rankId !== 'lieutenant' && rankId !== 'captain' && rankId !== 'scout') return false;
+    if (rankId !== 'lieutenant' && rankId !== 'captain' && rankId !== 'judiciar' && rankId !== 'scout') return false;
     if (rankId !== 'scout' && !this.profile.unlockedRanks[rankId]) return false;
 
     const nextRank = this.profile.rank === rankId ? 'scout' : rankId;
@@ -972,23 +1197,37 @@ export class GameEngine {
 
     this.state.rank = this.profile.rank;
     this._syncPlayerArmourStats();
+    if (nextRank === 'judiciar') {
+      this.state.player.weapon = 'relicBlade';
+    }
     this.audio.weaponSwap();
     const label = nextRank === 'captain'
       ? 'CAPTAIN EQUIPPED'
       : nextRank === 'lieutenant'
         ? 'LIEUTENANT EQUIPPED'
-        : 'SCOUT RANK';
-    this._spawnPopup(this.state.player.x, this.state.player.y - 16, label, nextRank === 'captain' ? '#ffd447' : '#8cc4ff');
+        : nextRank === 'judiciar'
+          ? 'JUDICIAR EQUIPPED'
+          : 'SCOUT RANK';
+    this._spawnPopup(
+      this.state.player.x,
+      this.state.player.y - 16,
+      label,
+      (nextRank === 'captain' || nextRank === 'judiciar') ? '#ffd447' : '#8cc4ff'
+    );
     this.hooks.onHudUpdate(this.state);
     this.hooks.onShipModalChange?.(this.state.shipModal);
     return true;
   }
 
   getAvailableWeapons() {
+    const isJudiciar = this.profile.rank === 'judiciar';
     return WEAPON_ORDER.filter((id) => {
+      if (id === 'bolter') return !isJudiciar;
+      if (id === 'absolvor') return isJudiciar;
+      if (id === 'relicBlade') return isJudiciar;
       if (id === 'flamer') return this.profile.equippedWeapons.flamer;
-      if (id === 'dualKnife') return this.profile.equippedWeapons.dualKnife;
-      if (id === 'knife') return this.profile.equippedWeapons.knife && !this.profile.equippedWeapons.dualKnife;
+      if (id === 'dualKnife') return !isJudiciar && this.profile.equippedWeapons.dualKnife;
+      if (id === 'knife') return !isJudiciar && this.profile.equippedWeapons.knife && !this.profile.equippedWeapons.dualKnife;
       return true;
     });
   }
@@ -1504,7 +1743,7 @@ export class GameEngine {
       }
     }
 
-    // Fire active weapon (Hand Flamer = 90-degree torrent cone; Combat/Dual Knife = wide melee cleave!)
+    // Fire active weapon (Hand Flamer = 90-degree torrent cone; Combat/Dual Knife & Relic Blade = melee cleave!)
     s.flamerTorrent.active = false;
     if (p.weapon === 'flamer') {
       this._updateFlamerTorrent(dt);
@@ -1517,6 +1756,10 @@ export class GameEngine {
         this._performKnifeSlash(WEAPON_DEFS.dualKnife, false);
         p.dualKnifeFollowupTimer = WEAPON_DEFS.dualKnife.followupDelay;
       }
+    } else if (p.weapon === 'relicBlade') {
+      if (s.mouse.down && p.fireCooldown <= 0) {
+        this._performKnifeSlash(WEAPON_DEFS.relicBlade, false);
+      }
     } else if (s.mouse.down && p.fireCooldown <= 0 && p.reloadTimer <= 0) {
       const slot = p.arsenal[p.weapon];
       if (slot.mag > 0) {
@@ -1524,8 +1767,8 @@ export class GameEngine {
       } else if (slot.reserve > 0) {
         this.triggerReload();
       } else {
-        // Out of special ammo: auto-switch back to faithful Bolter!
-        this.selectWeapon('bolter');
+        // Out of special ammo: auto-switch back to faithful Bolter or Absolvor!
+        this.selectWeapon(p.rank === 'judiciar' ? 'absolvor' : 'bolter');
       }
     }
   }
@@ -1539,8 +1782,13 @@ export class GameEngine {
     }
     p.knifeSwingDir = -(p.knifeSwingDir || 1);
     s.shake = Math.max(s.shake, def.shake);
-    this.audio.knifeSlash(isFollowup);
+    if (def.isRelicBlade) {
+      this.audio.relicBladeSlash();
+    } else {
+      this.audio.knifeSlash(isFollowup);
+    }
 
+    const slashDur = def.isRelicBlade ? 0.20 : 0.14;
     s.slashes.push({
       x: p.x,
       y: p.y,
@@ -1548,9 +1796,10 @@ export class GameEngine {
       range: def.range,
       arcHalfAngle: def.arcHalfAngle,
       isDual: Boolean(def.isDual),
+      isRelicBlade: Boolean(def.isRelicBlade),
       dir: p.knifeSwingDir,
-      life: 0.14,
-      maxLife: 0.14,
+      life: slashDur,
+      maxLife: slashDur,
     });
 
     const wrapAngle = (a) => {
@@ -1560,7 +1809,7 @@ export class GameEngine {
       return d;
     };
 
-    // Cleave every enemy inside the sweeping mono-blade arc (Lieutenant: +25% melee; Captain: +5 flat dmg!)
+    // Cleave every enemy inside the sweeping blade arc (Lieutenant: +25% melee; Captain: +5 flat dmg!)
     const meleeMult = p.rank === 'lieutenant' ? 1.25 : 1;
     const dmg = Math.round(def.damage * (p.damageMult || 1) * meleeMult) + (p.flatDamageBonus || 0);
     for (let j = s.enemies.length - 1; j >= 0; j--) {
@@ -1574,13 +1823,22 @@ export class GameEngine {
       if (this._lineBlockedByObstacles(p.x, p.y, e.x, e.y)) continue;
 
       e.hp -= dmg;
-      e.hitFlash = 0.09;
+      e.hitFlash = def.isRelicBlade ? 0.12 : 0.09;
       const nx = dist > 0.01 ? dx / dist : Math.cos(p.aimAngle);
       const ny = dist > 0.01 ? dy / dist : Math.sin(p.aimAngle);
-      const kbScale = e.kind === 'warrior' ? 0.45 : 1;
+      const kbScale = (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.45 : 1;
       e.vx += nx * def.knockback * kbScale;
       e.vy += ny * def.knockback * kbScale;
-      this._spawnParticles(e.x, e.y, def.isDual ? '#ffe98a' : '#f4f8ff', 6, 75);
+      this._spawnParticles(
+        e.x,
+        e.y,
+        def.isRelicBlade ? '#ffd447' : def.isDual ? '#ffe98a' : '#f4f8ff',
+        def.isRelicBlade ? 9 : 6,
+        def.isRelicBlade ? 92 : 75
+      );
+      if (def.isRelicBlade) {
+        this._spawnParticles(e.x, e.y, '#ff475c', 5, 72);
+      }
 
       if (e.hp <= 0) {
         this._killEnemy(j);
@@ -1646,7 +1904,7 @@ export class GameEngine {
 
     if (slot.mag <= 0) {
       if (slot.reserve > 0) this.triggerReload();
-      else this.selectWeapon('bolter');
+      else this.selectWeapon(p.rank === 'judiciar' ? 'absolvor' : 'bolter');
       return;
     }
 
@@ -1784,6 +2042,7 @@ export class GameEngine {
     if (p.weapon === 'shotgun') this.audio.shotgun();
     else if (p.weapon === 'sniper') this.audio.sniper();
     else if (p.weapon === 'flamer') this.audio.flamer();
+    else if (p.weapon === 'absolvor') this.audio.absolvor();
     else this.audio.bolter();
 
     // Eject brass/shell casing onto the floor (flamer uses fuel, no casings)
@@ -2033,6 +2292,7 @@ export class GameEngine {
       canReanimate: Boolean(cfg.canReanimate),
       reanimated: false,
       hitFlash: 0,
+      stunTimer: 0,
       facingLeft: vent.x > p.x,
     });
   }
@@ -2044,6 +2304,17 @@ export class GameEngine {
     for (let i = 0; i < s.enemies.length; i++) {
       const e = s.enemies[i];
       e.hitFlash = Math.max(0, e.hitFlash - dt);
+
+      // Judiciar Tempormortis parry stun freezes enemy movement & attacks for 0.3s!
+      if ((e.stunTimer || 0) > 0) {
+        e.stunTimer = Math.max(0, e.stunTimer - dt);
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        e.vx *= Math.pow(0.02, dt);
+        e.vy *= Math.pow(0.02, dt);
+        this._constrainEntity(e);
+        continue;
+      }
 
       let dx = p.x - e.x;
       let dy = p.y - e.y;
@@ -2138,51 +2409,51 @@ export class GameEngine {
         if (e.shootCooldown <= 0 && dist < fireRange) {
           const baseAngle = Math.atan2(dy, dx);
           if (e.kind === 'termagant') {
-            this._fireAcid(e.x, e.y, baseAngle, 132, e.rangedDamage || 13, 'acid');
+            this._fireAcid(e.x, e.y, baseAngle, 132, e.rangedDamage || 13, 'acid', e);
             e.shootCooldown = 1.85 + Math.random() * 0.6;
             this.audio.acidSpit();
           } else if (e.kind === 'barbgaunt') {
-            this._fireAcid(e.x, e.y, baseAngle, 116, e.rangedDamage || 36, 'barb');
+            this._fireAcid(e.x, e.y, baseAngle, 116, e.rangedDamage || 36, 'barb', e);
             e.shootCooldown = 2.9 + Math.random() * 0.6;
             this.audio.barbShot();
           } else if (e.kind === 'necron_warrior') {
-            this._fireAcid(e.x, e.y, baseAngle, 185, e.rangedDamage || 16, 'gauss');
+            this._fireAcid(e.x, e.y, baseAngle, 185, e.rangedDamage || 16, 'gauss', e);
             e.shootCooldown = 1.75 + Math.random() * 0.55;
             this.audio.gaussFire();
           } else if (e.kind === 'immortal') {
             // Twin-barrel Gauss Blaster burst!
-            this._fireAcid(e.x, e.y, baseAngle - 0.08, 195, e.rangedDamage || 20, 'gauss');
-            this._fireAcid(e.x, e.y, baseAngle + 0.08, 195, e.rangedDamage || 20, 'gauss');
+            this._fireAcid(e.x, e.y, baseAngle - 0.08, 195, e.rangedDamage || 20, 'gauss', e);
+            this._fireAcid(e.x, e.y, baseAngle + 0.08, 195, e.rangedDamage || 20, 'gauss', e);
             e.shootCooldown = 2.05 + Math.random() * 0.55;
             this.audio.gaussHeavy();
           } else if (e.kind === 'overlord') {
             // Triple Necron Overlord Gauss/Tachyon Orb salvo!
             const oDmg = e.rangedDamage || 24;
-            this._fireAcid(e.x, e.y, baseAngle - 0.22, 145, oDmg, 'gauss_orb');
-            this._fireAcid(e.x, e.y, baseAngle, 150, oDmg, 'gauss_orb');
-            this._fireAcid(e.x, e.y, baseAngle + 0.22, 145, oDmg, 'gauss_orb');
+            this._fireAcid(e.x, e.y, baseAngle - 0.22, 145, oDmg, 'gauss_orb', e);
+            this._fireAcid(e.x, e.y, baseAngle, 150, oDmg, 'gauss_orb', e);
+            this._fireAcid(e.x, e.y, baseAngle + 0.22, 145, oDmg, 'gauss_orb', e);
             e.shootCooldown = 2.35 + Math.random() * 0.55;
             this.audio.gaussHeavy();
           } else if (e.kind === 'chaos_marine') {
             // Heavy twin Heretic Bolter burst!
             const cDmg = e.rangedDamage || 22;
-            this._fireAcid(e.x, e.y, baseAngle - 0.06, 195, cDmg, 'chaos_bolt');
-            this._fireAcid(e.x, e.y, baseAngle + 0.06, 195, cDmg, 'chaos_bolt');
+            this._fireAcid(e.x, e.y, baseAngle - 0.06, 195, cDmg, 'chaos_bolt', e);
+            this._fireAcid(e.x, e.y, baseAngle + 0.06, 195, cDmg, 'chaos_bolt', e);
             e.shootCooldown = 1.85 + Math.random() * 0.5;
             this.audio.chaosBolter();
           } else if (e.kind === 'bloodthirster') {
             // Triple Khorne Bloodthirster Warpfire Orb blast!
             const bDmg = e.rangedDamage || 32;
-            this._fireAcid(e.x, e.y, baseAngle - 0.24, 140, bDmg, 'warpfire');
-            this._fireAcid(e.x, e.y, baseAngle, 148, bDmg, 'warpfire');
-            this._fireAcid(e.x, e.y, baseAngle + 0.24, 140, bDmg, 'warpfire');
+            this._fireAcid(e.x, e.y, baseAngle - 0.24, 140, bDmg, 'warpfire', e);
+            this._fireAcid(e.x, e.y, baseAngle, 148, bDmg, 'warpfire', e);
+            this._fireAcid(e.x, e.y, baseAngle + 0.24, 140, bDmg, 'warpfire', e);
             e.shootCooldown = 2.4 + Math.random() * 0.55;
             this.audio.warpfire();
           } else {
             const wDmg = e.rangedDamage || 16;
-            this._fireAcid(e.x, e.y, baseAngle - 0.16, 148, wDmg, 'acid');
-            this._fireAcid(e.x, e.y, baseAngle, 152, wDmg, 'acid');
-            this._fireAcid(e.x, e.y, baseAngle + 0.16, 148, wDmg, 'acid');
+            this._fireAcid(e.x, e.y, baseAngle - 0.16, 148, wDmg, 'acid', e);
+            this._fireAcid(e.x, e.y, baseAngle, 152, wDmg, 'acid', e);
+            this._fireAcid(e.x, e.y, baseAngle + 0.16, 148, wDmg, 'acid', e);
             e.shootCooldown = 2.35 + Math.random() * 0.6;
             this.audio.acidSpit();
           }
@@ -2191,7 +2462,7 @@ export class GameEngine {
 
       // Melee strike when right at personal contact distance
       if (Math.hypot(p.x - e.x, p.y - e.y) <= e.radius + p.radius + 2.5) {
-        const hitLanded = this._damagePlayer(e.contactDamage);
+        const hitLanded = this._damagePlayer(e.contactDamage, e);
         if (hitLanded) {
           const pushDist = Math.hypot(e.x - p.x, e.y - p.y) || 1;
           e.vx += ((e.x - p.x) / pushDist) * 85;
@@ -2500,7 +2771,7 @@ export class GameEngine {
     }
   }
 
-  _fireAcid(x, y, angle, speed, damage, kind = 'acid') {
+  _fireAcid(x, y, angle, speed, damage, kind = 'acid', owner = null) {
     this.state.bullets.push({
       x,
       y,
@@ -2508,6 +2779,7 @@ export class GameEngine {
       vy: Math.sin(angle) * speed,
       damage,
       kind,
+      owner,
       fromPlayer: false,
       life: (kind === 'barb' || kind === 'gauss_orb' || kind === 'warpfire') ? 2.9 : 2.3,
     });
@@ -2684,7 +2956,7 @@ export class GameEngine {
         const hitR = isHeavyShot ? 3.5 : 2.5;
         const hitCol = (isBarb || isWarpfire || isChaosBolt) ? '#ff511c' : isGauss ? '#3df57d' : '#a8ff33';
         if (Math.hypot(b.x - p.x, b.y - p.y) <= p.radius + hitR) {
-          this._damagePlayer(b.damage);
+          this._damagePlayer(b.damage, b.owner || null);
           this._spawnParticles(b.x, b.y, hitCol, isHeavyShot ? 10 : 6, isHeavyShot ? 78 : 55);
           this._spawnExplosion(b.x, b.y, isHeavyShot ? 0.25 : 0.18, isHeavyShot ? 1.15 : 0.75);
           s.bullets.splice(i, 1);
@@ -2935,10 +3207,32 @@ export class GameEngine {
     }
   }
 
-  _damagePlayer(amount) {
+  _damagePlayer(amount, attacker = null) {
     const s = this.state;
     const p = s.player;
     if (p.invulnTimer > 0 || s.mode !== 'playing') return false;
+
+    // Judiciar Tempormortis Parry: 15% chance to block an attack and stun the attacker for 0.3 seconds!
+    if (p.rank === 'judiciar' && Math.random() < 0.15) {
+      p.invulnTimer = 0.25;
+      s.shake = Math.max(s.shake, 2.2);
+      this.audio.judiciarBlock();
+      this._spawnParticles(p.x, p.y, '#ffd447', 10, 82);
+      this._spawnParticles(p.x, p.y, '#f4f8ff', 6, 58);
+      this._spawnPopup(p.x, p.y - 16, 'BLOCKED!', '#ffd447');
+      if (attacker && s.enemies.includes(attacker)) {
+        attacker.stunTimer = Math.max(attacker.stunTimer || 0, 0.3);
+        attacker.hitFlash = 0.14;
+        const dx = attacker.x - p.x;
+        const dy = attacker.y - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        attacker.vx += (dx / d) * 105;
+        attacker.vy += (dy / d) * 105;
+        this._spawnParticles(attacker.x, attacker.y, '#8cc4ff', 8, 62);
+        this._spawnPopup(attacker.x, attacker.y - 14, 'STUNNED!', '#8cc4ff');
+      }
+      return false;
+    }
 
     // Tacticus Armour reduces enemy damage by 30%; Reiver Armour reduces enemy damage by 25%
     const dmgScale = p.armour === 'tacticus' ? 0.70 : p.armour === 'reiver' ? 0.75 : 1;
@@ -3019,6 +3313,7 @@ export class GameEngine {
           this.audio.demonHornPickup();
         } else {
           p.arsenal.bolter.mag = p.arsenal.bolter.maxMag;
+          p.arsenal.absolvor.mag = p.arsenal.absolvor.maxMag;
           p.arsenal.shotgun.reserve = Math.min(48, p.arsenal.shotgun.reserve + 12);
           p.arsenal.sniper.reserve = Math.min(36, p.arsenal.sniper.reserve + 8);
           p.arsenal.flamer.reserve = Math.min(400, p.arsenal.flamer.reserve + 100);

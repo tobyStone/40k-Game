@@ -987,20 +987,30 @@ export class PixelRenderer {
       const headA = startA + (endA - startA) * Math.min(1, prog * 1.35);
       const tailA = startA + (endA - startA) * Math.max(0, prog * 1.1 - 0.55);
 
-      const steps = sl.isDual ? 20 : 16;
+      const steps = sl.isRelicBlade ? 28 : sl.isDual ? 20 : 16;
       for (let i = 0; i <= steps; i++) {
         const f = i / steps;
         const a = tailA + (headA - tailA) * f;
-        const rOuter = sl.range - 3 + Math.sin(f * Math.PI) * 3;
-        const rInner = rOuter - (sl.isDual ? 7 : 5);
+        const rOuter = sl.range - 3 + Math.sin(f * Math.PI) * (sl.isRelicBlade ? 4 : 3);
+        const rInner = rOuter - (sl.isRelicBlade ? 10 : sl.isDual ? 7 : 5);
 
         const ox = Math.round(sl.x + Math.cos(a) * rOuter);
         const oy = Math.round(sl.y + Math.sin(a) * rOuter);
         const ix = Math.round(sl.x + Math.cos(a) * rInner);
         const iy = Math.round(sl.y + Math.sin(a) * rInner);
 
-        // Trailing steel-blue (or solar-gold for Dual Knives) wake + white-hot mono-edge
-        if (sl.isDual) {
+        // Trailing Executioner Relic Blade (crimson-gold), Dual Knives (solar-gold), or Combat Knife (steel-blue)
+        if (sl.isRelicBlade) {
+          const rMid = (rOuter + rInner) * 0.5;
+          const mx = Math.round(sl.x + Math.cos(a) * rMid);
+          const my = Math.round(sl.y + Math.sin(a) * rMid);
+          ctx.fillStyle = f > 0.60 ? '#ffffff' : f > 0.25 ? '#ffd447' : '#ff475c';
+          ctx.fillRect(ox - 1, oy - 1, f > 0.40 ? 4 : 3, f > 0.40 ? 4 : 3);
+          ctx.fillStyle = f > 0.45 ? '#ffe98a' : '#ff475c';
+          ctx.fillRect(mx - 1, my - 1, 3, 3);
+          ctx.fillStyle = f > 0.40 ? '#c92039' : '#6e1022';
+          ctx.fillRect(ix, iy, 2, 2);
+        } else if (sl.isDual) {
           ctx.fillStyle = f > 0.62 ? '#ffffff' : f > 0.28 ? '#ffe98a' : '#f5c747';
           ctx.fillRect(ox - 1, oy - 1, f > 0.45 ? 3 : 2, f > 0.45 ? 3 : 2);
           ctx.fillStyle = f > 0.48 ? '#8cc4ff' : '#3d7cf0';
@@ -1134,6 +1144,20 @@ export class PixelRenderer {
       ctx.fillRect(bx - 1, by - 1, 2, 2);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(bx, by, 1, 1);
+    } else if (b.kind === 'absolvor') {
+      // Heavy high-caliber Judiciar Absolvor Bolt Pistol shell (crimson-gold fiery tracer)
+      const tx = Math.round(b.x - b.vx * 0.02);
+      const ty = Math.round(b.y - b.vy * 0.02);
+      ctx.fillStyle = '#c92039';
+      ctx.fillRect(tx - 1, ty - 1, 3, 3);
+      ctx.fillStyle = '#080910';
+      ctx.fillRect(bx - 2, by - 2, 5, 5);
+      ctx.fillStyle = '#ff475c';
+      ctx.fillRect(bx - 2, by - 1, 4, 3);
+      ctx.fillStyle = '#ffd447';
+      ctx.fillRect(bx - 1, by - 1, 3, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx - 1, by - 1, 2, 1);
     } else {
       // Heavy Mk-IV Bolter shell
       const tx = Math.round(b.x - b.vx * 0.015);
@@ -1226,6 +1250,8 @@ export class PixelRenderer {
           this._drawCaptainCrest(ctx, px, py, facing, flipBody, frameIdx);
         } else if (player.rank === 'lieutenant') {
           this._drawLieutenantStripe(ctx, px, py, facing, flipBody, frameIdx);
+        } else if (player.rank === 'judiciar') {
+          this._drawJudiciarCowl(ctx, px, py, facing, flipBody, frameIdx);
         }
       }
     }
@@ -1283,6 +1309,34 @@ export class PixelRenderer {
     ctx.fillRect(cx + 1, sy + 1, 1, 1);
   }
 
+  _drawJudiciarCowl(ctx, px, py, facing, flip = false, frameIdx = 0) {
+    // Iconic Primaris Judiciar black hooded cowl, bone skull half-mask & Tempormortis gold glint
+    const hy = py - 10 + frameIdx;
+    ctx.fillStyle = '#080910';
+    ctx.fillRect(px - 4, hy, 8, 4);
+    ctx.fillStyle = '#182030';
+    ctx.fillRect(px - 3, hy, 6, 3);
+    if (facing !== 'up') {
+      // Pale ivory Chaplain skull mask + glowing golden eye lens
+      const mx = facing === 'side' ? (flip ? px - 3 : px) : px - 2;
+      const mw = facing === 'side' ? 3 : 4;
+      ctx.fillStyle = '#f2e4c4';
+      ctx.fillRect(mx, hy + 2, mw, 2);
+      ctx.fillStyle = '#fff042';
+      if (facing === 'side') {
+        ctx.fillRect(flip ? px - 2 : px + 1, hy + 2, 1, 1);
+      } else {
+        ctx.fillRect(px - 2, hy + 2, 1, 1);
+        ctx.fillRect(px + 1, hy + 2, 1, 1);
+      }
+    }
+    // Crimson-gold Chaplain collar accent & Tempormortis charm glint
+    ctx.fillStyle = '#c92039';
+    ctx.fillRect(px - 3, hy + 4, 6, 1);
+    ctx.fillStyle = '#ffd447';
+    ctx.fillRect(px - 1, hy + 4, 2, 1);
+  }
+
   _drawAllyReiver(ctx, ally, state) {
     const ax = Math.round(ally.x);
     const ay = Math.round(ally.y);
@@ -1331,7 +1385,8 @@ export class PixelRenderer {
   _drawWeapon(ctx, px, py, octant, player) {
     const weaponSprites = this.sprites.weapons[player.weapon] || this.sprites.weapons.bolter;
     const isSniper = player.weapon === 'sniper';
-    const reach = isSniper ? 2 : 0;
+    const isRelicBlade = player.weapon === 'relicBlade';
+    const reach = isRelicBlade ? 3 : isSniper ? 2 : 0;
     const firing = player.muzzleTimer > 0;
 
     const configs = [
@@ -1360,7 +1415,8 @@ export class PixelRenderer {
     const py = Math.round(enemy.y);
     const sheet = this.sprites[enemy.kind];
     if (!sheet) return;
-    const frameIdx = Math.floor(time * enemy.animSpeed + enemy.animOffset) & 1;
+    const stunned = (enemy.stunTimer || 0) > 0;
+    const frameIdx = stunned ? 0 : (Math.floor(time * enemy.animSpeed + enemy.animOffset) & 1);
     const sprite = enemy.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
 
     const isWarrior = enemy.kind === 'warrior';
@@ -1402,6 +1458,19 @@ export class PixelRenderer {
             : '#6284f0';
       ctx.fillRect(bx + 1, by + 1, Math.max(1, Math.round((w - 2) * (enemy.hp / enemy.maxHp))), 2);
     }
+
+    // Crisp 16-bit Tempormortis stasis stun halo above stunned enemies!
+    if (stunned) {
+      const sy = py - (isBoss ? 19 : isElite ? 17 : 14);
+      const orbit = Math.round(Math.sin(time * 26) * 4);
+      ctx.fillStyle = '#080910';
+      ctx.fillRect(px - 6, sy, 12, 3);
+      ctx.fillStyle = '#8cc4ff';
+      ctx.fillRect(px - 5, sy + 1, 10, 1);
+      ctx.fillStyle = '#ffd447';
+      ctx.fillRect(px + orbit - 1, sy, 2, 2);
+      ctx.fillRect(px - orbit - 1, sy + 1, 2, 2);
+    }
   }
 
   _drawPixelText(ctx, text, centerX, y, color) {
@@ -1433,19 +1502,25 @@ export class PixelRenderer {
     const isFlamer = state.player.weapon === 'flamer';
     const isKnife = state.player.weapon === 'knife';
     const isDualKnife = state.player.weapon === 'dualKnife';
-    const baseR = isFlamer ? 8 : (isShotgun || isDualKnife) ? 7 : isKnife ? 6 : isSniper ? 4 : 5;
+    const isRelicBlade = state.player.weapon === 'relicBlade';
+    const isAbsolvor = state.player.weapon === 'absolvor';
+    const baseR = isRelicBlade ? 9 : isFlamer ? 8 : (isShotgun || isDualKnife) ? 7 : isKnife ? 6 : isSniper ? 4 : 5;
     const r = state.player.muzzleTimer > 0 ? baseR + 2 : baseR;
     const color = state.player.reloadTimer > 0
       ? '#ffd447'
-      : isFlamer
-        ? '#ff511c'
-        : isDualKnife
-          ? '#ffe98a'
-          : isKnife
-            ? '#8cc4ff'
-            : isShotgun
-              ? '#ff8a24'
-              : '#3df57d';
+      : isRelicBlade
+        ? '#ff5c70'
+        : isAbsolvor
+          ? '#ffd447'
+          : isFlamer
+            ? '#ff511c'
+            : isDualKnife
+              ? '#ffe98a'
+              : isKnife
+                ? '#8cc4ff'
+                : isShotgun
+                  ? '#ff8a24'
+                  : '#3df57d';
 
     // Dark pixel shadow
     ctx.fillStyle = '#080910';
