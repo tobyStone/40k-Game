@@ -163,6 +163,7 @@ function renderHtmlSpritePreviews() {
     chaos_marine: renderer.sprites.chaos_marine.frames[0],
     berzerker: renderer.sprites.berzerker.frames[0],
     bloodthirster: renderer.sprites.bloodthirster.frames[0],
+    daemon_prince: renderer.sprites.daemon_prince.frames[0],
     bolter: renderer.sprites.weapons.bolter.e,
     absolvor: renderer.sprites.weapons.absolvor.e,
     shotgun: renderer.sprites.weapons.shotgun.e,
@@ -494,7 +495,7 @@ function showWaveBanner(waveNum, missionId = engine.state.missionId) {
         : 'RAZORBACK TOMB ASSAULT';
   } else if (missionId === 'chaos_vehicle') {
     subtitle = waveNum >= 8
-      ? 'BOSS: EXALTED BLOODMASTER!'
+      ? 'BOSS: DAEMON PRINCE OF KHORNE!'
       : waveNum === 7
         ? 'HEAVY RAZORBACK WARP BREACH!'
         : 'RAZORBACK KHORNE CHARGE';

@@ -466,6 +466,34 @@ export class RetroAudio {
     this._noise(0.32, 0.12, 1800, 'bandpass');
   }
 
+  infernalCannon() {
+    if (!this._allowSfx('infernalCannon', 0.08)) return;
+    // Heavy booming Chaos Infernal Cannon explosive artillery launch!
+    this._toneDrop('sawtooth', 240, 42, 0.24, 0.13);
+    this._noise(0.18, 0.11, 680, 'lowpass');
+  }
+
+  daemonDash() {
+    if (!this._allowSfx('daemonDash', 0.12)) return;
+    // Ferocious tearing warp-wing dash toward the Razorback!
+    this._toneDrop('sawtooth', 160, 460, 0.18, 0.10);
+    this._noise(0.22, 0.11, 1400, 'bandpass');
+  }
+
+  daemonSwordSlash() {
+    if (!this._allowSfx('daemonSwordSlash', 0.08)) return;
+    // Massive molten Hellforged Warp Greatsword cleave!
+    this._toneDrop('sawtooth', 360, 56, 0.24, 0.13);
+    this._noise(0.19, 0.12, 1100, 'bandpass');
+  }
+
+  daemonTailSlash() {
+    if (!this._allowSfx('daemonTailSlash', 0.08)) return;
+    // Wicked snapping Daemon tail whip slash!
+    this._toneDrop('square', 640, 120, 0.15, 0.10);
+    this._noise(0.13, 0.10, 2200, 'highpass');
+  }
+
   playerHit() {
     this._toneDrop('sawtooth', 160, 44, 0.2, 0.11);
     this._noise(0.14, 0.09, 550, 'lowpass');

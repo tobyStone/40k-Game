@@ -193,16 +193,16 @@ export const MISSION_DEFS = [
     code: 'VEHICLE 03',
     name: 'RAZORBACK: CHAOS BREACH',
     subtitle: 'ARMORED ASSAULT // WIDE WARP RIFT 08',
-    desc: '8 waves of massive Chaos Marine, Berzerker & Bloodmaster hosts + Wave 8 Boss! Pilot a 1000 HP Razorback (-10% DMG, classes disabled).',
+    desc: '8 waves of massive Chaos Marine, Berzerker & Bloodmaster hosts + Wave 8 Daemon Prince Boss! Pilot a 1000 HP Razorback (-10% DMG, classes disabled).',
     waves: 8,
     preview: 'razorback',
     accent: 'chaos',
     theme: 'chaos',
     isVehicle: true,
     baseMissionId: 'chaos_incursion',
-    victoryKicker: 'ARMORED SPEARHEAD VICTORIOUS // WARP HOST OBLITERATED',
-    victoryTitle: 'WARP HOST CRUSHED!',
-    clearPopup: 'WARP HOST CRUSHED!',
+    victoryKicker: 'ARMORED SPEARHEAD VICTORIOUS // DAEMON PRINCE BANISHED',
+    victoryTitle: 'DAEMON PRINCE BANISHED!',
+    clearPopup: 'DAEMON PRINCE SLAIN!',
   },
 ];
 
@@ -1806,7 +1806,7 @@ export class GameEngine {
       if (perp <= e.radius + 6) {
         this._applyDamageToEnemy(e, def.damage, { antiArmor: true });
         e.hitFlash = 0.16;
-        const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker')
+        const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
           ? 0.22
           : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
             ? 0.45
@@ -2083,7 +2083,7 @@ export class GameEngine {
       // 8-Wave Razorback Vehicle Assault: Waves 1-7 massive elite hordes, Wave 8 BOSS FIGHT!
       if (waveNum >= 8) {
         if (isChaos) {
-          queue.push('bloodthirster', 'berzerker', 'berzerker', 'chaos_marine', 'chaos_marine');
+          queue.push('daemon_prince');
         } else if (isNecron) {
           queue.push('doomstalker');
         } else {
@@ -2208,7 +2208,7 @@ export class GameEngine {
     const popX = s.isVehicleMission ? s.player.x : WORLD_W / 2;
     const popY = s.isVehicleMission ? s.player.y - 26 : WORLD_H / 2 - 22;
     const waveLabel = isVehicleBoss
-      ? (isChaos ? 'BOSS: BLOODMASTER!' : isNecron ? 'BOSS: DOOMSTALKER!' : 'BOSS: CARNIFEX!')
+      ? (isChaos ? 'BOSS: DAEMON PRINCE!' : isNecron ? 'BOSS: DOOMSTALKER!' : 'BOSS: CARNIFEX!')
       : isFinalWave
         ? `FINAL WAVE ${waveNum}!`
         : `WAVE ${waveNum}!`;
@@ -2440,7 +2440,7 @@ export class GameEngine {
             p.ramHitIds.add(e.id);
             this._applyDamageToEnemy(e, p.ramDamage || 95, { antiArmor: true });
             e.hitFlash = 0.14;
-            const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker')
+            const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
               ? 0.25
               : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
                 ? 0.55
@@ -2619,7 +2619,7 @@ export class GameEngine {
       e.hitFlash = (def.isRelicBlade || def.isCrozius) ? 0.12 : 0.09;
       const nx = dist > 0.01 ? dx / dist : Math.cos(p.aimAngle);
       const ny = dist > 0.01 ? dy / dist : Math.sin(p.aimAngle);
-      const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker')
+      const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
         ? 0.20
         : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
           ? 0.45
@@ -2775,7 +2775,7 @@ export class GameEngine {
           e.hitFlash = 0.05;
           this._spawnParticles(e.x, e.y, def.isFlamestorm ? '#ffd447' : '#ff8a24', def.isFlamestorm ? 2 : 1, 38);
         }
-        const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.25 : 1;
+        const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.25 : 1;
         e.vx += cos * def.knockback * kbScale * dt * 8;
         e.vy += sin * def.knockback * kbScale * dt * 8;
 
@@ -2954,7 +2954,7 @@ export class GameEngine {
     const s = this.state;
     const p = s.player;
 
-    const minVentDist = (kind === 'carnifex' || kind === 'doomstalker' || (s.isVehicleMission && s.wave >= 8)) ? 145 : 72;
+    const minVentDist = (kind === 'carnifex' || kind === 'doomstalker' || kind === 'daemon_prince' || (s.isVehicleMission && s.wave >= 8)) ? 145 : 72;
     const candidates = s.spawnVents.filter((v) => Math.hypot(v.x - p.x, v.y - p.y) > minVentDist);
     const pool = candidates.length > 0 ? candidates : s.spawnVents;
     const vent = pool[Math.floor(Math.random() * pool.length)];
@@ -3140,23 +3140,25 @@ export class GameEngine {
         animSpeed: 7,
         shootCooldown: 2.1,
       },
+      daemon_prince: {
+        hp: 1300,
+        speed: 56,
+        radius: 17,
+        contactDamage: 46,
+        rangedDamage: 38,
+        score: 5000,
+        animSpeed: 6,
+        isWaveBoss: true,
+        bossTitle: 'DAEMON PRINCE OF KHORNE',
+        bossPreview: 'daemon_prince',
+        weaveSign: Math.random() > 0.5 ? 1 : -1,
+      },
     };
 
     const cfg = templates[kind];
-    const hasWaveBossAlready = s.enemies.some((en) => en.isWaveBoss);
-    const promoteToWave8Boss =
-      !cfg.isWaveBoss &&
-      !hasWaveBossAlready &&
-      s.isVehicleMission &&
-      s.wave >= 8 &&
-      (s.missionId === 'chaos_vehicle' && kind === 'bloodthirster');
-    const spawnHp = promoteToWave8Boss ? 800 : cfg.hp;
-    const isWaveBoss = Boolean(cfg.isWaveBoss || promoteToWave8Boss);
-    const bossTitle = cfg.bossTitle || (
-      promoteToWave8Boss
-        ? (kind === 'overlord' ? 'NECRON PHAEREKH OVERLORD' : 'EXALTED BLOODMASTER')
-        : null
-    );
+    const spawnHp = cfg.hp;
+    const isWaveBoss = Boolean(cfg.isWaveBoss);
+    const bossTitle = cfg.bossTitle || null;
 
     const bossSustainedDps = isWaveBoss ? Math.max(85, spawnHp * BOSS_MAX_SUSTAINED_DPS_PCT) : 0;
     const bossDamageBudgetMax = isWaveBoss ? bossSustainedDps * BOSS_BURST_BUFFER_SEC : 0;
@@ -3174,7 +3176,7 @@ export class GameEngine {
       radius: cfg.radius,
       contactDamage: cfg.contactDamage,
       rangedDamage: cfg.rangedDamage || 0,
-      score: promoteToWave8Boss ? 5000 : cfg.score,
+      score: cfg.score,
       animSpeed: cfg.animSpeed,
       animOffset: Math.random() * 10,
       shootCooldown: cfg.shootCooldown || 0,
@@ -3204,6 +3206,15 @@ export class GameEngine {
       doomLaserTelegraphTimer: 0,
       doomLaserAngle: 0,
       doomLaserSpread: [-0.44, -0.22, 0, 0.22, 0.44],
+      infernalCooldown: 2.0,
+      daemonDashCooldown: 2.6,
+      daemonDashTelegraph: 0,
+      daemonDashTimer: 0,
+      daemonDashVx: 0,
+      daemonDashVy: 0,
+      daemonDashGhostTimer: 0,
+      comboPhase: 'idle', // 'idle' | 'wait_tail' (0.4s) | 'wait_sword' (0.5s)
+      comboTimer: 0,
       hitFlash: 0,
       stunTimer: 0,
       facingLeft: vent.x > p.x,
@@ -3773,6 +3784,255 @@ export class GameEngine {
     }
   }
 
+  _detonateEnemyExplosive(x, y, blastRadius = 46, damage = 38, owner = null) {
+    const s = this.state;
+    const p = s.player;
+    this.audio.explosion();
+    this.renderer.stampScorch(x, y, 10);
+    this._spawnExplosion(x, y, 0.34, 1.85);
+    this._spawnParticles(x, y, '#ffd447', 12, 105);
+    this._spawnParticles(x, y, '#ff511c', 12, 92);
+    this._spawnPopup(x, y - 12, 'BOOM!', '#ff511c');
+    s.shake = Math.max(s.shake, 4.2);
+
+    if (Math.hypot(p.x - x, p.y - y) <= blastRadius + p.radius) {
+      this._damagePlayer(damage, owner);
+    }
+
+    for (const barrel of [...s.barrels]) {
+      if (!s.barrels.includes(barrel)) continue;
+      if (Math.hypot(barrel.x - x, barrel.y - y) <= blastRadius + barrel.radius) {
+        this._detonateBarrel(barrel);
+      }
+    }
+  }
+
+  _daemonPrinceInfernalCannon(e) {
+    const s = this.state;
+    const p = s.player;
+    const dx = p.x - e.x;
+    const dy = p.y - e.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const baseAngle = Math.atan2(dy, dx);
+
+    e.infernalCooldown = 3.2;
+    this.audio.infernalCannon();
+    s.shake = Math.max(s.shake, 3.4);
+    this._spawnPopup(e.x, e.y - 24, 'INFERNAL CANNON!', '#ff511c');
+    this._spawnParticles(e.x + Math.cos(baseAngle) * 18, e.y + Math.sin(baseAngle) * 18, '#ffd447', 10, 88);
+
+    // Launches 3 explosive Infernal Cannon shells in a tight fiery spread that detonate on impact or target range!
+    const speed = 205;
+    const fuseLife = clamp((dist + 26) / speed, 0.55, 2.2);
+    for (const offset of [-0.18, 0, 0.18]) {
+      const ang = baseAngle + offset;
+      s.bullets.push({
+        x: e.x + Math.cos(ang) * 16,
+        y: e.y + Math.sin(ang) * 16,
+        vx: Math.cos(ang) * speed,
+        vy: Math.sin(ang) * speed,
+        damage: 38,
+        blastRadius: 46,
+        isExplosive: true,
+        kind: 'infernal_shell',
+        owner: e,
+        fromPlayer: false,
+        life: fuseLife,
+      });
+    }
+  }
+
+  _daemonPrinceSwordStrike(e) {
+    const s = this.state;
+    const p = s.player;
+    const angle = Math.atan2(p.y - e.y, p.x - e.x);
+    const range = 86;          // Large sweeping Hellforged Warp Greatsword strike!
+    const arcHalfAngle = 1.56; // ~179° huge molten sword arc
+
+    e.comboPhase = 'wait_tail';
+    e.comboTimer = 0.4;        // Exact 0.4 seconds after sword strike -> Tail Slash!
+    s.shake = Math.max(s.shake, 4.4);
+    this.audio.daemonSwordSlash();
+    s.slashes.push({
+      x: e.x,
+      y: e.y,
+      angle,
+      range,
+      arcHalfAngle,
+      isDaemonSword: true,
+      dir: 1,
+      life: 0.24,
+      maxLife: 0.24,
+    });
+    this._spawnParticles(e.x + Math.cos(angle) * 28, e.y + Math.sin(angle) * 28, '#ffd447', 10, 95);
+    this._spawnParticles(e.x + Math.cos(angle) * 28, e.y + Math.sin(angle) * 28, '#ff475c', 10, 88);
+
+    const dx = p.x - e.x;
+    const dy = p.y - e.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= range + p.radius) {
+      let diff = Math.atan2(dy, dx) - angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) <= arcHalfAngle) {
+        this._damagePlayer(54, e);
+      }
+    }
+  }
+
+  _daemonPrinceTailSlash(e) {
+    const s = this.state;
+    const p = s.player;
+    const angle = Math.atan2(p.y - e.y, p.x - e.x);
+    const range = 78;          // Wide whipping daemon tail follow-up!
+    const arcHalfAngle = 2.35; // ~270° spinning tail lash!
+
+    e.comboPhase = 'wait_sword';
+    e.comboTimer = 0.5;        // Exact 0.5 seconds after tail slash -> Repeat Sword Strike while close!
+    s.shake = Math.max(s.shake, 3.6);
+    this.audio.daemonTailSlash();
+    s.slashes.push({
+      x: e.x,
+      y: e.y,
+      angle,
+      range,
+      arcHalfAngle,
+      isDaemonTail: true,
+      dir: -1,
+      life: 0.20,
+      maxLife: 0.20,
+    });
+    this._spawnParticles(e.x + Math.cos(angle) * 22, e.y + Math.sin(angle) * 22, '#ff475c', 10, 92);
+    this._spawnParticles(e.x + Math.cos(angle) * 22, e.y + Math.sin(angle) * 22, '#f5c747', 6, 78);
+
+    const dx = p.x - e.x;
+    const dy = p.y - e.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= range + p.radius) {
+      let diff = Math.atan2(dy, dx) - angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) <= arcHalfAngle) {
+        this._damagePlayer(38, e);
+      }
+    }
+  }
+
+  _updateDaemonPrinceBoss(e, dt, dx, dy, dist) {
+    const s = this.state;
+    const p = s.player;
+    e.infernalCooldown = Math.max(0, (e.infernalCooldown || 0) - dt);
+    e.daemonDashCooldown = Math.max(0, (e.daemonDashCooldown || 0) - dt);
+    e.facingLeft = dx < 0;
+
+    // 1. Warp Dash telegraph -> launch high-speed closing dash toward the player!
+    if ((e.daemonDashTelegraph || 0) > 0) {
+      e.daemonDashTelegraph -= dt;
+      if (e.daemonDashTelegraph <= 0) {
+        e.daemonDashTelegraph = 0;
+        const dashSpd = 365;
+        e.daemonDashVx = (dx / dist) * dashSpd;
+        e.daemonDashVy = (dy / dist) * dashSpd;
+        e.daemonDashTimer = 0.48;
+        e.daemonDashCooldown = 4.6;
+        e.daemonDashGhostTimer = 0;
+        this.audio.daemonDash();
+        this._spawnParticles(e.x, e.y, '#ff511c', 12, 90);
+        this._spawnParticles(e.x, e.y, '#ffd447', 8, 72);
+      }
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      e.vx *= Math.pow(0.02, dt);
+      e.vy *= Math.pow(0.02, dt);
+      this._constrainEntity(e);
+      return;
+    }
+
+    // 2. Active Warp Dash closing distance to the player -> immediately unleash Large Sword Strike on arrival!
+    if ((e.daemonDashTimer || 0) > 0) {
+      e.daemonDashTimer -= dt;
+      e.x += e.daemonDashVx * dt;
+      e.y += e.daemonDashVy * dt;
+      this._constrainEntity(e);
+
+      e.daemonDashGhostTimer = (e.daemonDashGhostTimer || 0) - dt;
+      if (e.daemonDashGhostTimer <= 0) {
+        e.daemonDashGhostTimer = 0.035;
+        s.dashGhosts.push({
+          x: e.x,
+          y: e.y,
+          enemyKind: 'daemon_prince',
+          flip: e.facingLeft,
+          alpha: 0.9,
+        });
+      }
+
+      const curDist = Math.hypot(p.x - e.x, p.y - e.y);
+      if (curDist <= 68 || e.daemonDashTimer <= 0) {
+        e.daemonDashTimer = 0;
+        if (curDist <= 96) {
+          this._daemonPrinceSwordStrike(e);
+        }
+      }
+      return;
+    }
+
+    // 3. Relentless pursuit movement (steers cleanly around cover bunkers)
+    const dirX = dx / dist;
+    const dirY = dy / dist;
+    const perpX = -dirY * (e.weaveSign || 1);
+    const perpY = dirX * (e.weaveSign || 1);
+    const aheadBlocked = this._lineBlockedByObstacles(e.x, e.y, e.x + dirX * 28, e.y + dirY * 28);
+    let moveX = dirX;
+    let moveY = dirY;
+    if (aheadBlocked && dist > 60) {
+      moveX = dirX * 0.35 + perpX * 0.94;
+      moveY = dirY * 0.35 + perpY * 0.94;
+      const mLen = Math.hypot(moveX, moveY) || 1;
+      moveX /= mLen;
+      moveY /= mLen;
+    }
+    const moveScale = dist < 44 ? 0.25 : 1.0;
+    e.x += (moveX * e.speed * moveScale + e.vx) * dt;
+    e.y += (moveY * e.speed * moveScale + e.vy) * dt;
+    e.vx *= Math.pow(0.02, dt);
+    e.vy *= Math.pow(0.02, dt);
+    this._constrainEntity(e);
+
+    // 4. Close-Range Continuous Combo Loop:
+    //    Large Sword Strike -> 0.4s -> Tail Slash -> 0.5s -> Repeat while close!
+    const postDist = Math.hypot(p.x - e.x, p.y - e.y);
+    if (e.comboPhase === 'wait_tail') {
+      e.comboTimer -= dt;
+      if (e.comboTimer <= 0) {
+        this._daemonPrinceTailSlash(e);
+      }
+    } else if (e.comboPhase === 'wait_sword') {
+      e.comboTimer -= dt;
+      if (e.comboTimer <= 0) {
+        if (postDist <= 92) {
+          this._daemonPrinceSwordStrike(e);
+        } else {
+          e.comboPhase = 'idle';
+          e.comboTimer = 0;
+        }
+      }
+    } else if (postDist <= 86) {
+      this._daemonPrinceSwordStrike(e);
+    }
+
+    // 5. Out of close range (not mid-combo): Dash to close in OR launch Infernal Cannon explosives!
+    if (e.comboPhase === 'idle' && postDist > 90) {
+      if (postDist >= 96 && e.daemonDashCooldown <= 0) {
+        e.daemonDashTelegraph = 0.28;
+        this._spawnPopup(e.x, e.y - 24, 'WARP DASH!', '#ffd447');
+        this._spawnParticles(e.x, e.y, '#ff475c', 8, 72);
+      } else if (e.infernalCooldown <= 0) {
+        this._daemonPrinceInfernalCannon(e);
+      }
+    }
+  }
+
   _updateEnemies(dt) {
     const s = this.state;
     const p = s.player;
@@ -3802,6 +4062,10 @@ export class GameEngine {
       }
       if (e.kind === 'doomstalker') {
         this._updateDoomstalkerBoss(e, dt, dx, dy, dist);
+        continue;
+      }
+      if (e.kind === 'daemon_prince') {
+        this._updateDaemonPrinceBoss(e, dt, dx, dy, dist);
         continue;
       }
 
@@ -4291,6 +4555,13 @@ export class GameEngine {
         b.y < WALL_PAD ||
         b.y > (s.worldH || WORLD_H) - WALL_PAD
       ) {
+        if (b.isExplosive) {
+          const ex = clamp(b.x, WALL_PAD + 4, (s.worldW || WORLD_W) - WALL_PAD - 4);
+          const ey = clamp(b.y, WALL_PAD + 4, (s.worldH || WORLD_H) - WALL_PAD - 4);
+          s.bullets.splice(i, 1);
+          this._detonateEnemyExplosive(ex, ey, b.blastRadius || 46, b.damage || 38, b.owner || null);
+          continue;
+        }
         if (b.kind !== 'flame') {
           const isHeavyEnemy = b.kind === 'barb' || b.kind === 'gauss_orb' || b.kind === 'warpfire';
           const wallColor = b.fromPlayer
@@ -4310,12 +4581,19 @@ export class GameEngine {
 
       let hitWall = false;
       for (const obs of this.obstacles) {
-        if (circleIntersectsRect(b.x, b.y, (b.kind === 'barb' || b.kind === 'gauss_orb' || b.kind === 'warpfire') ? 2.6 : 1.8, obs)) {
+        if (circleIntersectsRect(b.x, b.y, (b.kind === 'barb' || b.kind === 'gauss_orb' || b.kind === 'warpfire' || b.kind === 'infernal_shell') ? 2.6 : 1.8, obs)) {
           hitWall = true;
           break;
         }
       }
       if (hitWall) {
+        if (b.isExplosive) {
+          const ex = b.x;
+          const ey = b.y;
+          s.bullets.splice(i, 1);
+          this._detonateEnemyExplosive(ex, ey, b.blastRadius || 46, b.damage || 38, b.owner || null);
+          continue;
+        }
         if (b.kind === 'flame') {
           if (Math.random() < 0.35) this._spawnParticles(b.x, b.y, '#ff511c', 2, 28);
         } else {
@@ -4370,6 +4648,7 @@ export class GameEngine {
             const isCrit = b.kind === 'sniper' && (
               e.kind === 'carnifex' ||
               e.kind === 'doomstalker' ||
+              e.kind === 'daemon_prince' ||
               e.kind === 'warrior' ||
               e.kind === 'barbgaunt' ||
               e.kind === 'immortal' ||
@@ -4383,7 +4662,7 @@ export class GameEngine {
             e.hitFlash = 0.08;
 
             const len = Math.hypot(b.vx, b.vy) || 1;
-            const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker')
+            const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
               ? 0.18
               : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
                 ? 0.30
@@ -4405,7 +4684,8 @@ export class GameEngine {
               e.kind === 'flesh_hound' ||
               e.kind === 'chaos_marine' ||
               e.kind === 'berzerker' ||
-              e.kind === 'bloodthirster';
+              e.kind === 'bloodthirster' ||
+              e.kind === 'daemon_prince';
             const sparkColor = b.kind === 'flame'
               ? '#ff8a24'
               : isNecronEnemy
@@ -4446,16 +4726,24 @@ export class GameEngine {
         const isChaosBolt = b.kind === 'chaos_bolt';
         const isGaussOrb = b.kind === 'gauss_orb';
         const isGauss = b.kind === 'gauss' || isGaussOrb || b.kind === 'tesla';
-        const isHeavyShot = isBarb || isGaussOrb || isWarpfire;
+        const isInfernal = b.kind === 'infernal_shell';
+        const isHeavyShot = isBarb || isGaussOrb || isWarpfire || isInfernal;
         const hitR = isHeavyShot ? 3.5 : 2.5;
         const hitCol = b.kind === 'devourer'
           ? '#eb8cff'
-          : (isBarb || isWarpfire || isChaosBolt)
+          : (isBarb || isWarpfire || isChaosBolt || isInfernal)
             ? '#ff511c'
             : isGauss
               ? '#3df57d'
               : '#a8ff33';
         if (Math.hypot(b.x - p.x, b.y - p.y) <= p.radius + hitR) {
+          if (b.isExplosive) {
+            const ex = b.x;
+            const ey = b.y;
+            s.bullets.splice(i, 1);
+            this._detonateEnemyExplosive(ex, ey, b.blastRadius || 46, b.damage || 38, b.owner || null);
+            continue;
+          }
           this._damagePlayer(b.damage, b.owner || null);
           this._spawnParticles(b.x, b.y, hitCol, isHeavyShot ? 10 : 6, isHeavyShot ? 78 : 55);
           this._spawnExplosion(b.x, b.y, isHeavyShot ? 0.25 : 0.18, isHeavyShot ? 1.15 : 0.75);
@@ -4564,7 +4852,7 @@ export class GameEngine {
         this._applyDamageToEnemy(e, Math.round(damage * falloff), { antiArmor: true });
         e.hitFlash = 0.12;
         const push = Math.max(1, d);
-        const kbMult = (e.kind === 'carnifex' || e.kind === 'doomstalker') ? 0.25 : 1;
+        const kbMult = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince') ? 0.25 : 1;
         e.vx += ((e.x - x) / push) * 140 * kbMult;
         e.vy += ((e.y - y) / push) * 140 * kbMult;
         if (e.hp <= 0) {
@@ -4614,7 +4902,8 @@ export class GameEngine {
       e.kind === 'flesh_hound' ||
       e.kind === 'chaos_marine' ||
       e.kind === 'berzerker' ||
-      e.kind === 'bloodthirster';
+      e.kind === 'bloodthirster' ||
+      e.kind === 'daemon_prince';
     const isNecron =
       e.kind === 'scarab' ||
       e.kind === 'necron_warrior' ||
@@ -4653,10 +4942,11 @@ export class GameEngine {
       chaos_marine: ['#6e1022', '#ffd447'],
       berzerker: ['#851224', '#ff475c'],
       bloodthirster: ['#6e1022', '#ffd447'],
+      daemon_prince: ['#6e1022', '#ffd447'],
     };
     const [ichorMain, ichorHi] = ichorColors[e.kind] || ichorColors.hormagaunt;
 
-    const isBoss = e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster';
+    const isBoss = e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster';
     const isElite = e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'chaos_marine' || e.kind === 'berzerker';
     const isHeavy = isBoss || isElite;
     this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, e.isWaveBoss ? 22 : isBoss ? 15 : isElite ? 11 : 8);
@@ -4689,7 +4979,7 @@ export class GameEngine {
     const droppedTrophy = Math.random() < trophyChance;
     if (droppedTrophy) {
       const trophyType = isChaos ? 'demon_horn' : (isNecron ? 'gauss_core' : 'skull');
-      const trophyCount = e.kind === 'carnifex'
+      const trophyCount = (e.kind === 'carnifex' || e.kind === 'daemon_prince')
         ? 5
         : (e.isWaveBoss && isNecron)
           ? 5

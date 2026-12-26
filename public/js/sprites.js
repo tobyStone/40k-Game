@@ -2291,6 +2291,73 @@ const BLOODTHIRSTER_1 = [
   '..........................',
 ];
 
+// Colossal 32x30 16-Bit Daemon Prince of Khorne — Winged Chaos Armor, Infernal Cannon, Hellforged Greatsword & Spiked Tail!
+const DAEMON_PRINCE_0 = [
+  'KKKKK..........KK..........KKKKK',
+  'KrrRKK...KK...KYYK...KK...KKRrrK',
+  'KrRRtKK.K12K.KYIIYK.K21K.KKtRRrK',
+  'KrrRRtKKK2rKKK2rr2KKKr2KKKtRRrrK',
+  '.KKrrRRKKrRttRRrrRRttRrKKRRrrKK.',
+  '..KKrrRKKRtKERRKKRREKtRKKRrrKK..',
+  '...KKrRKKrRrrRKKKKRrrRrKKRrKK...',
+  '...KKYYIIKRRRRrrrrRRRRKIIYYKK...',
+  '..KYYIiIYKRRYIIYYIIYRRKYIiIYYK..',
+  '.K122IYYYKRRtYIiIiYtRRKYYYI221K.',
+  'K2342KKKKKrrRYIYYIYrrRKKKKK459WK',
+  'Ko89oK.K12KRRRRRRRRRRK21K.K9o8WK',
+  'K9WW9K.K23KrRRttRRttRK32K.K8o9WK',
+  'Ko89oK.K12KYYIIRRRIIYK21K.K9oWK.',
+  '.KKKK...KKKrrYYIIYYrrKKK..KtRK..',
+  '..........KRRRrrrrRRRK...KIIYIK.',
+  '.........KYYIIRKKRIIYYK..K1221K.',
+  '........KrrRRtK..KtRRrrK..KKKK..',
+  '.......KRRrrRK....KRrrRRK.......',
+  '......KrRRrRK......KRrRRrK......',
+  '..KKK.KYYIIK........KIIYYK......',
+  '.KttRK12321K........K12321K.....',
+  'KtRRrK12221K........K12221K.....',
+  'KRrrKK12121K........K12121K.....',
+  '.KrrRRKYYYK..........KYYYK......',
+  '..KrrRKKKK............KKKK......',
+  '...KKKK.........................',
+  '................................',
+  '................................',
+  '................................',
+];
+
+const DAEMON_PRINCE_1 = [
+  '................................',
+  'KKKKK..........KK..........KKKKK',
+  'KrrRKK...KK...KYYK...KK...KKRrrK',
+  'KrRRtKK.K12K.KYIIYK.K21K.KKtRRrK',
+  'KrrRRtKKK2rKKK2rr2KKKr2KKKtRRrrK',
+  '.KKrrRRKKrRttRRrrRRttRrKKRRrrKK.',
+  '..KKrrRKKRtKERRKKRREKtRKKRrrKK..',
+  '...KKrRKKrRrrRKKKKRrrRrKKRrKK...',
+  '...KKYYIIKRRRRrrrrRRRRKIIYYKK...',
+  '..KYYIiIYKRRYIIYYIIYRRKYIiIYYK..',
+  '.K122IYYYKRRtYIiIiYtRRKYYYI221K.',
+  'K2342KKKKKrrRYIYYIYrrRKKKKK45WWK',
+  'K9WW9K.K12KRRRRRRRRRRK21K.K99WWK',
+  'KW98WK.K23KrRRttRRttRK32K.K8o9WK',
+  'K9WW9K.K12KYYIIRRRIIYK21K.K9oWK.',
+  '.KKKK...KKKrrYYIIYYrrKKK..KtRK..',
+  '..........KRRRrrrrRRRK...KIIYIK.',
+  '.........KYYIIRKKRIIYYK..K1221K.',
+  '........KrrRRtK..KtRRrrK..KKKK..',
+  '.......KRRrrRK....KRrrRRK.......',
+  '......KrRRrRK......KRrRRrK......',
+  '.....KKYYIIK........KIIYYK......',
+  '....KRR12321K......K12321K......',
+  '...KRtt12221K......K12221K......',
+  '..KttRR12121K......K12121K......',
+  '..KrrRKKYYYK........KYYYK.......',
+  '...KKKK.KKKK........KKKK........',
+  '................................',
+  '................................',
+  '................................',
+];
+
 // =========================================================================
 // 16-BIT PICKUPS, PROMETHIUM BARREL, GRENADE, PROJECTILES & 5-FRAME EXPLOSION
 // =========================================================================
@@ -2520,6 +2587,32 @@ const SPORE_BOMB_1 = [
   '..KppppK..',
   '.KPK..KPK.',
   '.KK....KK.',
+];
+
+// 10x10 Daemon Prince Infernal Cannon Explosive Shell
+const INFERNAL_SHELL_0 = [
+  '...KKKK...',
+  '..K1221K..',
+  '.K2IooI2K.',
+  'K1Io99oI1K',
+  'K2o9WW9o2K',
+  'K2o9WW9o2K',
+  'K1Io99oI1K',
+  '.K2IooI2K.',
+  '..K1221K..',
+  '...KKKK...',
+];
+const INFERNAL_SHELL_1 = [
+  '...KKKK...',
+  '..K2RR2K..',
+  '.KRo99oRK.',
+  'KR99WW99RK',
+  'Ko9WWWW9oK',
+  'Ko9WWWW9oK',
+  'KR99WW99RK',
+  '.KRo99oRK.',
+  '..K2RR2K..',
+  '...KKKK...',
 ];
 
 // 5-frame 16-bit fiery fireball explosion (16x16)
@@ -3219,8 +3312,9 @@ export const RAW_SPRITES = {
   CHAOS_MARINE_0, CHAOS_MARINE_1,
   BERZERKER_0, BERZERKER_1,
   BLOODTHIRSTER_0, BLOODTHIRSTER_1,
+  DAEMON_PRINCE_0, DAEMON_PRINCE_1,
   MEDKIT, AMMO_CRATE, TYRANID_SKULL, GAUSS_CORE, DEMON_HORN, BARREL, GRENADE,
-  MUZZLE_FLASH, ACID_0, ACID_1, BARB_0, BARB_1, GAUSS_ORB_0, GAUSS_ORB_1, WARPFIRE_0, WARPFIRE_1, SPORE_BOMB_0, SPORE_BOMB_1,
+  MUZZLE_FLASH, ACID_0, ACID_1, BARB_0, BARB_1, GAUSS_ORB_0, GAUSS_ORB_1, WARPFIRE_0, WARPFIRE_1, SPORE_BOMB_0, SPORE_BOMB_1, INFERNAL_SHELL_0, INFERNAL_SHELL_1,
   BOOM_0, BOOM_1, BOOM_2, BOOM_3, BOOM_4,
   TILE_FLOOR_A, TILE_FLOOR_B, TILE_GRATE,
   TILE_WALL_TOP, TILE_WALL_BOTTOM, TILE_WALL_SIDE,
@@ -3353,6 +3447,7 @@ export function createSpriteSheet() {
     chaos_marine: bakeAnim([CHAOS_MARINE_0, CHAOS_MARINE_1]),
     berzerker: bakeAnim([BERZERKER_0, BERZERKER_1]),
     bloodthirster: bakeAnim([BLOODTHIRSTER_0, BLOODTHIRSTER_1]),
+    daemon_prince: bakeAnim([DAEMON_PRINCE_0, DAEMON_PRINCE_1]),
     medkit: bakeSprite(MEDKIT),
     ammo: bakeSprite(AMMO_CRATE),
     skull: bakeSprite(TYRANID_SKULL),
@@ -3367,6 +3462,7 @@ export function createSpriteSheet() {
     gaussOrb: [bakeSprite(GAUSS_ORB_0), bakeSprite(GAUSS_ORB_1)],
     warpfire: [bakeSprite(WARPFIRE_0), bakeSprite(WARPFIRE_1)],
     sporeBomb: [bakeSprite(SPORE_BOMB_0), bakeSprite(SPORE_BOMB_1)],
+    infernalShell: [bakeSprite(INFERNAL_SHELL_0), bakeSprite(INFERNAL_SHELL_1)],
     boom: [
       bakeSprite(BOOM_0),
       bakeSprite(BOOM_1),
