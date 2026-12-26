@@ -38,7 +38,7 @@
 
         <div class="stat-block stat-dash">
           <div class="stat-label">
-            <span>DASH</span>
+            <span id="dash-label">DASH</span>
             <span id="dash-text">RDY</span>
           </div>
           <div class="meter meter-dash" role="progressbar" aria-label="Dash Charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -357,16 +357,16 @@
           </div>
         </button>
 
-        <button class="weapon-slot" data-weapon="shotgun" type="button">
+        <button class="weapon-slot" id="slot-shotgun-btn" data-weapon="shotgun" type="button">
           <span class="slot-key">2</span>
-          <canvas class="weapon-icon" data-preview="shotgun" width="12" height="8"></canvas>
+          <canvas class="weapon-icon" id="slot-shotgun-icon" data-preview="shotgun" width="12" height="8"></canvas>
           <div class="slot-meta">
-            <strong>SHOTGUN</strong>
+            <strong id="slot-shotgun-label">SHOTGUN</strong>
             <small id="slot-shotgun-ammo">8/24</small>
           </div>
         </button>
 
-        <button class="weapon-slot" data-weapon="sniper" type="button">
+        <button class="weapon-slot" id="slot-sniper-btn" data-weapon="sniper" type="button">
           <span class="slot-key">3</span>
           <canvas class="weapon-icon weapon-icon-wide" data-preview="sniper" width="16" height="8"></canvas>
           <div class="slot-meta">

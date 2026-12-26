@@ -243,6 +243,29 @@ export class RetroAudio {
     this._noise(0.09, 0.1, 1300, 'bandpass');
   }
 
+  stormBolter() {
+    // Blistering rapid-fire twin-linked Razorback Storm Bolter chatter!
+    if (!this._allowSfx('stormBolter', 0.035)) return;
+    this._toneDrop('sawtooth', 290, 72, 0.06, 0.065);
+    this._toneDrop('square', 180, 58, 0.055, 0.045);
+    this._noise(0.045, 0.065, 2100, 'bandpass');
+  }
+
+  lascannon() {
+    // Massive roaring anti-armor Twin Lascannon straight-line energy discharge!
+    this._toneDrop('sawtooth', 1480, 95, 0.42, 0.13);
+    this._toneDrop('square', 920, 62, 0.38, 0.09);
+    this._toneDrop('sine', 140, 32, 0.44, 0.12);
+    this._noise(0.32, 0.12, 1650, 'bandpass');
+  }
+
+  hullRam() {
+    // Heavy armored Razorback dozer-blade ram crunch!
+    if (!this._allowSfx('hullRam', 0.05)) return;
+    this._toneDrop('sawtooth', 145, 34, 0.22, 0.12);
+    this._noise(0.18, 0.12, 720, 'lowpass');
+  }
+
   shotgun() {
     this._toneDrop('sawtooth', 165, 36, 0.19, 0.11);
     this._toneDrop('triangle', 110, 32, 0.16, 0.09);

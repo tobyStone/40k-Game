@@ -12,6 +12,7 @@ import {
   CHAPLAIN_RANK,
   MISSION_DEFS,
   GRENADE_CORE_COST,
+  VEHICLE_UNLOCK_CLEARS,
 } from './game.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -25,6 +26,7 @@ const hud = {
   ammoText: document.getElementById('ammo-text'),
   ammoFill: document.getElementById('ammo-fill'),
   ammoMeter: document.querySelector('.meter-ammo'),
+  dashLabel: document.getElementById('dash-label'),
   dashText: document.getElementById('dash-text'),
   dashFill: document.getElementById('dash-fill'),
   comboBadge: document.getElementById('combo-badge'),
@@ -68,7 +70,11 @@ const hud = {
   slotBolterIcon: document.getElementById('slot-bolter-icon'),
   slotBolterLabel: document.getElementById('slot-bolter-label'),
   slotBolterAmmo: document.getElementById('slot-bolter-ammo'),
+  slotShotgunBtn: document.getElementById('slot-shotgun-btn'),
+  slotShotgunIcon: document.getElementById('slot-shotgun-icon'),
+  slotShotgunLabel: document.getElementById('slot-shotgun-label'),
   slotShotgunAmmo: document.getElementById('slot-shotgun-ammo'),
+  slotSniperBtn: document.getElementById('slot-sniper-btn'),
   slotSniperAmmo: document.getElementById('slot-sniper-ammo'),
   slotFlamerAmmo: document.getElementById('slot-flamer-ammo'),
   slotFlamerBtn: document.getElementById('slot-flamer-btn'),
@@ -130,6 +136,7 @@ function renderHtmlSpritePreviews() {
     reiver: renderer.sprites.reiver.down.frames[0],
     tacticus: renderer.sprites.tacticus.down.frames[0],
     chaplain: renderer.sprites.chaplain.down.frames[0],
+    razorback: renderer.sprites.razorback.h.frames[0],
     judiciar: renderer.sprites.judiciarIcon,
     hormagaunt: renderer.sprites.hormagaunt.frames[0],
     termagant: renderer.sprites.termagant.frames[0],
@@ -155,6 +162,8 @@ function renderHtmlSpritePreviews() {
     dualKnife: renderer.sprites.weapons.dualKnife.icon,
     relicBlade: renderer.sprites.weapons.relicBlade.icon,
     crozius: renderer.sprites.weapons.crozius.icon,
+    stormBolter: renderer.sprites.weapons.stormBolter.icon,
+    lascannon: renderer.sprites.weapons.lascannon.icon,
     grenade: renderer.sprites.grenade,
     skull: renderer.sprites.skull,
     gaussCore: renderer.sprites.gaussCore,
@@ -189,29 +198,43 @@ function fmtAmmo(slot) {
 
 function updateHud(state) {
   const p = state.player;
+  const isVehicle = Boolean(state.isVehicleMission || p.isVehicle);
   const activeSlot = p.arsenal[p.weapon];
   const hpPct = (p.hp / p.maxHp) * 100;
 
-  const rankPrefix = p.rank === 'captain'
-    ? 'CPT. '
-    : p.rank === 'lieutenant'
-      ? 'LT. '
-      : p.rank === 'chaplain'
-        ? 'CHP. '
-        : p.rank === 'judiciar'
-          ? 'JUD. '
-          : '';
-  const armourText = p.armour === 'tacticus'
-    ? 'TACTICUS -30%'
-    : p.armour === 'reiver'
-      ? 'REIVER -25%'
-      : 'CARAPACE';
-  hud.armourLabel.textContent = `${rankPrefix}${armourText}`;
+  if (isVehicle) {
+    hud.armourLabel.textContent = 'RAZORBACK -10%';
+    hud.dashLabel.textContent = 'HULL RAM';
+  } else {
+    const rankPrefix = p.rank === 'captain'
+      ? 'CPT. '
+      : p.rank === 'lieutenant'
+        ? 'LT. '
+        : p.rank === 'chaplain'
+          ? 'CHP. '
+          : p.rank === 'judiciar'
+            ? 'JUD. '
+            : '';
+    const armourText = p.armour === 'tacticus'
+      ? 'TACTICUS -30%'
+      : p.armour === 'reiver'
+        ? 'REIVER -25%'
+        : 'CARAPACE';
+    hud.armourLabel.textContent = `${rankPrefix}${armourText}`;
+    hud.dashLabel.textContent = 'DASH';
+  }
   hud.hpText.textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
   hud.hpFill.style.setProperty('--pct', `${hpPct.toFixed(1)}%`);
 
   hud.weaponLabel.textContent = WEAPON_DEFS[p.weapon].label;
-  if (p.reloadTimer > 0) {
+  if (p.weapon === 'lascannon') {
+    const cd = p.lascannonCooldown || 0;
+    const maxCd = p.lascannonCooldownMax || 10;
+    const pct = cd > 0 ? (1 - cd / maxCd) * 100 : 100;
+    hud.ammoText.textContent = cd > 0 ? `CHG ${Math.ceil(cd)}S` : 'READY';
+    hud.ammoFill.style.setProperty('--pct', `${pct.toFixed(1)}%`);
+    hud.ammoMeter.classList.toggle('is-reloading', cd > 0);
+  } else if (p.reloadTimer > 0) {
     const reloadPct = (1 - p.reloadTimer / p.reloadDuration) * 100;
     hud.ammoText.textContent = 'RELOAD';
     hud.ammoFill.style.setProperty('--pct', `${reloadPct.toFixed(1)}%`);
@@ -244,95 +267,136 @@ function updateHud(state) {
   hud.comboFill.style.setProperty('--pct', `${comboPct.toFixed(1)}%`);
   hud.comboBadge.classList.toggle('is-hot', state.combo >= 2);
 
-  // Weapon hotbar counts & active highlight (Judiciar/Chaplain swap Slot 1 -> Absolvor & Slot 5 -> Relic Blade/Crozius!)
-  const isJudiciar = p.rank === 'judiciar';
-  const isChaplain = p.rank === 'chaplain';
-  const usesAbsolvor = isJudiciar || isChaplain;
-  const primaryId = usesAbsolvor ? 'absolvor' : 'bolter';
-  if (hud.slotBolterBtn.dataset.weapon !== primaryId) {
-    hud.slotBolterBtn.dataset.weapon = primaryId;
-    hud.slotBolterLabel.textContent = usesAbsolvor ? 'ABSOLVOR' : 'BOLTER';
-    hud.slotBolterIcon.dataset.preview = primaryId;
-    renderHtmlSpritePreviews();
-  }
-  hud.slotBolterAmmo.textContent = fmtAmmo(p.arsenal[primaryId]);
-  hud.slotShotgunAmmo.textContent = fmtAmmo(p.arsenal.shotgun);
-  hud.slotSniperAmmo.textContent = fmtAmmo(p.arsenal.sniper);
-  hud.slotFlamerAmmo.textContent = fmtAmmo(p.arsenal.flamer);
-  hud.slotFlamerBtn.hidden = !state.equippedWeapons.flamer;
-
-  const hasDual = Boolean(state.equippedWeapons.dualKnife);
-  const hasKnife = Boolean(state.equippedWeapons.knife);
-  const meleeWeaponId = isChaplain
-    ? 'crozius'
-    : isJudiciar
-      ? 'relicBlade'
-      : (hasDual ? 'dualKnife' : 'knife');
-  hud.slotKnifeBtn.hidden = !usesAbsolvor && !hasDual && !hasKnife;
-  if (hud.slotKnifeBtn.dataset.weapon !== meleeWeaponId) {
-    hud.slotKnifeBtn.dataset.weapon = meleeWeaponId;
-    hud.slotKnifeLabel.textContent = isChaplain
-      ? 'CROZIUS'
-      : isJudiciar
-        ? 'RELIC BLADE'
-        : (hasDual ? 'DUAL KNIFE' : 'KNIFE');
-    hud.slotKnifeAmmo.textContent = isChaplain
-      ? 'POWER MAUL'
-      : isJudiciar
-        ? 'HEAVY MELEE'
-        : (hasDual ? '2X MELEE' : 'MELEE');
-    hud.slotKnifeIcon.dataset.preview = meleeWeaponId;
-    renderHtmlSpritePreviews();
-  }
-
-  hud.slotGrenadeCount.textContent = `x${p.grenades}`;
-  buttons.grenade.classList.toggle('is-empty', p.grenades <= 0);
-
-  const hasCommandRank = state.rank === 'lieutenant' || state.rank === 'captain' || state.rank === 'chaplain';
-  const isCaptain = state.rank === 'captain';
-  buttons.summon.hidden = !hasCommandRank;
-  hud.legendSummon.hidden = !hasCommandRank;
-  if (hasCommandRank) {
-    const wantedPreview = isChaplain ? 'chaplain' : isCaptain ? 'tacticus' : 'reiver';
-    if (hud.slotSummonIcon.dataset.preview !== wantedPreview) {
-      hud.slotSummonIcon.dataset.preview = wantedPreview;
-      hud.slotSummonLabel.textContent = isChaplain ? 'LITANY' : isCaptain ? 'TACTICUS' : 'REIVERS';
-      hud.legendSummonLabel.textContent = isChaplain ? 'LITANY' : isCaptain ? 'TACTICUS' : 'REIVERS';
-      buttons.summon.title = isChaplain
-        ? 'Chaplain Ability: 15s Faster Attacks, More Damage & Speed (45s Recharge) (F)'
-        : isCaptain
-          ? 'Captain Ability: Summon 2 Tacticus Marines (F)'
-          : 'Lieutenant Ability: Summon 2 Reivers (F)';
+  if (isVehicle) {
+    // Razorback Vehicle Weapon Dock: Slot 1 = Rapid Storm Bolter, Slot 2 = 10s Straight-Line Lascannon!
+    if (hud.slotBolterBtn.dataset.weapon !== 'stormBolter') {
+      hud.slotBolterBtn.dataset.weapon = 'stormBolter';
+      hud.slotBolterLabel.textContent = 'STORM BOLT';
+      hud.slotBolterIcon.width = 12;
+      hud.slotBolterIcon.dataset.preview = 'stormBolter';
       renderHtmlSpritePreviews();
     }
-    if (isChaplain) {
-      if ((p.litanyTimer || 0) > 0) {
-        hud.slotSummonStatus.textContent = `ON ${Math.ceil(p.litanyTimer)}S`;
-        buttons.summon.classList.add('is-active');
-        buttons.summon.classList.remove('is-empty');
-      } else if ((p.litanyCooldown || 0) > 0) {
-        hud.slotSummonStatus.textContent = `${Math.ceil(p.litanyCooldown)}S`;
-        buttons.summon.classList.remove('is-active');
-        buttons.summon.classList.add('is-empty');
-      } else {
-        hud.slotSummonStatus.textContent = 'RDY';
-        buttons.summon.classList.remove('is-active');
-        buttons.summon.classList.remove('is-empty');
+    hud.slotBolterAmmo.textContent = fmtAmmo(p.arsenal.stormBolter);
+
+    if (hud.slotShotgunBtn.dataset.weapon !== 'lascannon') {
+      hud.slotShotgunBtn.dataset.weapon = 'lascannon';
+      hud.slotShotgunLabel.textContent = 'LASCANNON';
+      hud.slotShotgunIcon.width = 16;
+      hud.slotShotgunIcon.classList.add('weapon-icon-wide');
+      hud.slotShotgunIcon.dataset.preview = 'lascannon';
+      renderHtmlSpritePreviews();
+    }
+    const lasCd = p.lascannonCooldown || 0;
+    hud.slotShotgunAmmo.textContent = lasCd > 0 ? `${Math.ceil(lasCd)}S` : 'RDY [RMB]';
+    hud.slotSniperBtn.hidden = true;
+    hud.slotFlamerBtn.hidden = true;
+    hud.slotKnifeBtn.hidden = true;
+    buttons.grenade.hidden = true;
+    buttons.summon.hidden = true;
+    hud.legendSummon.hidden = true;
+  } else {
+    // Infantry Weapon Dock (restores Shotgun, Sniper, Flamer, Melee, Frag & Class Abilities!)
+    const isJudiciar = p.rank === 'judiciar';
+    const isChaplain = p.rank === 'chaplain';
+    const usesAbsolvor = isJudiciar || isChaplain;
+    const primaryId = usesAbsolvor ? 'absolvor' : 'bolter';
+    if (hud.slotBolterBtn.dataset.weapon !== primaryId) {
+      hud.slotBolterBtn.dataset.weapon = primaryId;
+      hud.slotBolterLabel.textContent = usesAbsolvor ? 'ABSOLVOR' : 'BOLTER';
+      hud.slotBolterIcon.width = 12;
+      hud.slotBolterIcon.dataset.preview = primaryId;
+      renderHtmlSpritePreviews();
+    }
+    hud.slotBolterAmmo.textContent = fmtAmmo(p.arsenal[primaryId]);
+
+    if (hud.slotShotgunBtn.dataset.weapon !== 'shotgun') {
+      hud.slotShotgunBtn.dataset.weapon = 'shotgun';
+      hud.slotShotgunLabel.textContent = 'SHOTGUN';
+      hud.slotShotgunIcon.width = 12;
+      hud.slotShotgunIcon.classList.remove('weapon-icon-wide');
+      hud.slotShotgunIcon.dataset.preview = 'shotgun';
+      renderHtmlSpritePreviews();
+    }
+    hud.slotShotgunAmmo.textContent = fmtAmmo(p.arsenal.shotgun);
+    hud.slotSniperBtn.hidden = false;
+    hud.slotSniperAmmo.textContent = fmtAmmo(p.arsenal.sniper);
+    hud.slotFlamerAmmo.textContent = fmtAmmo(p.arsenal.flamer);
+    hud.slotFlamerBtn.hidden = !state.equippedWeapons.flamer;
+
+    const hasDual = Boolean(state.equippedWeapons.dualKnife);
+    const hasKnife = Boolean(state.equippedWeapons.knife);
+    const meleeWeaponId = isChaplain
+      ? 'crozius'
+      : isJudiciar
+        ? 'relicBlade'
+        : (hasDual ? 'dualKnife' : 'knife');
+    hud.slotKnifeBtn.hidden = !usesAbsolvor && !hasDual && !hasKnife;
+    if (hud.slotKnifeBtn.dataset.weapon !== meleeWeaponId) {
+      hud.slotKnifeBtn.dataset.weapon = meleeWeaponId;
+      hud.slotKnifeLabel.textContent = isChaplain
+        ? 'CROZIUS'
+        : isJudiciar
+          ? 'RELIC BLADE'
+          : (hasDual ? 'DUAL KNIFE' : 'KNIFE');
+      hud.slotKnifeAmmo.textContent = isChaplain
+        ? 'POWER MAUL'
+        : isJudiciar
+          ? 'HEAVY MELEE'
+          : (hasDual ? '2X MELEE' : 'MELEE');
+      hud.slotKnifeIcon.dataset.preview = meleeWeaponId;
+      renderHtmlSpritePreviews();
+    }
+
+    buttons.grenade.hidden = false;
+    hud.slotGrenadeCount.textContent = `x${p.grenades}`;
+    buttons.grenade.classList.toggle('is-empty', p.grenades <= 0);
+
+    const hasCommandRank = state.rank === 'lieutenant' || state.rank === 'captain' || state.rank === 'chaplain';
+    const isCaptain = state.rank === 'captain';
+    buttons.summon.hidden = !hasCommandRank;
+    hud.legendSummon.hidden = !hasCommandRank;
+    if (hasCommandRank) {
+      const wantedPreview = isChaplain ? 'chaplain' : isCaptain ? 'tacticus' : 'reiver';
+      if (hud.slotSummonIcon.dataset.preview !== wantedPreview) {
+        hud.slotSummonIcon.dataset.preview = wantedPreview;
+        hud.slotSummonLabel.textContent = isChaplain ? 'LITANY' : isCaptain ? 'TACTICUS' : 'REIVERS';
+        hud.legendSummonLabel.textContent = isChaplain ? 'LITANY' : isCaptain ? 'TACTICUS' : 'REIVERS';
+        buttons.summon.title = isChaplain
+          ? 'Chaplain Ability: 15s Faster Attacks, More Damage & Speed (45s Recharge) (F)'
+          : isCaptain
+            ? 'Captain Ability: Summon 2 Tacticus Marines (F)'
+            : 'Lieutenant Ability: Summon 2 Reivers (F)';
+        renderHtmlSpritePreviews();
       }
-    } else {
-      const activeAllies = (state.allies || []).length;
-      if (activeAllies > 0) {
-        hud.slotSummonStatus.textContent = `LIVE x${activeAllies}`;
-        buttons.summon.classList.add('is-active');
-        buttons.summon.classList.remove('is-empty');
-      } else if (p.summonCooldown > 0) {
-        hud.slotSummonStatus.textContent = `${Math.ceil(p.summonCooldown)}S`;
-        buttons.summon.classList.remove('is-active');
-        buttons.summon.classList.add('is-empty');
+      if (isChaplain) {
+        if ((p.litanyTimer || 0) > 0) {
+          hud.slotSummonStatus.textContent = `ON ${Math.ceil(p.litanyTimer)}S`;
+          buttons.summon.classList.add('is-active');
+          buttons.summon.classList.remove('is-empty');
+        } else if ((p.litanyCooldown || 0) > 0) {
+          hud.slotSummonStatus.textContent = `${Math.ceil(p.litanyCooldown)}S`;
+          buttons.summon.classList.remove('is-active');
+          buttons.summon.classList.add('is-empty');
+        } else {
+          hud.slotSummonStatus.textContent = 'RDY';
+          buttons.summon.classList.remove('is-active');
+          buttons.summon.classList.remove('is-empty');
+        }
       } else {
-        hud.slotSummonStatus.textContent = 'RDY';
-        buttons.summon.classList.remove('is-active');
-        buttons.summon.classList.remove('is-empty');
+        const activeAllies = (state.allies || []).length;
+        if (activeAllies > 0) {
+          hud.slotSummonStatus.textContent = `LIVE x${activeAllies}`;
+          buttons.summon.classList.add('is-active');
+          buttons.summon.classList.remove('is-empty');
+        } else if (p.summonCooldown > 0) {
+          hud.slotSummonStatus.textContent = `${Math.ceil(p.summonCooldown)}S`;
+          buttons.summon.classList.remove('is-active');
+          buttons.summon.classList.add('is-empty');
+        } else {
+          hud.slotSummonStatus.textContent = 'RDY';
+          buttons.summon.classList.remove('is-active');
+          buttons.summon.classList.remove('is-empty');
+        }
       }
     }
   }
@@ -342,7 +406,11 @@ function updateHud(state) {
     const slot = p.arsenal[id];
     if (!slot) continue;
     btn.classList.toggle('is-active', p.weapon === id);
-    btn.classList.toggle('is-empty', slot.mag === 0 && slot.reserve === 0);
+    if (id === 'lascannon') {
+      btn.classList.toggle('is-empty', (p.lascannonCooldown || 0) > 0);
+    } else {
+      btn.classList.toggle('is-empty', slot.mag === 0 && slot.reserve === 0);
+    }
   }
 
   const remaining = state.enemies.length + state.spawnQueue.length;
@@ -359,7 +427,13 @@ function updateHud(state) {
 
 function showWaveBanner(waveNum, missionId = engine.state.missionId) {
   let subtitle;
-  if (missionId === 'chaos_incursion') {
+  if (missionId === 'tyranid_vehicle') {
+    subtitle = waveNum >= 7 ? 'FINAL RAZORBACK TYRANID SWARM!' : 'RAZORBACK ARMORED SPEARHEAD';
+  } else if (missionId === 'necron_vehicle') {
+    subtitle = waveNum >= 7 ? 'FINAL RAZORBACK NECRON PHALANX!' : 'RAZORBACK TOMB ASSAULT';
+  } else if (missionId === 'chaos_vehicle') {
+    subtitle = waveNum >= 7 ? 'FINAL RAZORBACK WARP BREACH!' : 'RAZORBACK KHORNE CHARGE';
+  } else if (missionId === 'chaos_incursion') {
     subtitle = waveNum === 1
       ? 'BLOODLETTERS & CHAOS MARINES'
       : waveNum === 2
@@ -1092,27 +1166,65 @@ let missionListOpen = false;
 
 function renderMissionList(state) {
   hud.missionList.innerHTML = '';
-  for (const m of MISSION_DEFS) {
+  const standardMissions = MISSION_DEFS.filter((m) => !m.isVehicle);
+  const ordered = [];
+  for (const base of standardMissions) {
+    ordered.push(base);
+    const veh = MISSION_DEFS.find((v) => v.isVehicle && v.baseMissionId === base.id);
+    if (veh) ordered.push(veh);
+  }
+
+  for (const m of ordered) {
     const cleared = Boolean(state.completedMissions?.[m.id]);
+    const clears = state.missionClears?.[m.id] || 0;
     const accentClass = m.accent === 'necron' ? ' is-necron' : m.accent === 'chaos' ? ' is-chaos' : '';
-    const card = document.createElement('div');
-    card.className = `mission-card${accentClass}`;
-    card.innerHTML = `
-      <div class="mission-card-left">
-        <canvas class="mission-preview" data-preview="${m.preview}" width="26" height="26"></canvas>
-        <div>
-          <div class="mission-kicker-row">
-            <span class="mission-code">${m.code}</span>
-            <span class="mission-waves">${m.waves} WAVES</span>
-            ${cleared ? '<span class="mission-status">CLEARED</span>' : ''}
+
+    if (m.isVehicle) {
+      const baseClears = state.missionClears?.[m.baseMissionId] || 0;
+      const unlocked = baseClears >= VEHICLE_UNLOCK_CLEARS;
+      const baseDef = MISSION_DEFS.find((b) => b.id === m.baseMissionId);
+      const card = document.createElement('div');
+      card.className = `mission-card is-vehicle${accentClass}${unlocked ? '' : ' is-locked'}`;
+      card.innerHTML = `
+        <div class="mission-card-left">
+          <canvas class="mission-preview" data-preview="razorback" width="34" height="24"></canvas>
+          <div>
+            <div class="mission-kicker-row">
+              <span class="mission-code">${m.code}</span>
+              <span class="mission-waves">${m.waves} WAVES</span>
+              <span class="mission-clears">${unlocked ? 'RAZORBACK READY' : `UNLOCK: ${baseClears}/${VEHICLE_UNLOCK_CLEARS}`}</span>
+              ${cleared ? '<span class="mission-status">CLEARED</span>' : ''}
+            </div>
+            <strong>${m.name}</strong>
+            <small>${unlocked ? m.desc : `Beat ${baseDef?.name || 'base mission'} ${VEHICLE_UNLOCK_CLEARS} times to start & unlock this 7-wave Razorback assault.`}</small>
           </div>
-          <strong>${m.name}</strong>
-          <small>${m.desc}</small>
         </div>
-      </div>
-      <button class="mission-deploy-btn" type="button" data-mission="${m.id}">► DEPLOY</button>
-    `;
-    hud.missionList.appendChild(card);
+        <button class="mission-deploy-btn" type="button" data-mission="${m.id}" ${unlocked ? '' : 'disabled'}>
+          ${unlocked ? '► DEPLOY' : `LOCKED ${baseClears}/${VEHICLE_UNLOCK_CLEARS}`}
+        </button>
+      `;
+      hud.missionList.appendChild(card);
+    } else {
+      const card = document.createElement('div');
+      card.className = `mission-card${accentClass}`;
+      card.innerHTML = `
+        <div class="mission-card-left">
+          <canvas class="mission-preview" data-preview="${m.preview}" width="26" height="26"></canvas>
+          <div>
+            <div class="mission-kicker-row">
+              <span class="mission-code">${m.code}</span>
+              <span class="mission-waves">${m.waves} WAVES</span>
+              <span class="mission-clears">CLEARS ${clears}/${VEHICLE_UNLOCK_CLEARS}</span>
+              ${cleared ? '<span class="mission-status">CLEARED</span>' : ''}
+            </div>
+            <strong>${m.name}</strong>
+            <small>${m.desc}</small>
+          </div>
+        </div>
+        <button class="mission-deploy-btn" type="button" data-mission="${m.id}">► DEPLOY</button>
+      `;
+      hud.missionList.appendChild(card);
+    }
   }
   buttons.gloriaMissions.hidden = state.mode === 'ship';
   buttons.missionsBack.textContent = state.mode === 'ship' ? 'EXIT [E]' : 'BACK';
@@ -1277,21 +1389,29 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyR') {
     engine.triggerReload();
   } else if (e.code === 'Digit1') {
-    engine.selectWeapon((engine.state.rank === 'judiciar' || engine.state.rank === 'chaplain') ? 'absolvor' : 'bolter');
-  } else if (e.code === 'Digit2') {
-    engine.selectWeapon('shotgun');
-  } else if (e.code === 'Digit3') {
-    engine.selectWeapon('sniper');
-  } else if (e.code === 'Digit4') {
-    engine.selectWeapon('flamer');
-  } else if (e.code === 'Digit5') {
     engine.selectWeapon(
-      engine.state.rank === 'chaplain'
-        ? 'crozius'
-        : engine.state.rank === 'judiciar'
-          ? 'relicBlade'
-          : (engine.state.equippedWeapons.dualKnife ? 'dualKnife' : 'knife')
+      engine.state.isVehicleMission
+        ? 'stormBolter'
+        : (engine.state.rank === 'judiciar' || engine.state.rank === 'chaplain')
+          ? 'absolvor'
+          : 'bolter'
     );
+  } else if (e.code === 'Digit2') {
+    engine.selectWeapon(engine.state.isVehicleMission ? 'lascannon' : 'shotgun');
+  } else if (e.code === 'Digit3') {
+    if (!engine.state.isVehicleMission) engine.selectWeapon('sniper');
+  } else if (e.code === 'Digit4') {
+    if (!engine.state.isVehicleMission) engine.selectWeapon('flamer');
+  } else if (e.code === 'Digit5') {
+    if (!engine.state.isVehicleMission) {
+      engine.selectWeapon(
+        engine.state.rank === 'chaplain'
+          ? 'crozius'
+          : engine.state.rank === 'judiciar'
+            ? 'relicBlade'
+            : (engine.state.equippedWeapons.dualKnife ? 'dualKnife' : 'knife')
+      );
+    }
   } else if (e.code === 'KeyQ') {
     engine.cycleWeapon(1);
   } else if (e.code === 'KeyG') {
@@ -1377,7 +1497,8 @@ buttons.gloriaMissions.addEventListener('click', () => {
 
 hud.missionList.addEventListener('click', (e) => {
   const deployBtn = e.target.closest('button[data-mission]');
-  if (!deployBtn) return;
+  if (!deployBtn || deployBtn.disabled) return;
+  if (!engine.isVehicleMissionUnlocked(deployBtn.dataset.mission)) return;
   audio.unlock();
   missionListOpen = false;
   engine.startNewGame(deployBtn.dataset.mission);

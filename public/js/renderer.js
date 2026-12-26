@@ -3,6 +3,8 @@ import { createSpriteSheet } from './sprites.js';
 export const TILE_SIZE = 24;
 export const WORLD_W = 384; // 16 tiles wide (exact 5x integer scale on 1080p!)
 export const WORLD_H = 216; // 9 tiles tall
+export const VEHICLE_W = 768; // 32 tiles wide — wider armored Razorback battlefield!
+export const VEHICLE_H = 384; // 16 tiles tall — expansive armored assault arena!
 export const WALL_PAD = 24;
 export const SHIP_W = 768;  // 32 tiles wide — wide Gloria-X cruiser hub deck!
 export const SHIP_H = 216;  // 9 tiles tall
@@ -100,6 +102,8 @@ export class PixelRenderer {
     this.ctx.imageSmoothingEnabled = false;
 
     this.sprites = createSpriteSheet();
+    this.arenaW = WORLD_W;
+    this.arenaH = WORLD_H;
     this.floorLayer = makeLayer(WORLD_W, WORLD_H);
     this.decalLayer = makeLayer(WORLD_W, WORLD_H);
     this.decalCtx = this.decalLayer.getContext('2d');
@@ -126,18 +130,28 @@ export class PixelRenderer {
     };
   }
 
-  bakeArena(obstacles, missionId = 'tyranid_outbreach') {
+  bakeArena(obstacles, missionId = 'tyranid_outbreach', arenaW = WORLD_W, arenaH = WORLD_H) {
+    if (this.arenaW !== arenaW || this.arenaH !== arenaH) {
+      this.arenaW = arenaW;
+      this.arenaH = arenaH;
+      this.floorLayer = makeLayer(arenaW, arenaH);
+      this.decalLayer = makeLayer(arenaW, arenaH);
+      this.decalCtx = this.decalLayer.getContext('2d');
+      this.decalCtx.imageSmoothingEnabled = false;
+    }
+
     const ctx = this.floorLayer.getContext('2d');
     ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, arenaW, arenaH);
     this.grateCoords = [];
 
-    const isNecron = missionId === 'necron_incursion';
-    const isChaos = missionId === 'chaos_incursion';
-    const cols = WORLD_W / TILE_SIZE;
-    const rows = WORLD_H / TILE_SIZE;
+    const isNecron = missionId === 'necron_incursion' || missionId === 'necron_vehicle';
+    const isChaos = missionId === 'chaos_incursion' || missionId === 'chaos_vehicle';
+    const cols = Math.round(arenaW / TILE_SIZE);
+    const rows = Math.round(arenaH / TILE_SIZE);
     const { floorA, floorB, grate, wallTop, wallBottom, wallSide, crate, pylon, chaosAltar } = this.sprites.tiles;
 
-    // 1. Lay 24x24 16-bit beveled tiles across the 16x9 battlefield
+    // 1. Lay 24x24 16-bit beveled tiles across the battlefield (16x9 standard, 32x16 vehicle assault)
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const x = c * TILE_SIZE;
@@ -150,9 +164,11 @@ export class PixelRenderer {
         } else if (c === 0 || c === cols - 1) {
           ctx.drawImage(wallSide, x, y);
         } else {
-          const isGrate =
-            ((r === 2 || r === 6) && (c === 6 || c === 9)) ||
-            (r === 4 && (c === 3 || c === 12));
+          const isGrate = arenaW > WORLD_W
+            ? ((r === 3 || r === rows - 4) && (c === 6 || c === 16 || c === cols - 7)) ||
+              (r === Math.floor(rows / 2) && (c === 4 || c === cols - 5))
+            : ((r === 2 || r === 6) && (c === 6 || c === 9)) ||
+              (r === 4 && (c === 3 || c === 12));
           if (isGrate) {
             ctx.drawImage(grate, x, y);
             this.grateCoords.push({ x: x + TILE_SIZE / 2, y: y + TILE_SIZE / 2 });
@@ -166,36 +182,36 @@ export class PixelRenderer {
     // Faction-themed atmospheric floor overlays!
     if (isNecron) {
       ctx.fillStyle = 'rgba(6, 20, 14, 0.44)';
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      ctx.fillRect(0, 0, arenaW, arenaH);
 
       ctx.fillStyle = 'rgba(22, 122, 66, 0.45)';
-      for (let x = WALL_PAD + TILE_SIZE; x < WORLD_W - WALL_PAD; x += TILE_SIZE * 2) {
-        ctx.fillRect(x, WALL_PAD + 2, 1, WORLD_H - WALL_PAD * 2 - 4);
+      for (let x = WALL_PAD + TILE_SIZE; x < arenaW - WALL_PAD; x += TILE_SIZE * 2) {
+        ctx.fillRect(x, WALL_PAD + 2, 1, arenaH - WALL_PAD * 2 - 4);
       }
-      for (let y = WALL_PAD + TILE_SIZE; y < WORLD_H - WALL_PAD; y += TILE_SIZE * 2) {
-        ctx.fillRect(WALL_PAD + 2, y, WORLD_W - WALL_PAD * 2 - 4, 1);
+      for (let y = WALL_PAD + TILE_SIZE; y < arenaH - WALL_PAD; y += TILE_SIZE * 2) {
+        ctx.fillRect(WALL_PAD + 2, y, arenaW - WALL_PAD * 2 - 4, 1);
       }
       ctx.fillStyle = '#3df57d';
-      for (let x = WALL_PAD + TILE_SIZE; x < WORLD_W - WALL_PAD; x += TILE_SIZE * 2) {
-        for (let y = WALL_PAD + TILE_SIZE; y < WORLD_H - WALL_PAD; y += TILE_SIZE * 2) {
+      for (let x = WALL_PAD + TILE_SIZE; x < arenaW - WALL_PAD; x += TILE_SIZE * 2) {
+        for (let y = WALL_PAD + TILE_SIZE; y < arenaH - WALL_PAD; y += TILE_SIZE * 2) {
           ctx.fillRect(x - 1, y - 1, 3, 3);
         }
       }
     } else if (isChaos) {
       // Scorched Khorne Warp Rift blood-iron atmosphere + glowing crimson lava cracks
       ctx.fillStyle = 'rgba(38, 6, 10, 0.45)';
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      ctx.fillRect(0, 0, arenaW, arenaH);
 
       ctx.fillStyle = 'rgba(201, 32, 57, 0.42)';
-      for (let x = WALL_PAD + TILE_SIZE; x < WORLD_W - WALL_PAD; x += TILE_SIZE * 2) {
-        ctx.fillRect(x, WALL_PAD + 2, 1, WORLD_H - WALL_PAD * 2 - 4);
+      for (let x = WALL_PAD + TILE_SIZE; x < arenaW - WALL_PAD; x += TILE_SIZE * 2) {
+        ctx.fillRect(x, WALL_PAD + 2, 1, arenaH - WALL_PAD * 2 - 4);
       }
-      for (let y = WALL_PAD + TILE_SIZE; y < WORLD_H - WALL_PAD; y += TILE_SIZE * 2) {
-        ctx.fillRect(WALL_PAD + 2, y, WORLD_W - WALL_PAD * 2 - 4, 1);
+      for (let y = WALL_PAD + TILE_SIZE; y < arenaH - WALL_PAD; y += TILE_SIZE * 2) {
+        ctx.fillRect(WALL_PAD + 2, y, arenaW - WALL_PAD * 2 - 4, 1);
       }
       ctx.fillStyle = '#ff511c';
-      for (let x = WALL_PAD + TILE_SIZE; x < WORLD_W - WALL_PAD; x += TILE_SIZE * 2) {
-        for (let y = WALL_PAD + TILE_SIZE; y < WORLD_H - WALL_PAD; y += TILE_SIZE * 2) {
+      for (let x = WALL_PAD + TILE_SIZE; x < arenaW - WALL_PAD; x += TILE_SIZE * 2) {
+        for (let y = WALL_PAD + TILE_SIZE; y < arenaH - WALL_PAD; y += TILE_SIZE * 2) {
           ctx.fillRect(x - 1, y - 1, 3, 3);
         }
       }
@@ -203,14 +219,14 @@ export class PixelRenderer {
 
     // 2. Crisp recess edge framing the interior deck
     ctx.fillStyle = isNecron ? '#167a42' : isChaos ? '#c92039' : '#080910';
-    ctx.fillRect(WALL_PAD, WALL_PAD, WORLD_W - WALL_PAD * 2, 1);
-    ctx.fillRect(WALL_PAD, WORLD_H - WALL_PAD - 1, WORLD_W - WALL_PAD * 2, 1);
-    ctx.fillRect(WALL_PAD, WALL_PAD, 1, WORLD_H - WALL_PAD * 2);
-    ctx.fillRect(WORLD_W - WALL_PAD - 1, WALL_PAD, 1, WORLD_H - WALL_PAD * 2);
+    ctx.fillRect(WALL_PAD, WALL_PAD, arenaW - WALL_PAD * 2, 1);
+    ctx.fillRect(WALL_PAD, arenaH - WALL_PAD - 1, arenaW - WALL_PAD * 2, 1);
+    ctx.fillRect(WALL_PAD, WALL_PAD, 1, arenaH - WALL_PAD * 2);
+    ctx.fillRect(arenaW - WALL_PAD - 1, WALL_PAD, 1, arenaH - WALL_PAD * 2);
 
     // 3. Central 16-bit Floor Emblem (Necron Ankh / 8-Pointed Chaos Star / Imperial Aquila)
-    const cx = WORLD_W >> 1;
-    const cy = WORLD_H >> 1;
+    const cx = arenaW >> 1;
+    const cy = arenaH >> 1;
     if (isNecron) {
       ctx.fillStyle = '#167a42';
       ctx.fillRect(cx - 26, cy - 20, 9, 2);
@@ -391,7 +407,7 @@ export class PixelRenderer {
   }
 
   clearDecals() {
-    this.decalCtx.clearRect(0, 0, WORLD_W, WORLD_H);
+    this.decalCtx.clearRect(0, 0, this.arenaW || WORLD_W, this.arenaH || WORLD_H);
   }
 
   stampIchor(x, y, primary = '#5e1f85', highlight = '#b955eb', count = 8) {
@@ -455,18 +471,20 @@ export class PixelRenderer {
 
     const shakeX = state.shake > 0 ? Math.round((Math.random() - 0.5) * state.shake * 2) : 0;
     const shakeY = state.shake > 0 ? Math.round((Math.random() - 0.5) * state.shake * 2) : 0;
+    const camX = state.isVehicleMission ? Math.round(state.cameraX || 0) : 0;
+    const camY = state.isVehicleMission ? Math.round(state.cameraY || 0) : 0;
 
     ctx.save();
-    ctx.translate(shakeX, shakeY);
+    ctx.translate(-camX + shakeX, -camY + shakeY);
 
     // 1. Pre-baked 16-bit Space Hulk tilemap + persistent battle decals
     ctx.drawImage(this.floorLayer, 0, 0);
     ctx.drawImage(this.decalLayer, 0, 0);
 
-    // 2. Top bulkhead animated breach alarm beacons (Gauss Emerald on Necron Incursion!)
-    const isNecronMission = state.missionId === 'necron_incursion';
+    // 2. Top bulkhead animated breach alarm beacons (Gauss Emerald on Necrons, wide array on Vehicle missions!)
+    const isNecronMission = state.missionId === 'necron_incursion' || state.missionId === 'necron_vehicle';
     const alarmOn = state.spawnQueue.length > 0 && ((Math.floor(state.time * 6) & 1) === 0);
-    const beaconXs = [36, 192, 348];
+    const beaconXs = state.isVehicleMission ? [36, 192, 384, 576, 732] : [36, 192, 348];
     for (const bx of beaconXs) {
       ctx.fillStyle = '#080910';
       ctx.fillRect(bx - 4, 6, 8, 5);
@@ -481,7 +499,7 @@ export class PixelRenderer {
     }
 
     // 3. Animated 24x24 Spawn Portals (Necron Eternity Gates / Khorne Warp Rifts / Tyranid Bio-Breach Pits)
-    const isChaosMission = state.missionId === 'chaos_incursion';
+    const isChaosMission = state.missionId === 'chaos_incursion' || state.missionId === 'chaos_vehicle';
     const portalSet = isNecronMission
       ? this.sprites.tiles.tombPortal
       : isChaosMission
@@ -530,18 +548,24 @@ export class PixelRenderer {
       }
     }
 
-    // 6. Combat dash 16-bit cyan afterimage ghosts
+    // 6. Combat dash 16-bit afterimage ghosts (Infantry or Armored Razorback Ram!)
     const playerSheet = this._getPlayerSheet(state.player.armour, state.player.rank);
     for (const ghost of state.dashGhosts) {
-      const ghostSheet = playerSheet[ghost.facing] || playerSheet.side;
-      const sprite = ghostSheet.flash[0];
       ctx.save();
       ctx.globalAlpha = ghost.alpha * 0.4;
-      this._drawSprite(ctx, sprite, ghost.x, ghost.y, ghost.flip);
+      if (ghost.isVehicle) {
+        const isV = ghost.hullAxis === 'v';
+        const sprite = this.sprites.razorback[isV ? 'v' : 'h'].flash[0];
+        this._drawSpriteTransformed(ctx, sprite, ghost.x, ghost.y, !isV && ghost.hullFlip, isV && ghost.hullFlip);
+      } else {
+        const ghostSheet = playerSheet[ghost.facing] || playerSheet.side;
+        const sprite = ghostSheet.flash[0];
+        this._drawSprite(ctx, sprite, ghost.x, ghost.y, ghost.flip);
+      }
       ctx.restore();
     }
 
-    // 7. Depth-sorted actors: Scout, Allied Reivers, Tyranids, and Explosive Promethium Barrels
+    // 7. Depth-sorted actors: Scout / Razorback, Allied Reivers, Enemies, and Explosive Promethium Barrels
     const drawables = [
       ...state.barrels.map((b) => ({ kind: 'barrel', y: b.y, obj: b })),
       ...state.enemies.map((e) => ({ kind: 'enemy', y: e.y, obj: e })),
@@ -552,7 +576,11 @@ export class PixelRenderer {
 
     for (const d of drawables) {
       if (d.kind === 'player') {
-        this._drawScout(ctx, d.obj, state);
+        if (d.obj.isVehicle) {
+          this._drawRazorback(ctx, d.obj, state);
+        } else {
+          this._drawScout(ctx, d.obj, state);
+        }
       } else if (d.kind === 'ally') {
         this._drawAllyReiver(ctx, d.obj, state);
       } else if (d.kind === 'enemy') {
@@ -576,12 +604,15 @@ export class PixelRenderer {
       }
     }
 
-    // 9. Crisp 16-bit projectiles, Combat Knife slashes & Hand Flamer 90-degree torrent cone
+    // 9. Crisp 16-bit projectiles, Lascannon straight-line beams, Melee slashes & Hand Flamer torrent cone
     if (state.flamerTorrent && state.flamerTorrent.active) {
       this._drawFlamerTorrent(ctx, state);
     }
     if (state.slashes && state.slashes.length > 0) {
       this._drawKnifeSlashes(ctx, state.slashes);
+    }
+    if (state.lasBeams && state.lasBeams.length > 0) {
+      this._drawLasBeams(ctx, state.lasBeams);
     }
     for (const b of state.bullets) {
       this._drawBullet(ctx, b, state.time);
@@ -618,7 +649,12 @@ export class PixelRenderer {
 
     ctx.restore();
 
-    // 14. Crisp 16-bit Auspex corner-bracket reticle (unshaken)
+    // 14. Tactical Auspex Minimap Radar on the wide Vehicle Assault battlefield (unshaken screen-space)
+    if (state.mode === 'playing' && state.isVehicleMission) {
+      this._drawVehicleRadar(ctx, state);
+    }
+
+    // 15. Crisp 16-bit Auspex corner-bracket reticle (unshaken)
     if (state.mode === 'playing') {
       this._drawReticle(ctx, state);
     }
@@ -764,8 +800,8 @@ export class PixelRenderer {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    const isNecronMission = state.missionId === 'necron_incursion';
-    const isChaosMission = state.missionId === 'chaos_incursion';
+    const isNecronMission = state.missionId === 'necron_incursion' || state.missionId === 'necron_vehicle';
+    const isChaosMission = state.missionId === 'chaos_incursion' || state.missionId === 'chaos_vehicle';
 
     // Subtle pulsing forge-grate warm underglow (Gauss emerald on Necrons, hellfire red on Chaos!)
     const gratePulse = 0.42 + Math.sin(state.time * 3.2) * 0.14;
@@ -803,10 +839,16 @@ export class PixelRenderer {
       this._stampGlow(ctx, glow, lx, ly);
     }
 
-    // Dash thruster blue aura & Chaplain Litany of Hate blazing golden-crimson aura!
+    // Dash thruster blue aura (or warm fiery armored ram glow!) & Chaplain Litany aura
     if (state.player.dashTimer > 0) {
-      ctx.globalAlpha = 0.8;
-      this._stampGlow(ctx, this.glows.blue, state.player.x, state.player.y);
+      ctx.globalAlpha = 0.85;
+      this._stampGlow(ctx, state.player.isVehicle ? this.glows.warm : this.glows.blue, state.player.x, state.player.y);
+    }
+    for (const beam of state.lasBeams || []) {
+      const pct = beam.life / beam.maxLife;
+      ctx.globalAlpha = pct * 0.9;
+      this._stampGlow(ctx, this.glows.blast, beam.x1, beam.y1);
+      this._stampGlow(ctx, this.glows.red, beam.x2, beam.y2);
     }
     if ((state.player.litanyTimer || 0) > 0) {
       ctx.globalAlpha = 0.65 + Math.sin(state.time * 16) * 0.18;
@@ -1223,6 +1265,194 @@ export class PixelRenderer {
     ctx.restore();
   }
 
+  _drawSpriteTransformed(ctx, sprite, x, y, flipX = false, flipY = false) {
+    const hw = sprite.width >> 1;
+    const hh = sprite.height >> 1;
+    const px = Math.round(x);
+    const py = Math.round(y);
+    if (!flipX && !flipY) {
+      ctx.drawImage(sprite, px - hw, py - hh);
+      return;
+    }
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+    ctx.drawImage(sprite, -hw, -hh);
+    ctx.restore();
+  }
+
+  _drawLasBeams(ctx, beams) {
+    for (const b of beams) {
+      const pct = Math.max(0, b.life / b.maxLife);
+      ctx.save();
+      ctx.lineCap = 'butt';
+      // Outer crimson anti-armor heat corona
+      ctx.strokeStyle = `rgba(255, 71, 92, ${(pct * 0.85).toFixed(2)})`;
+      ctx.lineWidth = Math.max(2, Math.round(10 * pct));
+      ctx.beginPath();
+      ctx.moveTo(Math.round(b.x1), Math.round(b.y1));
+      ctx.lineTo(Math.round(b.x2), Math.round(b.y2));
+      ctx.stroke();
+
+      // Inner solar-gold high-energy beam
+      ctx.strokeStyle = `rgba(255, 212, 71, ${(pct * 0.95).toFixed(2)})`;
+      ctx.lineWidth = Math.max(1, Math.round(6 * pct));
+      ctx.beginPath();
+      ctx.moveTo(Math.round(b.x1), Math.round(b.y1));
+      ctx.lineTo(Math.round(b.x2), Math.round(b.y2));
+      ctx.stroke();
+
+      // Blinding white laser core
+      ctx.strokeStyle = `rgba(255, 255, 255, ${pct.toFixed(2)})`;
+      ctx.lineWidth = Math.max(1, Math.round(2.5 * pct));
+      ctx.beginPath();
+      ctx.moveTo(Math.round(b.x1), Math.round(b.y1));
+      ctx.lineTo(Math.round(b.x2), Math.round(b.y2));
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  _drawRazorback(ctx, player, state) {
+    const px = Math.round(player.x);
+    const py = Math.round(player.y);
+    const isV = player.hullAxis === 'v';
+    const sheet = this.sprites.razorback[isV ? 'v' : 'h'];
+    const frameIdx = player.moving ? (Math.floor(state.time * 12) & 1) : 0;
+    const sprite = player.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
+
+    this._drawPixelShadow(ctx, px, py + (isV ? 14 : 10), isV ? 22 : 30);
+
+    const invulnSkip =
+      player.invulnTimer > 0 &&
+      player.dashTimer <= 0 &&
+      player.hitFlash <= 0 &&
+      ((Math.floor(state.time * 24) & 1) === 1);
+
+    if (!invulnSkip) {
+      this._drawSpriteTransformed(ctx, sprite, px, py, !isV && player.hullFlip, isV && player.hullFlip);
+    }
+
+    // Fiery golden Armored Ram shock-prow while dashing forwards!
+    if (player.dashTimer > 0) {
+      const ang = player.hullAngle || 0;
+      const fx = Math.round(px + Math.cos(ang) * 15);
+      const fy = Math.round(py + Math.sin(ang) * 15);
+      ctx.fillStyle = '#ff511c';
+      ctx.fillRect(fx - 4, fy - 4, 8, 8);
+      ctx.fillStyle = '#ffd447';
+      ctx.fillRect(fx - 3, fy - 3, 6, 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(fx - 1, fy - 1, 2, 2);
+    }
+
+    // 360-degree Rotating Razorback Turret (Twin Lascannon + Coaxial Rapid Storm Bolter!)
+    const lasReady = (player.lascannonCooldown || 0) <= 0;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(player.aimAngle || 0);
+
+    // Armored cobalt turret housing + steel rim
+    ctx.fillStyle = '#080910';
+    ctx.fillRect(-7, -7, 14, 14);
+    ctx.fillStyle = '#11285c';
+    ctx.fillRect(-6, -6, 12, 12);
+    ctx.fillStyle = '#224fa8';
+    ctx.fillRect(-5, -5, 10, 10);
+    ctx.fillStyle = '#3d7cf0';
+    ctx.fillRect(-4, -4, 7, 7);
+    ctx.fillStyle = '#f5c747';
+    ctx.fillRect(-2, -2, 4, 4);
+
+    // Upper & lower Twin Lascannon barrels (glow fiery crimson-white when charged!)
+    ctx.fillStyle = '#080910';
+    ctx.fillRect(4, -6, 13, 4);
+    ctx.fillRect(4, 2, 13, 4);
+    ctx.fillStyle = '#3a4b66';
+    ctx.fillRect(5, -5, 11, 2);
+    ctx.fillRect(5, 3, 11, 2);
+    ctx.fillStyle = lasReady ? '#ff475c' : '#5c2614';
+    ctx.fillRect(7, -5, 5, 2);
+    ctx.fillRect(7, 3, 5, 2);
+    ctx.fillStyle = lasReady ? '#fff4a3' : '#8fa6c9';
+    ctx.fillRect(14, -5, 2, 2);
+    ctx.fillRect(14, 3, 2, 2);
+
+    // Center Coaxial Twin Storm Bolter barrel
+    ctx.fillStyle = '#080910';
+    ctx.fillRect(5, -2, 10, 4);
+    ctx.fillStyle = '#5a6f91';
+    ctx.fillRect(6, -1, 8, 2);
+    ctx.fillStyle = '#f4f8ff';
+    ctx.fillRect(13, -1, 1, 2);
+
+    if (player.muzzleTimer > 0) {
+      ctx.drawImage(this.sprites.muzzle, 12, -4);
+    }
+    ctx.restore();
+
+    // Reload bar or Lascannon 10s recharge micro-bar above Razorback
+    if (player.reloadTimer > 0) {
+      const pct = 1 - player.reloadTimer / player.reloadDuration;
+      const bx = px - 12;
+      const by = py - 18;
+      ctx.fillStyle = '#080910';
+      ctx.fillRect(bx, by, 24, 4);
+      ctx.fillStyle = '#263247';
+      ctx.fillRect(bx + 1, by + 1, 22, 2);
+      ctx.fillStyle = '#ffd447';
+      ctx.fillRect(bx + 1, by + 1, Math.round(22 * pct), 2);
+    } else if ((player.lascannonCooldown || 0) > 0) {
+      const pct = 1 - player.lascannonCooldown / (player.lascannonCooldownMax || 10);
+      const bx = px - 12;
+      const by = py - 18;
+      ctx.fillStyle = '#080910';
+      ctx.fillRect(bx, by, 24, 3);
+      ctx.fillStyle = '#2b1218';
+      ctx.fillRect(bx + 1, by + 1, 22, 1);
+      ctx.fillStyle = '#ff475c';
+      ctx.fillRect(bx + 1, by + 1, Math.round(22 * pct), 1);
+    }
+  }
+
+  _drawVehicleRadar(ctx, state) {
+    const rw = 64;
+    const rh = 32;
+    const rx = WORLD_W - rw - 6;
+    const ry = 6;
+    const worldW = state.worldW || VEHICLE_W;
+    const worldH = state.worldH || VEHICLE_H;
+
+    ctx.fillStyle = 'rgba(8, 12, 22, 0.82)';
+    ctx.fillRect(rx - 1, ry - 1, rw + 2, rh + 2);
+    ctx.strokeStyle = '#f5c747';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(rx - 0.5, ry - 0.5, rw + 1, rh + 1);
+
+    // Viewport camera window outline
+    const vx = rx + Math.round(((state.cameraX || 0) / worldW) * rw);
+    const vy = ry + Math.round(((state.cameraY || 0) / worldH) * rh);
+    const vw = Math.round((WORLD_W / worldW) * rw);
+    const vh = Math.round((WORLD_H / worldH) * rh);
+    ctx.strokeStyle = 'rgba(140, 196, 255, 0.45)';
+    ctx.strokeRect(vx + 0.5, vy + 0.5, vw, vh);
+
+    // Enemy blips
+    const isNecron = state.missionId === 'necron_vehicle';
+    ctx.fillStyle = isNecron ? '#3df57d' : '#ff475c';
+    for (const e of state.enemies) {
+      const ex = rx + Math.round((e.x / worldW) * rw);
+      const ey = ry + Math.round((e.y / worldH) * rh);
+      ctx.fillRect(ex, ey, 2, 2);
+    }
+
+    // Razorback blip
+    const px = rx + Math.round((state.player.x / worldW) * rw);
+    const py = ry + Math.round((state.player.y / worldH) * rh);
+    ctx.fillStyle = '#ffd447';
+    ctx.fillRect(px - 1, py - 1, 3, 3);
+  }
+
   _getAimOctant(angle) {
     if (!Number.isFinite(angle)) return 0;
     return ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
@@ -1533,14 +1763,20 @@ export class PixelRenderer {
     const isRelicBlade = state.player.weapon === 'relicBlade';
     const isCrozius = state.player.weapon === 'crozius';
     const isAbsolvor = state.player.weapon === 'absolvor';
-    const baseR = isRelicBlade ? 9 : isFlamer ? 8 : (isShotgun || isDualKnife || isCrozius) ? 7 : isKnife ? 6 : isSniper ? 4 : 5;
+    const isLascannon = state.player.weapon === 'lascannon';
+    const isStormBolter = state.player.weapon === 'stormBolter';
+    const baseR = isRelicBlade ? 9 : (isFlamer || isLascannon) ? 8 : (isShotgun || isDualKnife || isCrozius) ? 7 : (isKnife || isStormBolter) ? 6 : isSniper ? 4 : 5;
     const r = state.player.muzzleTimer > 0 ? baseR + 2 : baseR;
     const color = state.player.reloadTimer > 0
       ? '#ffd447'
-      : isRelicBlade
-        ? '#ff5c70'
-        : (isAbsolvor || isCrozius)
-          ? '#ffd447'
+      : isLascannon
+        ? ((state.player.lascannonCooldown || 0) > 0 ? '#ffd447' : '#ff475c')
+        : isStormBolter
+          ? '#8cc4ff'
+          : isRelicBlade
+            ? '#ff5c70'
+            : (isAbsolvor || isCrozius)
+              ? '#ffd447'
           : isFlamer
             ? '#ff511c'
             : isDualKnife

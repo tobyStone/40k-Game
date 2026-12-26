@@ -1,4 +1,4 @@
-import { WORLD_W, WORLD_H, WALL_PAD, SHIP_W, SHIP_H } from './renderer.js';
+import { WORLD_W, WORLD_H, VEHICLE_W, VEHICLE_H, WALL_PAD, SHIP_W, SHIP_H } from './renderer.js';
 
 const HIGH_SCORE_KEY = '40k_scout_perimeter_best';
 const SAVE_PROFILE_KEY = '40k_scout_gloria_profile_v1';
@@ -9,6 +9,18 @@ const OBSTACLES = [
   { x: 276, y: 50, w: 32, h: 22 },
   { x: 76, y: 144, w: 32, h: 22 },
   { x: 276, y: 144, w: 32, h: 22 },
+];
+
+// 8 well-spaced armored cover bunkers on the wider 768x384 Razorback Vehicle battlefield
+const VEHICLE_OBSTACLES = [
+  { x: 140, y: 84, w: 32, h: 22 },
+  { x: 368, y: 84, w: 32, h: 22 },
+  { x: 596, y: 84, w: 32, h: 22 },
+  { x: 248, y: 181, w: 32, h: 22 },
+  { x: 488, y: 181, w: 32, h: 22 },
+  { x: 140, y: 278, w: 32, h: 22 },
+  { x: 368, y: 278, w: 32, h: 22 },
+  { x: 596, y: 278, w: 32, h: 22 },
 ];
 
 // Wide Gloria-X Cruiser Hub obstacles (dividers, Armoury counter, Employment desk, supply crates)
@@ -90,6 +102,7 @@ export const ARMOURY_ARMOURS = [
 
 export const FINAL_TYRANID_WAVE = 5;
 export const GRENADE_CORE_COST = 2;
+export const VEHICLE_UNLOCK_CLEARS = 5;
 
 export const MISSION_DEFS = [
   {
@@ -101,6 +114,9 @@ export const MISSION_DEFS = [
     waves: 5,
     preview: 'barbgaunt',
     accent: 'tyranid',
+    theme: 'tyranid',
+    isVehicle: false,
+    vehicleMissionId: 'tyranid_vehicle',
     victoryKicker: 'DECK 09 SECURED // HIVE FLEET PURGED',
     victoryTitle: 'TYRANIDS VANQUISHED!',
     clearPopup: 'TYRANIDS PURGED!',
@@ -114,6 +130,9 @@ export const MISSION_DEFS = [
     waves: 5,
     preview: 'overlord',
     accent: 'necron',
+    theme: 'necron',
+    isVehicle: false,
+    vehicleMissionId: 'necron_vehicle',
     victoryKicker: 'TOMB VAULT SILENCED // DYNASTY SHATTERED',
     victoryTitle: 'NECRONS PURGED!',
     clearPopup: 'TOMB SILENCED!',
@@ -127,9 +146,60 @@ export const MISSION_DEFS = [
     waves: 5,
     preview: 'bloodthirster',
     accent: 'chaos',
+    theme: 'chaos',
+    isVehicle: false,
+    vehicleMissionId: 'chaos_vehicle',
     victoryKicker: 'WARP RIFT SEALED // KHORNE HOST BANISHED',
     victoryTitle: 'CHAOS BANISHED!',
     clearPopup: 'WARP RIFT SEALED!',
+  },
+  {
+    id: 'tyranid_vehicle',
+    code: 'VEHICLE 01',
+    name: 'RAZORBACK: TYRANID SWARM',
+    subtitle: 'ARMORED ASSAULT // WIDE SECTOR 09',
+    desc: '7 waves of massive Genestealer, Barbgaunt & Warrior swarms. Pilot a 500 HP Razorback (Storm Bolter, 10s Lascannon, Ram Dash).',
+    waves: 7,
+    preview: 'razorback',
+    accent: 'tyranid',
+    theme: 'tyranid',
+    isVehicle: true,
+    baseMissionId: 'tyranid_outbreach',
+    victoryKicker: 'ARMORED SPEARHEAD VICTORIOUS // SWARM CRUSHED',
+    victoryTitle: 'SWARM CRUSHED!',
+    clearPopup: 'SWARM CRUSHED!',
+  },
+  {
+    id: 'necron_vehicle',
+    code: 'VEHICLE 02',
+    name: 'RAZORBACK: NECRON PHALANX',
+    subtitle: 'ARMORED ASSAULT // WIDE TOMB SECTOR 04',
+    desc: '7 waves of huge Flayed One, Immortal & Overlord phalanxes. Pilot a 500 HP Razorback across a wide battlefield.',
+    waves: 7,
+    preview: 'razorback',
+    accent: 'necron',
+    theme: 'necron',
+    isVehicle: true,
+    baseMissionId: 'necron_incursion',
+    victoryKicker: 'ARMORED SPEARHEAD VICTORIOUS // PHALANX SHATTERED',
+    victoryTitle: 'PHALANX SHATTERED!',
+    clearPopup: 'PHALANX SHATTERED!',
+  },
+  {
+    id: 'chaos_vehicle',
+    code: 'VEHICLE 03',
+    name: 'RAZORBACK: CHAOS BREACH',
+    subtitle: 'ARMORED ASSAULT // WIDE WARP RIFT 08',
+    desc: '7 waves of massive Chaos Marine, Berzerker & Bloodthirster hosts. Pilot a 500 HP Razorback (-10% DMG, classes disabled).',
+    waves: 7,
+    preview: 'razorback',
+    accent: 'chaos',
+    theme: 'chaos',
+    isVehicle: true,
+    baseMissionId: 'chaos_incursion',
+    victoryKicker: 'ARMORED SPEARHEAD VICTORIOUS // WARP HOST OBLITERATED',
+    victoryTitle: 'WARP HOST CRUSHED!',
+    clearPopup: 'WARP HOST CRUSHED!',
   },
 ];
 
@@ -204,6 +274,17 @@ const BARREL_SLOTS = [
   { x: 256, y: 142 },
 ];
 
+const VEHICLE_BARREL_SLOTS = [
+  { x: 210, y: 120 },
+  { x: 558, y: 120 },
+  { x: 210, y: 264 },
+  { x: 558, y: 264 },
+  { x: 384, y: 132 },
+  { x: 384, y: 252 },
+  { x: 108, y: 192 },
+  { x: 660, y: 192 },
+];
+
 // 4 cardinal 24x24 bio-breach pits flush against inner perimeter
 function createSpawnVents() {
   return [
@@ -211,6 +292,20 @@ function createSpawnVents() {
     { x: 192, y: 180, pulse: 0 },
     { x: 36, y: 108, pulse: 0 },
     { x: 348, y: 108, pulse: 0 },
+  ];
+}
+
+// 8 perimeter breach portals on the wide 768x384 vehicle battlefield
+function createVehicleSpawnVents() {
+  return [
+    { x: 240, y: 36, pulse: 0 },
+    { x: 528, y: 36, pulse: 0 },
+    { x: 240, y: 348, pulse: 0 },
+    { x: 528, y: 348, pulse: 0 },
+    { x: 36, y: 120, pulse: 0 },
+    { x: 36, y: 264, pulse: 0 },
+    { x: 732, y: 120, pulse: 0 },
+    { x: 732, y: 264, pulse: 0 },
   ];
 }
 
@@ -367,9 +462,43 @@ export const WEAPON_DEFS = {
     casingColor: null,
     bulletKind: 'melee',
   },
+  stormBolter: {
+    id: 'stormBolter',
+    label: 'STORM BOLTER',
+    magSize: 60,
+    startReserve: Infinity,
+    fireRate: 0.065,      // Blistering rapid-fire twin-linked Razorback Storm Bolter!
+    reloadDuration: 1.0,
+    speed: 330,
+    damage: 18,           // Twin-linked (2 bolts per shot = 36 DMG rapid-fire burst)
+    pellets: 2,
+    spread: 0.08,
+    knockback: 55,
+    pierce: 1,
+    shake: 1.1,
+    casingColor: '#d9a132',
+    bulletKind: 'storm_bolt',
+  },
+  lascannon: {
+    id: 'lascannon',
+    label: 'LASCANNON',
+    magSize: Infinity,
+    startReserve: Infinity,
+    isLascannon: true,
+    rechargeDuration: 10, // Exact 10-second recharge!
+    reloadDuration: 0,
+    damage: 260,          // Massive straight-line anti-armor laser beam
+    knockback: 180,
+    shake: 5.5,
+    casingColor: null,
+    bulletKind: 'lascannon',
+  },
 };
 
-export const WEAPON_ORDER = ['bolter', 'absolvor', 'shotgun', 'sniper', 'flamer', 'knife', 'dualKnife', 'relicBlade', 'crozius'];
+export const WEAPON_ORDER = [
+  'bolter', 'absolvor', 'shotgun', 'sniper', 'flamer', 'knife', 'dualKnife', 'relicBlade', 'crozius',
+  'stormBolter', 'lascannon',
+];
 
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -446,7 +575,22 @@ function loadProfile() {
     equippedWeapons: { flamer: false, knife: false, dualKnife: false },
     unlockedArmour: { reiver: false, tacticus: false },
     equippedArmour: { reiver: false, tacticus: false },
-    completedMissions: { tyranid_outbreach: false, necron_incursion: false, chaos_incursion: false },
+    completedMissions: {
+      tyranid_outbreach: false,
+      necron_incursion: false,
+      chaos_incursion: false,
+      tyranid_vehicle: false,
+      necron_vehicle: false,
+      chaos_vehicle: false,
+    },
+    missionClears: {
+      tyranid_outbreach: 0,
+      necron_incursion: 0,
+      chaos_incursion: 0,
+      tyranid_vehicle: 0,
+      necron_vehicle: 0,
+      chaos_vehicle: 0,
+    },
   };
   try {
     const raw = localStorage.getItem(SAVE_PROFILE_KEY);
@@ -590,6 +734,35 @@ function loadProfile() {
         tyranid_outbreach: Boolean(parsed.completedMissions?.tyranid_outbreach),
         necron_incursion: Boolean(parsed.completedMissions?.necron_incursion),
         chaos_incursion: Boolean(parsed.completedMissions?.chaos_incursion),
+        tyranid_vehicle: Boolean(parsed.completedMissions?.tyranid_vehicle),
+        necron_vehicle: Boolean(parsed.completedMissions?.necron_vehicle),
+        chaos_vehicle: Boolean(parsed.completedMissions?.chaos_vehicle),
+      },
+      missionClears: {
+        tyranid_outbreach: Math.max(
+          Math.floor(Number(parsed.missionClears?.tyranid_outbreach) || 0),
+          parsed.completedMissions?.tyranid_outbreach ? 1 : 0
+        ),
+        necron_incursion: Math.max(
+          Math.floor(Number(parsed.missionClears?.necron_incursion) || 0),
+          parsed.completedMissions?.necron_incursion ? 1 : 0
+        ),
+        chaos_incursion: Math.max(
+          Math.floor(Number(parsed.missionClears?.chaos_incursion) || 0),
+          parsed.completedMissions?.chaos_incursion ? 1 : 0
+        ),
+        tyranid_vehicle: Math.max(
+          Math.floor(Number(parsed.missionClears?.tyranid_vehicle) || 0),
+          parsed.completedMissions?.tyranid_vehicle ? 1 : 0
+        ),
+        necron_vehicle: Math.max(
+          Math.floor(Number(parsed.missionClears?.necron_vehicle) || 0),
+          parsed.completedMissions?.necron_vehicle ? 1 : 0
+        ),
+        chaos_vehicle: Math.max(
+          Math.floor(Number(parsed.missionClears?.chaos_vehicle) || 0),
+          parsed.completedMissions?.chaos_vehicle ? 1 : 0
+        ),
       },
     };
   } catch {
@@ -625,14 +798,32 @@ export class GameEngine {
     return MISSION_DEFS.find((m) => m.id === missionId) || MISSION_DEFS[0];
   }
 
+  isVehicleMissionUnlocked(missionId) {
+    const def = this.getMissionDef(missionId);
+    if (!def.isVehicle) return true;
+    return (this.profile.missionClears?.[def.baseMissionId] || 0) >= VEHICLE_UNLOCK_CLEARS;
+  }
+
   _createInitialState(missionId = 'tyranid_outbreach') {
     const validMission = MISSION_DEFS.some((m) => m.id === missionId) ? missionId : 'tyranid_outbreach';
+    const missionDef = this.getMissionDef(validMission);
+    const isVehicleMission = Boolean(missionDef.isVehicle);
+    const worldW = isVehicleMission ? VEHICLE_W : WORLD_W;
+    const worldH = isVehicleMission ? VEHICLE_H : WORLD_H;
+    this.obstacles = isVehicleMission ? VEHICLE_OBSTACLES : OBSTACLES;
+
     return {
       mode: 'title', // 'title' | 'ship' | 'playing' | 'paused' | 'gameover' | 'victory'
       shipModal: null, // null | 'armoury' | 'employment' | 'missions'
       missionId: validMission,
+      isVehicleMission,
+      worldW,
+      worldH,
+      pendingVehicleMissionId: null,
       completedMissions: { ...this.profile.completedMissions },
-      cameraX: (SHIP_W - WORLD_W) / 2,
+      missionClears: { ...this.profile.missionClears },
+      cameraX: isVehicleMission ? (worldW - WORLD_W) / 2 : 0,
+      cameraY: isVehicleMission ? (worldH - WORLD_H) / 2 : 0,
       shipZones: SHIP_ZONES,
       activeShipZone: null,
       time: 0,
@@ -665,16 +856,17 @@ export class GameEngine {
       spawnQueue: [],
       spawnTimer: 0,
       waveClearTimer: 0,
-      spawnVents: createSpawnVents(),
+      spawnVents: isVehicleMission ? createVehicleSpawnVents() : createSpawnVents(),
       mouse: { x: WORLD_W / 2 + 32, y: WORLD_H / 2, down: false },
       keys: new Set(),
-      player: this._createPlayer(),
+      player: this._createPlayer(isVehicleMission),
       allies: [],
       enemies: [],
-      barrels: this._createBarrels(),
+      barrels: this._createBarrels(isVehicleMission),
       grenades: [],
       bullets: [],
       slashes: [],
+      lasBeams: [],
       flamerTorrent: { active: false, x: 0, y: 0, angle: 0, range: 50 },
       particles: [],
       explosions: [],
@@ -684,8 +876,9 @@ export class GameEngine {
     };
   }
 
-  _createBarrels() {
-    return BARREL_SLOTS.map((slot) => ({
+  _createBarrels(isVehicleMission = false) {
+    const slots = isVehicleMission ? VEHICLE_BARREL_SLOTS : BARREL_SLOTS;
+    return slots.map((slot) => ({
       x: slot.x,
       y: slot.y,
       radius: 7,
@@ -695,9 +888,79 @@ export class GameEngine {
     }));
   }
 
-  _createPlayer() {
+  _createPlayer(isVehicleMission = false) {
     const up = this.profile.upgrades;
     const munitionsMult = 1 + up.munitions * 0.5;
+    const arsenal = {};
+    for (const id of WEAPON_ORDER) {
+      const def = WEAPON_DEFS[id];
+      arsenal[id] = {
+        mag: def.magSize,
+        maxMag: def.magSize,
+        reserve: def.startReserve === Infinity ? Infinity : Math.round(def.startReserve * munitionsMult),
+      };
+    }
+
+    // Razorback Vehicle Mode: exact 500 HP, 10% less damage taken, classes & armour/upgrades do NOTHING!
+    if (isVehicleMission) {
+      return {
+        x: VEHICLE_W / 2,
+        y: VEHICLE_H / 2,
+        radius: 12,
+        speed: 108,
+        damageMult: 1,
+        meleeDamageMult: 1,
+        flatDamageBonus: 0,
+        rank: 'vehicle',
+        hp: 500,
+        maxHp: 500,
+        armour: 'razorback',
+        isVehicle: true,
+        damageTakenScale: 0.90,
+        weapon: 'stormBolter',
+        arsenal,
+        grenades: 0,
+        maxGrenades: 0,
+        grenadeCooldown: 0,
+        summonCooldown: 0,
+        summonCooldownMax: 16,
+        litanyTimer: 0,
+        litanyDuration: 15,
+        litanyCooldown: 0,
+        litanyCooldownMax: 45,
+        lascannonCooldown: 0,
+        lascannonCooldownMax: WEAPON_DEFS.lascannon.rechargeDuration,
+        ramHitIds: new Set(),
+        ramDamage: 95,
+        fireCooldown: 0,
+        knifeSwingDir: 1,
+        dualKnifeFollowupTimer: 0,
+        flamerFuelAccum: 0,
+        flamerFrameCount: 0,
+        reloadTimer: 0,
+        reloadDuration: WEAPON_DEFS.stormBolter.reloadDuration,
+        muzzleTimer: 0,
+        hitFlash: 0,
+        invulnTimer: 0,
+        dashTimer: 0,
+        dashCharges: 1,
+        maxDashCharges: 1,
+        dashRecharge: 0,
+        dashCooldown: 0,
+        dashCooldownMax: 1.45,
+        dashVx: 0,
+        dashVy: 0,
+        dashGhostTimer: 0,
+        aimAngle: 0,
+        hullAngle: 0,
+        hullAxis: 'h',
+        hullFlip: false,
+        moving: false,
+        lastFacing: 'side',
+        lastFlip: false,
+      };
+    }
+
     const isCaptain = this.profile.rank === 'captain';
     const isLieutenant = this.profile.rank === 'lieutenant';
     const isJudiciar = this.profile.rank === 'judiciar';
@@ -709,15 +972,6 @@ export class GameEngine {
         ? 'reiver'
         : 'scout';
     const isTacticus = armour === 'tacticus';
-    const arsenal = {};
-    for (const id of WEAPON_ORDER) {
-      const def = WEAPON_DEFS[id];
-      arsenal[id] = {
-        mag: def.magSize,
-        maxMag: def.magSize,
-        reserve: def.startReserve === Infinity ? Infinity : Math.round(def.startReserve * munitionsMult),
-      };
-    }
 
     const maxDashCharges = isCaptain ? 2 : 1;
     const defaultWeapon = isChaplain
@@ -744,6 +998,8 @@ export class GameEngine {
       hp: maxHp,
       maxHp,
       armour,
+      isVehicle: false,
+      damageTakenScale: isTacticus ? 0.70 : armour === 'reiver' ? 0.75 : 1,
       weapon: defaultWeapon,
       arsenal,
       grenades: Math.max(0, Math.min(5 + up.munitions, this.profile.grenades)),
@@ -755,6 +1011,10 @@ export class GameEngine {
       litanyDuration: CHAPLAIN_RANK.abilityDuration,
       litanyCooldown: 0,
       litanyCooldownMax: CHAPLAIN_RANK.abilityCooldown,
+      lascannonCooldown: 0,
+      lascannonCooldownMax: WEAPON_DEFS.lascannon.rechargeDuration,
+      ramHitIds: new Set(),
+      ramDamage: 0,
       fireCooldown: 0,
       knifeSwingDir: 1,
       dualKnifeFollowupTimer: 0,
@@ -785,9 +1045,10 @@ export class GameEngine {
     const best = this.state.bestScore;
     const keys = this.state.keys;
     const mouse = this.state.mouse;
-    const prevMission = this.state.missionId;
+    const prevDef = this.getMissionDef(this.state.missionId);
+    const shipMission = prevDef.isVehicle ? (prevDef.baseMissionId || 'tyranid_outbreach') : prevDef.id;
 
-    this.state = this._createInitialState(prevMission);
+    this.state = this._createInitialState(shipMission);
     this.state.bestScore = best;
     this.state.keys = keys;
     this.state.mouse = mouse;
@@ -797,6 +1058,7 @@ export class GameEngine {
     this.state.player.y = 134;
     this.state.player.lastFacing = 'up';
     this.state.cameraX = (SHIP_W - WORLD_W) / 2;
+    this.state.cameraY = 0;
 
     this.audio.setBattleBgm(false);
     this.hooks.onShipModalChange?.(null);
@@ -1368,10 +1630,14 @@ export class GameEngine {
   }
 
   getAvailableWeapons() {
+    if (this.state?.isVehicleMission) {
+      return ['stormBolter', 'lascannon'];
+    }
     const isJudiciar = this.profile.rank === 'judiciar';
     const isChaplain = this.profile.rank === 'chaplain';
     const usesAbsolvor = isJudiciar || isChaplain;
     return WEAPON_ORDER.filter((id) => {
+      if (id === 'stormBolter' || id === 'lascannon') return false;
       if (id === 'bolter') return !usesAbsolvor;
       if (id === 'absolvor') return usesAbsolvor;
       if (id === 'relicBlade') return isJudiciar;
@@ -1397,7 +1663,7 @@ export class GameEngine {
     this.state.mouse = mouse;
     this.state.mode = 'playing';
 
-    this.renderer.bakeArena(this.obstacles, chosenMission);
+    this.renderer.bakeArena(this.obstacles, chosenMission, this.state.worldW, this.state.worldH);
     this.renderer.clearDecals();
     this.audio.setBattleBgm(true);
     this._startWave(1);
@@ -1457,10 +1723,116 @@ export class GameEngine {
     this._spawnPopup(p.x, p.y - 16, 'RELOAD', '#ffd447');
   }
 
+  _getAimWorldPos() {
+    const s = this.state;
+    if (s.isVehicleMission) {
+      return { x: s.mouse.x + (s.cameraX || 0), y: s.mouse.y + (s.cameraY || 0) };
+    }
+    return { x: s.mouse.x, y: s.mouse.y };
+  }
+
+  fireLascannon() {
+    if (this.state.mode !== 'playing') return false;
+    const s = this.state;
+    const p = s.player;
+    if (!p.isVehicle) return false;
+    if ((p.lascannonCooldown || 0) > 0) return false;
+
+    const def = WEAPON_DEFS.lascannon;
+    const cos = Math.cos(p.aimAngle);
+    const sin = Math.sin(p.aimAngle);
+    const startX = p.x + cos * 14;
+    const startY = p.y + sin * 14;
+    const worldW = s.worldW || WORLD_W;
+    const worldH = s.worldH || WORLD_H;
+
+    // Trace one straight anti-armor Lascannon line cleanly to the arena perimeter wall
+    const minX = WALL_PAD;
+    const maxX = worldW - WALL_PAD;
+    const minY = WALL_PAD;
+    const maxY = worldH - WALL_PAD;
+    let maxDist = Math.hypot(worldW, worldH);
+    if (Math.abs(cos) > 0.0001) {
+      const tx = (cos > 0 ? maxX - startX : minX - startX) / cos;
+      if (tx > 0 && tx < maxDist) maxDist = tx;
+    }
+    if (Math.abs(sin) > 0.0001) {
+      const ty = (sin > 0 ? maxY - startY : minY - startY) / sin;
+      if (ty > 0 && ty < maxDist) maxDist = ty;
+    }
+    const endX = clamp(startX + cos * maxDist, minX, maxX);
+    const endY = clamp(startY + sin * maxDist, minY, maxY);
+    const segLen = Math.hypot(endX - startX, endY - startY) || 1;
+    const ux = (endX - startX) / segLen;
+    const uy = (endY - startY) / segLen;
+
+    // Damage EVERY enemy along the straight Lascannon beam line!
+    for (let j = s.enemies.length - 1; j >= 0; j--) {
+      const e = s.enemies[j];
+      if (!e) continue;
+      const dx = e.x - startX;
+      const dy = e.y - startY;
+      const proj = dx * ux + dy * uy;
+      if (proj < -e.radius || proj > segLen + e.radius) continue;
+      const perp = Math.abs(-dx * uy + dy * ux);
+      if (perp <= e.radius + 6) {
+        e.hp -= def.damage;
+        e.hitFlash = 0.16;
+        const kbScale = (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.45 : 1;
+        e.vx += ux * def.knockback * kbScale;
+        e.vy += uy * def.knockback * kbScale;
+        this._spawnParticles(e.x, e.y, '#ffd447', 10, 95);
+        this._spawnParticles(e.x, e.y, '#ff475c', 8, 80);
+        this._spawnExplosion(e.x, e.y, 0.24, 1.15);
+        if (e.hp <= 0) {
+          this._killEnemy(j);
+        } else {
+          this.audio.xenosHit();
+        }
+      }
+    }
+
+    // Detonate any Promethium barrels along the Lascannon line (snapshot-safe for chain reactions!)
+    for (const barrel of [...s.barrels]) {
+      if (!s.barrels.includes(barrel)) continue;
+      const dx = barrel.x - startX;
+      const dy = barrel.y - startY;
+      const proj = dx * ux + dy * uy;
+      if (proj < -barrel.radius || proj > segLen + barrel.radius) continue;
+      const perp = Math.abs(-dx * uy + dy * ux);
+      if (perp <= barrel.radius + 6) {
+        this._detonateBarrel(barrel);
+      }
+    }
+
+    s.lasBeams.push({
+      x1: startX,
+      y1: startY,
+      x2: endX,
+      y2: endY,
+      life: 0.42,
+      maxLife: 0.42,
+    });
+    this.renderer.stampScorch(endX, endY, 10);
+    this._spawnParticles(endX, endY, '#ffd447', 12, 95);
+    this._spawnParticles(endX, endY, '#ff475c', 10, 78);
+
+    p.lascannonCooldown = p.lascannonCooldownMax || def.rechargeDuration;
+    p.muzzleTimer = 0.14;
+    s.shake = Math.max(s.shake, def.shake);
+    this.audio.lascannon();
+    this._spawnPopup(p.x, p.y - 20, 'LASCANNON!', '#ffd447');
+    this.hooks.onHudUpdate(s);
+    return true;
+  }
+
   triggerGrenade() {
     if (this.state.mode !== 'playing') return;
     const s = this.state;
     const p = s.player;
+    if (p.isVehicle) {
+      return this.fireLascannon();
+    }
     if (p.grenadeCooldown > 0) return;
     if (p.grenades <= 0) {
       p.grenadeCooldown = 0.4;
@@ -1496,7 +1868,7 @@ export class GameEngine {
     if (this.state.mode !== 'playing') return false;
     const s = this.state;
     const p = s.player;
-    if (p.rank !== 'chaplain') return false;
+    if (p.isVehicle || p.rank !== 'chaplain') return false;
     if (p.litanyTimer > 0 || p.litanyCooldown > 0) return false;
 
     p.litanyTimer = p.litanyDuration || CHAPLAIN_RANK.abilityDuration;
@@ -1513,6 +1885,7 @@ export class GameEngine {
     if (this.state.mode !== 'playing') return false;
     const s = this.state;
     const p = s.player;
+    if (p.isVehicle) return false;
     if (p.rank === 'chaplain') {
       return this.triggerChaplainLitany();
     }
@@ -1602,23 +1975,43 @@ export class GameEngine {
     let dx = ix;
     let dy = iy;
     if (dx === 0 && dy === 0) {
-      dx = Math.cos(p.aimAngle);
-      dy = Math.sin(p.aimAngle);
+      const ang = p.isVehicle ? (p.hullAngle ?? p.aimAngle) : p.aimAngle;
+      dx = Math.cos(ang);
+      dy = Math.sin(ang);
     }
     const len = Math.hypot(dx, dy) || 1;
-    p.dashVx = (dx / len) * 265;
-    p.dashVy = (dy / len) * 265;
-    p.dashTimer = 0.14;
+    const ux = dx / len;
+    const uy = dy / len;
+    const dashSpeed = p.isVehicle ? 320 : 265;
+    p.dashVx = ux * dashSpeed;
+    p.dashVy = uy * dashSpeed;
+    p.dashTimer = p.isVehicle ? 0.24 : 0.14;
     p.dashCharges = Math.max(0, p.dashCharges - 1);
     if (p.dashCharges === 0) {
       p.dashRecharge = 0;
     }
     p.dashCooldown = Math.max(0, p.dashCooldownMax - p.dashRecharge);
-    p.invulnTimer = Math.max(p.invulnTimer, 0.25);
+    p.invulnTimer = Math.max(p.invulnTimer, p.isVehicle ? 0.30 : 0.25);
     p.dashGhostTimer = 0;
 
-    this.audio.dash();
-    this._spawnParticles(p.x, p.y + 4, p.rank === 'captain' ? '#ffd447' : '#8cc4ff', 8, 52);
+    if (p.isVehicle) {
+      p.ramHitIds = new Set();
+      p.hullAngle = Math.atan2(uy, ux);
+      if (Math.abs(ux) >= Math.abs(uy)) {
+        p.hullAxis = 'h';
+        p.hullFlip = ux < 0;
+      } else {
+        p.hullAxis = 'v';
+        p.hullFlip = uy < 0;
+      }
+      this.audio.hullRam();
+      this.state.shake = Math.max(this.state.shake, 2.4);
+      this._spawnParticles(p.x - ux * 12, p.y - uy * 12, '#ff511c', 10, 75);
+      this._spawnParticles(p.x - ux * 12, p.y - uy * 12, '#ffd447', 6, 62);
+    } else {
+      this.audio.dash();
+      this._spawnParticles(p.x, p.y + 4, p.rank === 'captain' ? '#ffd447' : '#8cc4ff', 8, 52);
+    }
     return true;
   }
 
@@ -1628,26 +2021,80 @@ export class GameEngine {
 
     // Restock missing Promethium barrels at the start of every new wave!
     if (waveNum > 1) {
-      for (const slot of BARREL_SLOTS) {
+      const slots = s.isVehicleMission ? VEHICLE_BARREL_SLOTS : BARREL_SLOTS;
+      for (const slot of slots) {
         const occupied =
           s.barrels.some((b) => Math.hypot(b.x - slot.x, b.y - slot.y) < 12) ||
-          Math.hypot(s.player.x - slot.x, s.player.y - slot.y) < 20;
+          Math.hypot(s.player.x - slot.x, s.player.y - slot.y) < 28;
         if (!occupied && Math.random() < 0.7) {
           s.barrels.push({ x: slot.x, y: slot.y, radius: 7, hp: 30, maxHp: 30, hitFlash: 0 });
         }
       }
-      // Resupply special ammo between waves (Frag Grenades require Gauss Cores in the Armoury!)
-      s.player.arsenal.shotgun.reserve = Math.min(48, s.player.arsenal.shotgun.reserve + 8);
-      s.player.arsenal.sniper.reserve = Math.min(36, s.player.arsenal.sniper.reserve + 6);
-      s.player.arsenal.flamer.reserve = Math.min(400, s.player.arsenal.flamer.reserve + 80);
+      if (!s.isVehicleMission) {
+        // Resupply special ammo between waves (Frag Grenades require Gauss Cores in the Armoury!)
+        s.player.arsenal.shotgun.reserve = Math.min(48, s.player.arsenal.shotgun.reserve + 8);
+        s.player.arsenal.sniper.reserve = Math.min(36, s.player.arsenal.sniper.reserve + 6);
+        s.player.arsenal.flamer.reserve = Math.min(400, s.player.arsenal.flamer.reserve + 80);
+      }
     }
 
     const mission = this.getMissionDef();
-    const isNecron = mission.id === 'necron_incursion';
-    const isChaos = mission.id === 'chaos_incursion';
+    const theme = mission.theme || (mission.id === 'necron_incursion' ? 'necron' : mission.id === 'chaos_incursion' ? 'chaos' : 'tyranid');
+    const isNecron = theme === 'necron';
+    const isChaos = theme === 'chaos';
     const queue = [];
 
-    if (isChaos) {
+    if (mission.isVehicle) {
+      // 7-Wave Razorback Vehicle Assault: tougher elites & bosses of that faction in MUCH larger numbers!
+      const pushInterleaved = (groups) => {
+        const copies = groups.map(([kind, count]) => ({ kind, rem: count }));
+        let remaining = copies.reduce((acc, g) => acc + g.rem, 0);
+        while (remaining > 0) {
+          for (const g of copies) {
+            if (g.rem > 0) {
+              queue.push(g.kind);
+              g.rem -= 1;
+              remaining -= 1;
+            }
+          }
+        }
+      };
+
+      if (isChaos) {
+        const chaosVehicleRosters = {
+          1: [['chaos_marine', 5], ['berzerker', 5], ['bloodthirster', 2]],
+          2: [['chaos_marine', 6], ['berzerker', 6], ['bloodthirster', 3]],
+          3: [['chaos_marine', 7], ['berzerker', 7], ['bloodthirster', 4]],
+          4: [['chaos_marine', 8], ['berzerker', 8], ['bloodthirster', 5]],
+          5: [['chaos_marine', 9], ['berzerker', 9], ['bloodthirster', 6]],
+          6: [['chaos_marine', 10], ['berzerker', 10], ['bloodthirster', 7]],
+          7: [['chaos_marine', 11], ['berzerker', 12], ['bloodthirster', 9]],
+        };
+        pushInterleaved(chaosVehicleRosters[waveNum] || chaosVehicleRosters[7]);
+      } else if (isNecron) {
+        const necronVehicleRosters = {
+          1: [['flayed_one', 8], ['immortal', 7], ['overlord', 3]],
+          2: [['flayed_one', 9], ['immortal', 9], ['overlord', 4]],
+          3: [['flayed_one', 10], ['immortal', 11], ['overlord', 5]],
+          4: [['flayed_one', 11], ['immortal', 13], ['overlord', 6]],
+          5: [['flayed_one', 12], ['immortal', 14], ['overlord', 8]],
+          6: [['flayed_one', 13], ['immortal', 16], ['overlord', 9]],
+          7: [['flayed_one', 14], ['immortal', 18], ['overlord', 12]],
+        };
+        pushInterleaved(necronVehicleRosters[waveNum] || necronVehicleRosters[7]);
+      } else {
+        const tyranidVehicleRosters = {
+          1: [['genestealer', 8], ['barbgaunt', 6], ['warrior', 4]],
+          2: [['genestealer', 10], ['barbgaunt', 7], ['warrior', 5]],
+          3: [['genestealer', 10], ['barbgaunt', 9], ['warrior', 7]],
+          4: [['genestealer', 12], ['barbgaunt', 10], ['warrior', 8]],
+          5: [['genestealer', 12], ['barbgaunt', 12], ['warrior', 10]],
+          6: [['genestealer', 14], ['barbgaunt', 13], ['warrior', 11]],
+          7: [['genestealer', 16], ['barbgaunt', 15], ['warrior', 13]],
+        };
+        pushInterleaved(tyranidVehicleRosters[waveNum] || tyranidVehicleRosters[7]);
+      }
+    } else if (isChaos) {
       // Chaos Incursion: FEWER, MUCH TOUGHER enemies — Chaos Space Marines & Daemons of Khorne!
       const chaosWaves = {
         1: ['bloodletter', 'chaos_marine', 'bloodletter', 'chaos_marine', 'flesh_hound'],
@@ -1708,13 +2155,15 @@ export class GameEngine {
     }
 
     s.spawnQueue = queue;
-    s.spawnTimer = isChaos ? 0.65 : 0.45;
+    s.spawnTimer = mission.isVehicle ? 0.35 : isChaos ? 0.65 : 0.45;
     this.audio.waveStart();
     this.hooks.onWaveStart(waveNum, mission.id);
     const isFinalWave = waveNum >= mission.waves;
+    const popX = s.isVehicleMission ? s.player.x : WORLD_W / 2;
+    const popY = s.isVehicleMission ? s.player.y - 26 : WORLD_H / 2 - 22;
     this._spawnPopup(
-      WORLD_W / 2,
-      WORLD_H / 2 - 22,
+      popX,
+      popY,
       isFinalWave ? `FINAL WAVE ${waveNum}!` : `WAVE ${waveNum}!`,
       isFinalWave
         ? (isNecron ? '#3df57d' : '#ff475c')
@@ -1856,23 +2305,27 @@ export class GameEngine {
     p.invulnTimer = Math.max(0, p.invulnTimer - dt);
     this._tickDashRecharge(dt);
 
-    // Primaris Chaplain Litany of Hate: 15s active buff (faster attacks, more damage, more speed) -> 45s recharge
-    if (p.litanyTimer > 0) {
-      p.litanyTimer -= dt;
-      if (Math.random() < dt * 10) {
-        this._spawnParticles(p.x, p.y, Math.random() > 0.4 ? '#ffd447' : '#ff475c', 1, 34);
+    if (p.isVehicle) {
+      p.lascannonCooldown = Math.max(0, (p.lascannonCooldown || 0) - dt);
+    } else {
+      // Primaris Chaplain Litany of Hate: 15s active buff (faster attacks, more damage, more speed) -> 45s recharge
+      if (p.litanyTimer > 0) {
+        p.litanyTimer -= dt;
+        if (Math.random() < dt * 10) {
+          this._spawnParticles(p.x, p.y, Math.random() > 0.4 ? '#ffd447' : '#ff475c', 1, 34);
+        }
+        if (p.litanyTimer <= 0) {
+          p.litanyTimer = 0;
+          p.litanyCooldown = p.litanyCooldownMax || CHAPLAIN_RANK.abilityCooldown;
+          this._spawnPopup(p.x, p.y - 16, 'LITANY ENDED', '#93a7cc');
+        }
+      } else if (p.litanyCooldown > 0) {
+        p.litanyCooldown = Math.max(0, p.litanyCooldown - dt);
       }
-      if (p.litanyTimer <= 0) {
-        p.litanyTimer = 0;
-        p.litanyCooldown = p.litanyCooldownMax || CHAPLAIN_RANK.abilityCooldown;
-        this._spawnPopup(p.x, p.y - 16, 'LITANY ENDED', '#93a7cc');
-      }
-    } else if (p.litanyCooldown > 0) {
-      p.litanyCooldown = Math.max(0, p.litanyCooldown - dt);
     }
 
     if (p.reloadTimer > 0) {
-      p.reloadTimer -= dt * (p.litanyTimer > 0 ? 1.35 : 1);
+      p.reloadTimer -= dt * (!p.isVehicle && p.litanyTimer > 0 ? 1.35 : 1);
       if (p.reloadTimer <= 0) {
         p.reloadTimer = 0;
         const slot = p.arsenal[p.weapon];
@@ -1887,13 +2340,48 @@ export class GameEngine {
       }
     }
 
-    p.aimAngle = Math.atan2(s.mouse.y - p.y, s.mouse.x - p.x);
+    const aimPos = this._getAimWorldPos();
+    p.aimAngle = Math.atan2(aimPos.y - p.y, aimPos.x - p.x);
 
     if (p.dashTimer > 0) {
       p.dashTimer -= dt;
       p.x += p.dashVx * dt;
       p.y += p.dashVy * dt;
       p.moving = true;
+
+      if (p.isVehicle) {
+        p.invulnTimer = Math.max(p.invulnTimer, 0.08);
+        // Armoured Hull Ram Dash: smash straight through enemies & barrels for heavy ramming damage!
+        const ramLen = Math.hypot(p.dashVx, p.dashVy) || 1;
+        const rx = p.dashVx / ramLen;
+        const ry = p.dashVy / ramLen;
+        for (let j = s.enemies.length - 1; j >= 0; j--) {
+          const e = s.enemies[j];
+          if (!e || p.ramHitIds.has(e.id)) continue;
+          if (Math.hypot(e.x - p.x, e.y - p.y) <= p.radius + e.radius + 5) {
+            p.ramHitIds.add(e.id);
+            e.hp -= p.ramDamage || 95;
+            e.hitFlash = 0.14;
+            const kbScale = (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.55 : 1;
+            e.vx += rx * 240 * kbScale;
+            e.vy += ry * 240 * kbScale;
+            s.shake = Math.max(s.shake, 3.5);
+            this.audio.hullRam();
+            this._spawnParticles(e.x, e.y, '#ffd447', 10, 95);
+            this._spawnParticles(e.x, e.y, '#ff511c', 8, 82);
+            this._spawnPopup(e.x, e.y - 14, 'RAM!', '#ffd447');
+            if (e.hp <= 0) {
+              this._killEnemy(j);
+            }
+          }
+        }
+        for (const barrel of [...s.barrels]) {
+          if (!s.barrels.includes(barrel)) continue;
+          if (Math.hypot(barrel.x - p.x, barrel.y - p.y) <= p.radius + barrel.radius + 4) {
+            this._detonateBarrel(barrel);
+          }
+        }
+      }
 
       p.dashGhostTimer -= dt;
       if (p.dashGhostTimer <= 0) {
@@ -1903,6 +2391,9 @@ export class GameEngine {
           y: p.y,
           facing: p.lastFacing || 'side',
           flip: p.lastFacing === 'side' && p.lastFlip,
+          hullAxis: p.hullAxis || 'h',
+          hullFlip: Boolean(p.hullFlip),
+          isVehicle: Boolean(p.isVehicle),
           alpha: 0.9,
         });
       }
@@ -1911,13 +2402,31 @@ export class GameEngine {
       p.moving = ix !== 0 || iy !== 0;
       if (p.moving) {
         const len = Math.hypot(ix, iy);
-        const litanySpeedMult = p.litanyTimer > 0 ? 1.25 : 1;
+        const litanySpeedMult = (!p.isVehicle && p.litanyTimer > 0) ? 1.25 : 1;
         p.x += (ix / len) * p.speed * litanySpeedMult * dt;
         p.y += (iy / len) * p.speed * litanySpeedMult * dt;
+        if (p.isVehicle) {
+          p.hullAngle = Math.atan2(iy, ix);
+          if (Math.abs(ix) >= Math.abs(iy)) {
+            p.hullAxis = 'h';
+            p.hullFlip = ix < 0;
+          } else {
+            p.hullAxis = 'v';
+            p.hullFlip = iy < 0;
+          }
+        }
       }
     }
 
     this._constrainEntity(p);
+
+    // Smooth camera tracking across the wider 768x384 Razorback Vehicle battlefield
+    if (s.isVehicleMission) {
+      const targetCamX = clamp(p.x - WORLD_W / 2, 0, Math.max(0, s.worldW - WORLD_W));
+      const targetCamY = clamp(p.y - WORLD_H / 2, 0, Math.max(0, s.worldH - WORLD_H));
+      s.cameraX += (targetCamX - s.cameraX) * Math.min(1, dt * 10);
+      s.cameraY += (targetCamY - s.cameraY) * Math.min(1, dt * 10);
+    }
 
     // Handle automatic 2nd follow-up slash for Dual Combat Knife (triggers twice per single tap!)
     if (p.dualKnifeFollowupTimer > 0) {
@@ -1930,9 +2439,13 @@ export class GameEngine {
       }
     }
 
-    // Fire active weapon (Hand Flamer = 90-degree torrent cone; Combat/Dual Knife & Relic Blade = melee cleave!)
+    // Fire active weapon (Razorback Lascannon / Storm Bolter, Hand Flamer, Melee, or Infantry Firearms!)
     s.flamerTorrent.active = false;
-    if (p.weapon === 'flamer') {
+    if (p.weapon === 'lascannon') {
+      if (s.mouse.down && (p.lascannonCooldown || 0) <= 0) {
+        this.fireLascannon();
+      }
+    } else if (p.weapon === 'flamer') {
       this._updateFlamerTorrent(dt);
     } else if (p.weapon === 'knife') {
       if (s.mouse.down && p.fireCooldown <= 0) {
@@ -1958,8 +2471,8 @@ export class GameEngine {
       } else if (slot.reserve > 0) {
         this.triggerReload();
       } else {
-        // Out of special ammo: auto-switch back to faithful Bolter or Absolvor!
-        this.selectWeapon((p.rank === 'judiciar' || p.rank === 'chaplain') ? 'absolvor' : 'bolter');
+        // Out of special ammo: auto-switch back to primary weapon!
+        this.selectWeapon(p.isVehicle ? 'stormBolter' : (p.rank === 'judiciar' || p.rank === 'chaplain') ? 'absolvor' : 'bolter');
       }
     }
   }
@@ -2204,22 +2717,26 @@ export class GameEngine {
     const def = WEAPON_DEFS[p.weapon];
     const slot = p.arsenal[p.weapon];
 
-    const muzzleX = p.x + Math.cos(p.aimAngle) * 12;
-    const muzzleY = p.y + Math.sin(p.aimAngle) * 12;
+    const muzzleDist = p.isVehicle ? 15 : 12;
+    const muzzleX = p.x + Math.cos(p.aimAngle) * muzzleDist;
+    const muzzleY = p.y + Math.sin(p.aimAngle) * muzzleDist;
+    const perpX = -Math.sin(p.aimAngle);
+    const perpY = Math.cos(p.aimAngle);
 
     for (let i = 0; i < def.pellets; i++) {
       let angleOffset = (Math.random() - 0.5) * def.spread;
-      if (def.pellets > 1 && def.bulletKind !== 'flame') {
+      if (def.pellets > 1 && def.bulletKind !== 'flame' && def.bulletKind !== 'storm_bolt') {
         const frac = i / (def.pellets - 1) - 0.5;
         angleOffset = frac * def.spread + (Math.random() - 0.5) * 0.04;
       }
       const angle = p.aimAngle + angleOffset;
       const spd = def.bulletKind === 'flame' ? def.speed * (0.85 + Math.random() * 0.3) : def.speed;
-      const maxLife = def.life || 1.5;
-      const litanyDmgMult = p.litanyTimer > 0 ? 1.30 : 1;
+      const maxLife = def.life || (s.isVehicleMission ? 2.2 : 1.5);
+      const litanyDmgMult = (!p.isVehicle && p.litanyTimer > 0) ? 1.30 : 1;
+      const lateral = def.bulletKind === 'storm_bolt' ? (i === 0 ? -3.5 : 3.5) : 0;
       s.bullets.push({
-        x: muzzleX,
-        y: muzzleY,
+        x: muzzleX + perpX * lateral,
+        y: muzzleY + perpY * lateral,
         vx: Math.cos(angle) * spd,
         vy: Math.sin(angle) * spd,
         damage: Math.max(1, Math.round(def.damage * (p.damageMult || 1) * litanyDmgMult) + (p.flatDamageBonus || 0)),
@@ -2234,11 +2751,12 @@ export class GameEngine {
     }
 
     slot.mag -= 1;
-    p.fireCooldown = def.fireRate * (p.litanyTimer > 0 ? 0.68 : 1);
+    p.fireCooldown = def.fireRate * (!p.isVehicle && p.litanyTimer > 0 ? 0.68 : 1);
     p.muzzleTimer = def.bulletKind === 'flame' ? 0.08 : 0.055;
     s.shake = Math.max(s.shake, def.shake);
 
-    if (p.weapon === 'shotgun') this.audio.shotgun();
+    if (p.weapon === 'stormBolter') this.audio.stormBolter();
+    else if (p.weapon === 'shotgun') this.audio.shotgun();
     else if (p.weapon === 'sniper') this.audio.sniper();
     else if (p.weapon === 'flamer') this.audio.flamer();
     else if (p.weapon === 'absolvor') this.audio.absolvor();
@@ -2262,11 +2780,16 @@ export class GameEngine {
 
     if (s.spawnQueue.length > 0) {
       s.spawnTimer -= dt;
-      if (s.spawnTimer <= 0 && s.enemies.length < 26) {
+      const maxActive = s.isVehicleMission ? 40 : 26;
+      if (s.spawnTimer <= 0 && s.enemies.length < maxActive) {
         const kind = s.spawnQueue.shift();
         this._spawnEnemy(kind);
         const isChaos = s.missionId === 'chaos_incursion';
-        s.spawnTimer = isChaos ? Math.max(0.75, 1.35 - s.wave * 0.08) : Math.max(0.3, 1.05 - s.wave * 0.07);
+        s.spawnTimer = s.isVehicleMission
+          ? Math.max(0.22, 0.55 - s.wave * 0.04)
+          : isChaos
+            ? Math.max(0.75, 1.35 - s.wave * 0.08)
+            : Math.max(0.3, 1.05 - s.wave * 0.07);
       }
     } else if (s.enemies.length === 0) {
       const mission = this.getMissionDef();
@@ -2274,13 +2797,36 @@ export class GameEngine {
         if (s.waveClearTimer <= 0) {
           s.waveClearTimer = 2.2;
           this.profile.completedMissions[mission.id] = true;
+          this.profile.missionClears[mission.id] = (this.profile.missionClears[mission.id] || 0) + 1;
           saveProfile(this.profile);
           s.completedMissions = { ...this.profile.completedMissions };
+          s.missionClears = { ...this.profile.missionClears };
+
+          // After beating a standard mission 5 times, automatically launch its Razorback Vehicle Mission!
+          const justUnlockedVehicle =
+            !mission.isVehicle &&
+            mission.vehicleMissionId &&
+            this.profile.missionClears[mission.id] === VEHICLE_UNLOCK_CLEARS;
+          s.pendingVehicleMissionId = justUnlockedVehicle ? mission.vehicleMissionId : null;
+
           this.audio.victory();
-          this._spawnPopup(WORLD_W / 2, WORLD_H / 2 - 20, mission.clearPopup, '#ffd447');
+          const popX = s.isVehicleMission ? s.player.x : WORLD_W / 2;
+          const popY = s.isVehicleMission ? s.player.y - 24 : WORLD_H / 2 - 20;
+          this._spawnPopup(
+            popX,
+            popY,
+            justUnlockedVehicle ? 'RAZORBACK ASSAULT!' : mission.clearPopup,
+            '#ffd447'
+          );
         } else {
           s.waveClearTimer -= dt;
           if (s.waveClearTimer <= 0) {
+            if (s.pendingVehicleMissionId) {
+              const nextVehicleId = s.pendingVehicleMissionId;
+              s.pendingVehicleMissionId = null;
+              this.startNewGame(nextVehicleId);
+              return;
+            }
             s.mode = 'victory';
             this.audio.setBattleBgm(false);
             this.hooks.onHudUpdate(s);
@@ -2289,7 +2835,8 @@ export class GameEngine {
         }
       } else if (s.waveClearTimer <= 0) {
         s.waveClearTimer = 2.0;
-        const healed = Math.min(40, s.player.maxHp - s.player.hp);
+        const healAmt = s.isVehicleMission ? 75 : 40;
+        const healed = Math.min(healAmt, s.player.maxHp - s.player.hp);
         s.player.hp += healed;
         if (healed > 0) {
           this._spawnPopup(s.player.x, s.player.y - 16, `+${Math.round(healed)}HP`, '#3df57d');
@@ -3001,9 +3548,9 @@ export class GameEngine {
       if (
         b.life <= 0 ||
         b.x < WALL_PAD ||
-        b.x > WORLD_W - WALL_PAD ||
+        b.x > (s.worldW || WORLD_W) - WALL_PAD ||
         b.y < WALL_PAD ||
-        b.y > WORLD_H - WALL_PAD
+        b.y > (s.worldH || WORLD_H) - WALL_PAD
       ) {
         if (b.kind !== 'flame') {
           const isHeavyEnemy = b.kind === 'barb' || b.kind === 'gauss_orb' || b.kind === 'warpfire';
@@ -3197,12 +3744,14 @@ export class GameEngine {
       }
 
       // Bounce cleanly off walls & crates
-      if (g.x < WALL_PAD + 3 || g.x > WORLD_W - WALL_PAD - 3) {
-        g.x = clamp(g.x, WALL_PAD + 3, WORLD_W - WALL_PAD - 3);
+      const maxGX = (s.worldW || WORLD_W) - WALL_PAD - 3;
+      const maxGY = (s.worldH || WORLD_H) - WALL_PAD - 3;
+      if (g.x < WALL_PAD + 3 || g.x > maxGX) {
+        g.x = clamp(g.x, WALL_PAD + 3, maxGX);
         g.vx *= -0.5;
       }
-      if (g.y < WALL_PAD + 3 || g.y > WORLD_H - WALL_PAD - 3) {
-        g.y = clamp(g.y, WALL_PAD + 3, WORLD_H - WALL_PAD - 3);
+      if (g.y < WALL_PAD + 3 || g.y > maxGY) {
+        g.y = clamp(g.y, WALL_PAD + 3, maxGY);
         g.vy *= -0.5;
       }
       for (const obs of this.obstacles) {
@@ -3381,15 +3930,15 @@ export class GameEngine {
           ox = Math.cos(ang) * rad;
           oy = Math.sin(ang) * rad;
         }
-        const sx = clamp(e.x + ox, WALL_PAD + 8, WORLD_W - WALL_PAD - 8);
-        const sy = clamp(e.y + oy, WALL_PAD + 8, WORLD_H - WALL_PAD - 8);
+        const sx = clamp(e.x + ox, WALL_PAD + 8, (s.worldW || WORLD_W) - WALL_PAD - 8);
+        const sy = clamp(e.y + oy, WALL_PAD + 8, (s.worldH || WORLD_H) - WALL_PAD - 8);
         s.pickups.push({ x: sx, y: sy, type: trophyType, life: 20 });
       }
     }
 
     // Healing Med-Stim & Ammo Crate drops (Tacticus Armour adds +5% heal chance; tough Chaos elites drop more!)
-    const lowHp = s.player.hp < 130;
-    const bonusHeal = isTacticus ? 0.05 : 0;
+    const lowHp = s.player.hp < (s.isVehicleMission ? 260 : 130);
+    const bonusHeal = (!s.isVehicleMission && isTacticus) ? 0.05 : 0;
     let pickupType = null;
     if (isBoss) {
       const medChance = (lowHp ? 0.72 : 0.50) + bonusHeal;
@@ -3411,8 +3960,8 @@ export class GameEngine {
     if (pickupType) {
       const ox = droppedTrophy ? 8 : 0;
       s.pickups.push({
-        x: clamp(e.x + ox, WALL_PAD + 8, WORLD_W - WALL_PAD - 8),
-        y: clamp(e.y, WALL_PAD + 8, WORLD_H - WALL_PAD - 8),
+        x: clamp(e.x + ox, WALL_PAD + 8, (s.worldW || WORLD_W) - WALL_PAD - 8),
+        y: clamp(e.y, WALL_PAD + 8, (s.worldH || WORLD_H) - WALL_PAD - 8),
         type: pickupType,
         life: 13,
       });
@@ -3424,8 +3973,8 @@ export class GameEngine {
     const p = s.player;
     if (p.invulnTimer > 0 || s.mode !== 'playing') return false;
 
-    // Judiciar Tempormortis Parry: 15% chance to block an attack and stun the attacker for 0.3 seconds!
-    if (p.rank === 'judiciar' && Math.random() < 0.15) {
+    // Judiciar Tempormortis Parry: 15% chance to block & stun 0.3s (disabled in Razorback Vehicle — classes do nothing!)
+    if (!p.isVehicle && p.rank === 'judiciar' && Math.random() < 0.15) {
       p.invulnTimer = 0.25;
       s.shake = Math.max(s.shake, 2.2);
       this.audio.judiciarBlock();
@@ -3446,8 +3995,14 @@ export class GameEngine {
       return false;
     }
 
-    // Tacticus Armour reduces enemy damage by 30%; Reiver Armour reduces enemy damage by 25%
-    const dmgScale = p.armour === 'tacticus' ? 0.70 : p.armour === 'reiver' ? 0.75 : 1;
+    // Razorback: 10% less damage taken (0.90x, classes/armours ignored); Tacticus: -30%; Reiver: -25%
+    const dmgScale = p.isVehicle
+      ? (p.damageTakenScale ?? 0.90)
+      : p.armour === 'tacticus'
+        ? 0.70
+        : p.armour === 'reiver'
+          ? 0.75
+          : 1;
     const finalDamage = Math.max(1, Math.round(amount * dmgScale));
     p.hp = Math.max(0, p.hp - finalDamage);
     p.hitFlash = 0.14;
@@ -3495,9 +4050,10 @@ export class GameEngine {
       const collectRadius = isTrophy ? p.radius + 6 : p.radius + 7;
       if (dist < collectRadius) {
         if (item.type === 'medkit') {
-          p.hp = Math.min(p.maxHp, p.hp + 50);
+          const healGain = p.isVehicle ? 80 : 50;
+          p.hp = Math.min(p.maxHp, p.hp + healGain);
           this._spawnParticles(p.x, p.y, '#3df57d', 8, 55);
-          this._spawnPopup(p.x, p.y - 14, '+50HP', '#3df57d');
+          this._spawnPopup(p.x, p.y - 14, `+${healGain}HP`, '#3df57d');
           this.audio.pickup();
         } else if (item.type === 'skull') {
           s.skulls += 1;
@@ -3526,6 +4082,7 @@ export class GameEngine {
         } else {
           p.arsenal.bolter.mag = p.arsenal.bolter.maxMag;
           p.arsenal.absolvor.mag = p.arsenal.absolvor.maxMag;
+          p.arsenal.stormBolter.mag = p.arsenal.stormBolter.maxMag;
           p.arsenal.shotgun.reserve = Math.min(48, p.arsenal.shotgun.reserve + 12);
           p.arsenal.sniper.reserve = Math.min(36, p.arsenal.sniper.reserve + 8);
           p.arsenal.flamer.reserve = Math.min(400, p.arsenal.flamer.reserve + 100);
@@ -3561,6 +4118,11 @@ export class GameEngine {
     for (let i = s.slashes.length - 1; i >= 0; i--) {
       s.slashes[i].life -= dt;
       if (s.slashes[i].life <= 0) s.slashes.splice(i, 1);
+    }
+
+    for (let i = (s.lasBeams || []).length - 1; i >= 0; i--) {
+      s.lasBeams[i].life -= dt;
+      if (s.lasBeams[i].life <= 0) s.lasBeams.splice(i, 1);
     }
 
     for (let i = s.popups.length - 1; i >= 0; i--) {
@@ -3611,8 +4173,10 @@ export class GameEngine {
   }
 
   _constrainEntity(entity) {
-    entity.x = clamp(entity.x, WALL_PAD + entity.radius, WORLD_W - WALL_PAD - entity.radius);
-    entity.y = clamp(entity.y, WALL_PAD + entity.radius, WORLD_H - WALL_PAD - entity.radius);
+    const worldW = this.state?.worldW || WORLD_W;
+    const worldH = this.state?.worldH || WORLD_H;
+    entity.x = clamp(entity.x, WALL_PAD + entity.radius, worldW - WALL_PAD - entity.radius);
+    entity.y = clamp(entity.y, WALL_PAD + entity.radius, worldH - WALL_PAD - entity.radius);
     for (const obs of this.obstacles) {
       resolveCircleRect(entity, obs);
     }

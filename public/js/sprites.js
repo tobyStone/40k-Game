@@ -1258,6 +1258,154 @@ const CROZIUS_ICON = [
 ];
 
 // =========================================================================
+// 16-BIT ULTRAMARINES RAZORBACK APC VEHICLE (32x22 Horizontal, 22x32 Vertical)
+// Armored Rhino-pattern chassis, rolling treads, dozer ram prow & weapon icons!
+// =========================================================================
+const RAZORBACK_HULL_H_0 = [
+  '..KKKKKKKKKKKKKKKKKKKKKKKKKK....',
+  '.K1421421421421421421421421KK...',
+  '.K23223223223223223223223223KK..',
+  '.KKKKKKKKKKKKKKKKKKKKKKKKKKKKK..',
+  'K12KbbBBBBBBBBBBBBBBBBBBuuLLKK..',
+  'K23KbBBBBuuuuuuuuuuuuuBBBLLuK5K.',
+  'K12KbBBuLLuuuuuuuuuuuLLuBBuuK45K',
+  'K23KbBuLuu34444443uuBBBuIIuBK4WK',
+  'K12KbBuuB321111123BuBBIiIuuBK5WK',
+  'K23KbBuuB312333213BuBBIIYuuBK45K',
+  'K12KbBuuB312343213BuBBiIYuuBK5WK',
+  'K12KbBuuB312343213BuBBiIYuuBK5WK',
+  'K23KbBuuB312333213BuBBIIYuuBK45K',
+  'K12KbBuuB321111123BuBBIiIuuBK5WK',
+  'K23KbBuLuu34444443uuBBBuIIuBK4WK',
+  'K12KbBBuLLuuuuuuuuuuuLLuBBuuK45K',
+  'K23KbBBBBuuuuuuuuuuuuuBBBLLuK5K.',
+  'K12KbbBBBBBBBBBBBBBBBBBBuuLLKK..',
+  '.KKKKKKKKKKKKKKKKKKKKKKKKKKKKK..',
+  '.K23223223223223223223223223KK..',
+  '.K1421421421421421421421421KK...',
+  '..KKKKKKKKKKKKKKKKKKKKKKKKKK....',
+];
+
+const RAZORBACK_HULL_H_1 = [
+  '..KKKKKKKKKKKKKKKKKKKKKKKKKK....',
+  '.K4214214214214214214214214KK...',
+  '.K32232232232232232232232232KK..',
+  '.KKKKKKKKKKKKKKKKKKKKKKKKKKKKK..',
+  'K12KbbBBBBBBBBBBBBBBBBBBuuLLKK..',
+  'K23KbBBBBuuuuuuuuuuuuuBBBLLuK5K.',
+  'K12KbBBuLLuuuuuuuuuuuLLuBBuuK45K',
+  'K23KbBuLuu34444443uuBBBuIIuBK4WK',
+  'K12KbBuuB321111123BuBBIiIuuBK5WK',
+  'K23KbBuuB312333213BuBBIIYuuBK45K',
+  'K12KbBuuB312343213BuBBiIYuuBK5WK',
+  'K12KbBuuB312343213BuBBiIYuuBK5WK',
+  'K23KbBuuB312333213BuBBIIYuuBK45K',
+  'K12KbBuuB321111123BuBBIiIuuBK5WK',
+  'K23KbBuLuu34444443uuBBBuIIuBK4WK',
+  'K12KbBBuLLuuuuuuuuuuuLLuBBuuK45K',
+  'K23KbBBBBuuuuuuuuuuuuuBBBLLuK5K.',
+  'K12KbbBBBBBBBBBBBBBBBBBBuuLLKK..',
+  '.KKKKKKKKKKKKKKKKKKKKKKKKKKKKK..',
+  '.K32232232232232232232232232KK..',
+  '.K4214214214214214214214214KK...',
+  '..KKKKKKKKKKKKKKKKKKKKKKKKKK....',
+];
+
+const RAZORBACK_HULL_V_0 = [
+  '....KKKKKKKKKKKKKK....',
+  '.KKKK122122122122KKKK.',
+  'K12KbbBBBBBBBBBBbbK21K',
+  'K43KbBBBBuuuuBBBBbK34K',
+  'K22KbBBuLLuuLLuBBbK22K',
+  'K12KbBuLuuuuuuLuBbK21K',
+  'K43KbBuu344443uuBbK34K',
+  'K22KbBu32111123uBbK22K',
+  'K12KbBu31233213uBbK21K',
+  'K43KbBu31244213uBbK34K',
+  'K22KbBu31244213uBbK22K',
+  'K12KbBu31233213uBbK21K',
+  'K43KbBu32111123uBbK34K',
+  'K22KbBuu344443uuBbK22K',
+  'K12KbBuuuuuuuuuuBbK21K',
+  'K43KbBBBBuuuuBBBBbK34K',
+  'K22KbBBuuBBBBuuBBbK22K',
+  'K12KbBuuBIIiIBuuBbK21K',
+  'K43KbBuBIiYYiIBuBbK34K',
+  'K22KbBuuBIIIIBuuBbK22K',
+  'K12KbBBuuBBBBuuBBbK21K',
+  'K43KbBBuLLuuLLuBBbK34K',
+  'K22KbBBBBuuuuBBBBbK22K',
+  'K12KbbBBuuLLuuBBbbK21K',
+  'K43KLLuuuuuuuuuuLLK34K',
+  'K22KLLuuBBBBBBuuLLK22K',
+  '.KKKKKKKKKKKKKKKKKKKK.',
+  '..K5445454444545445K..',
+  '...K4WW44WWWW44WW4K...',
+  '....KWWKKWWWWKKWWK....',
+  '.....KK..KKKK..KK.....',
+  '......................',
+];
+
+const RAZORBACK_HULL_V_1 = [
+  '....KKKKKKKKKKKKKK....',
+  '.KKKK122122122122KKKK.',
+  'K43KbbBBBBBBBBBBbbK34K',
+  'K22KbBBBBuuuuBBBBbK22K',
+  'K12KbBBuLLuuLLuBBbK21K',
+  'K43KbBuLuuuuuuLuBbK34K',
+  'K22KbBuu344443uuBbK22K',
+  'K12KbBu32111123uBbK21K',
+  'K43KbBu31233213uBbK34K',
+  'K22KbBu31244213uBbK22K',
+  'K12KbBu31244213uBbK21K',
+  'K43KbBu31233213uBbK34K',
+  'K22KbBu32111123uBbK22K',
+  'K12KbBuu344443uuBbK21K',
+  'K43KbBuuuuuuuuuuBbK34K',
+  'K22KbBBBBuuuuBBBBbK22K',
+  'K12KbBBuuBBBBuuBBbK21K',
+  'K43KbBuuBIIiIBuuBbK34K',
+  'K22KbBuBIiYYiIBuBbK22K',
+  'K12KbBuuBIIIIBuuBbK21K',
+  'K43KbBBuuBBBBuuBBbK34K',
+  'K22KbBBuLLuuLLuBBbK22K',
+  'K12KbBBBBuuuuBBBBbK21K',
+  'K43KbbBBuuLLuuBBbbK34K',
+  'K22KLLuuuuuuuuuuLLK22K',
+  'K12KLLuuBBBBBBuuLLK21K',
+  '.KKKKKKKKKKKKKKKKKKKK.',
+  '..K5445454444545445K..',
+  '...K4WW44WWWW44WW4K...',
+  '....KWWKKWWWWKKWWK....',
+  '.....KK..KKKK..KK.....',
+  '......................',
+];
+
+// 12x8 Twin-Linked Storm Bolter Weapon Dock Icon
+const STORM_BOLTER_ICON = [
+  '.KKKKKKKKKKK',
+  'K345II4455WK',
+  'K234333344WK',
+  'K122234422KK',
+  'K345II4455WK',
+  'K234333344WK',
+  'K122234422KK',
+  '.KKKKKKKKKK.',
+];
+
+// 16x8 Twin-Linked Razorback Lascannon Weapon Dock Icon
+const LASCANNON_ICON = [
+  '..KKKKKKKKKKKKKK',
+  '.K234Rt444455WWK',
+  'K1233o93333445WK',
+  'K1222II222233KK.',
+  'K1233o93333445WK',
+  '.K234Rt444455WWK',
+  '..KKKKKKKKKKKKKK',
+  '................',
+];
+
+// =========================================================================
 // 16-BIT TYRANIDS (Hormagaunt 18x18, Termagant 18x18, Genestealer 20x20, Warrior 26x26)
 // =========================================================================
 const GAUNT_0 = [
@@ -2880,6 +3028,8 @@ export const RAW_SPRITES = {
   ABSOLVOR_E, ABSOLVOR_NE, ABSOLVOR_SE, ABSOLVOR_N, ABSOLVOR_S,
   RELIC_BLADE_E, RELIC_BLADE_NE, RELIC_BLADE_SE, RELIC_BLADE_N, RELIC_BLADE_S, RELIC_BLADE_ICON,
   CROZIUS_E, CROZIUS_NE, CROZIUS_SE, CROZIUS_N, CROZIUS_S, CROZIUS_ICON,
+  RAZORBACK_HULL_H_0, RAZORBACK_HULL_H_1, RAZORBACK_HULL_V_0, RAZORBACK_HULL_V_1,
+  STORM_BOLTER_ICON, LASCANNON_ICON,
   GAUNT_0, GAUNT_1,
   TERMAGANT_0, TERMAGANT_1,
   STEALER_0, STEALER_1,
@@ -2929,6 +3079,10 @@ export function createSpriteSheet() {
       side: bakeAnim([CHAPLAIN_SIDE_0, CHAPLAIN_SIDE_1]),
       down: bakeAnim([CHAPLAIN_DOWN_0, CHAPLAIN_DOWN_1]),
       up: bakeAnim([CHAPLAIN_UP_0, CHAPLAIN_UP_1]),
+    },
+    razorback: {
+      h: bakeAnim([RAZORBACK_HULL_H_0, RAZORBACK_HULL_H_1]),
+      v: bakeAnim([RAZORBACK_HULL_V_0, RAZORBACK_HULL_V_1]),
     },
     judiciarIcon: bakeSprite(JUDICIAR_ICON),
     weapons: {
@@ -2997,6 +3151,12 @@ export function createSpriteSheet() {
         n: bakeSprite(CROZIUS_N),
         s: bakeSprite(CROZIUS_S),
         icon: bakeSprite(CROZIUS_ICON),
+      },
+      stormBolter: {
+        icon: bakeSprite(STORM_BOLTER_ICON),
+      },
+      lascannon: {
+        icon: bakeSprite(LASCANNON_ICON),
       },
     },
     hormagaunt: bakeAnim([GAUNT_0, GAUNT_1]),
