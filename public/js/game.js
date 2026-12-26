@@ -158,7 +158,7 @@ export const MISSION_DEFS = [
     code: 'VEHICLE 01',
     name: 'RAZORBACK: TYRANID SWARM',
     subtitle: 'ARMORED ASSAULT // WIDE SECTOR 09',
-    desc: '7 waves of massive Genestealer, Barbgaunt & Warrior swarms. Pilot a 500 HP Razorback (Storm Bolter, 10s Lascannon, Ram Dash).',
+    desc: '7 waves of massive Genestealer, Barbgaunt & Warrior swarms. Pilot a 1000 HP Razorback (Storm Bolter, 10s Lascannon, Flamestorm Cannon, Ram Dash).',
     waves: 7,
     preview: 'razorback',
     accent: 'tyranid',
@@ -174,7 +174,7 @@ export const MISSION_DEFS = [
     code: 'VEHICLE 02',
     name: 'RAZORBACK: NECRON PHALANX',
     subtitle: 'ARMORED ASSAULT // WIDE TOMB SECTOR 04',
-    desc: '7 waves of huge Flayed One, Immortal & Overlord phalanxes. Pilot a 500 HP Razorback across a wide battlefield.',
+    desc: '7 waves of huge Flayed One, Immortal & Overlord phalanxes. Pilot a 1000 HP Razorback across a wide battlefield.',
     waves: 7,
     preview: 'razorback',
     accent: 'necron',
@@ -190,7 +190,7 @@ export const MISSION_DEFS = [
     code: 'VEHICLE 03',
     name: 'RAZORBACK: CHAOS BREACH',
     subtitle: 'ARMORED ASSAULT // WIDE WARP RIFT 08',
-    desc: '7 waves of massive Chaos Marine, Berzerker & Bloodthirster hosts. Pilot a 500 HP Razorback (-10% DMG, classes disabled).',
+    desc: '7 waves of massive Chaos Marine, Berzerker & Bloodthirster hosts. Pilot a 1000 HP Razorback (-10% DMG, classes disabled).',
     waves: 7,
     preview: 'razorback',
     accent: 'chaos',
@@ -493,11 +493,29 @@ export const WEAPON_DEFS = {
     casingColor: null,
     bulletKind: 'lascannon',
   },
+  flamestorm: {
+    id: 'flamestorm',
+    label: 'FLAMESTORM',
+    magSize: 150,
+    startReserve: Infinity,
+    isTorrent: true,
+    isFlamestorm: true,
+    ignoreObstacles: true, // Hits with NO cover protection!
+    range: 135,            // Wide long-range Razorback Flamestorm inferno
+    spreadPerPx: 1.15,     // Ultra-wide >98° roaring wall of Promethium fire
+    damagePerFrame: 10,    // Exact 10 damage per frame in the fire!
+    fuelPerSec: 32,
+    reloadDuration: 1.1,
+    knockback: 24,
+    shake: 0.9,
+    casingColor: null,
+    bulletKind: 'flame',
+  },
 };
 
 export const WEAPON_ORDER = [
   'bolter', 'absolvor', 'shotgun', 'sniper', 'flamer', 'knife', 'dualKnife', 'relicBlade', 'crozius',
-  'stormBolter', 'lascannon',
+  'stormBolter', 'lascannon', 'flamestorm',
 ];
 
 function clamp(val, min, max) {
@@ -901,7 +919,7 @@ export class GameEngine {
       };
     }
 
-    // Razorback Vehicle Mode: exact 500 HP, 10% less damage taken, classes & armour/upgrades do NOTHING!
+    // Razorback Vehicle Mode: exact 1000 HP, 10% less damage taken, classes & armour/upgrades do NOTHING!
     if (isVehicleMission) {
       return {
         x: VEHICLE_W / 2,
@@ -912,8 +930,8 @@ export class GameEngine {
         meleeDamageMult: 1,
         flatDamageBonus: 0,
         rank: 'vehicle',
-        hp: 500,
-        maxHp: 500,
+        hp: 1000,
+        maxHp: 1000,
         armour: 'razorback',
         isVehicle: true,
         damageTakenScale: 0.90,
@@ -1631,13 +1649,13 @@ export class GameEngine {
 
   getAvailableWeapons() {
     if (this.state?.isVehicleMission) {
-      return ['stormBolter', 'lascannon'];
+      return ['stormBolter', 'lascannon', 'flamestorm'];
     }
     const isJudiciar = this.profile.rank === 'judiciar';
     const isChaplain = this.profile.rank === 'chaplain';
     const usesAbsolvor = isJudiciar || isChaplain;
     return WEAPON_ORDER.filter((id) => {
-      if (id === 'stormBolter' || id === 'lascannon') return false;
+      if (id === 'stormBolter' || id === 'lascannon' || id === 'flamestorm') return false;
       if (id === 'bolter') return !usesAbsolvor;
       if (id === 'absolvor') return usesAbsolvor;
       if (id === 'relicBlade') return isJudiciar;
@@ -2439,14 +2457,16 @@ export class GameEngine {
       }
     }
 
-    // Fire active weapon (Razorback Lascannon / Storm Bolter, Hand Flamer, Melee, or Infantry Firearms!)
+    // Fire active weapon (Razorback Lascannon / Flamestorm / Storm Bolter, Hand Flamer, Melee, or Infantry Firearms!)
     s.flamerTorrent.active = false;
     if (p.weapon === 'lascannon') {
       if (s.mouse.down && (p.lascannonCooldown || 0) <= 0) {
         this.fireLascannon();
       }
+    } else if (p.weapon === 'flamestorm') {
+      this._updateFlamerTorrent(dt, 'flamestorm');
     } else if (p.weapon === 'flamer') {
-      this._updateFlamerTorrent(dt);
+      this._updateFlamerTorrent(dt, 'flamer');
     } else if (p.weapon === 'knife') {
       if (s.mouse.down && p.fireCooldown <= 0) {
         this._performKnifeSlash(WEAPON_DEFS.knife, false);
@@ -2605,24 +2625,25 @@ export class GameEngine {
     return false;
   }
 
-  _updateFlamerTorrent(dt) {
+  _updateFlamerTorrent(dt, weaponId = 'flamer') {
     const s = this.state;
     const p = s.player;
-    const def = WEAPON_DEFS.flamer;
-    const slot = p.arsenal.flamer;
+    const def = WEAPON_DEFS[weaponId] || WEAPON_DEFS.flamer;
+    const slot = p.arsenal[weaponId] || p.arsenal.flamer;
 
     if (!s.mouse.down || p.reloadTimer > 0) return;
 
     if (slot.mag <= 0) {
       if (slot.reserve > 0) this.triggerReload();
-      else this.selectWeapon((p.rank === 'judiciar' || p.rank === 'chaplain') ? 'absolvor' : 'bolter');
+      else this.selectWeapon(p.isVehicle ? 'stormBolter' : (p.rank === 'judiciar' || p.rank === 'chaplain') ? 'absolvor' : 'bolter');
       return;
     }
 
     const cos = Math.cos(p.aimAngle);
     const sin = Math.sin(p.aimAngle);
-    const tx = p.x + cos * 11;
-    const ty = p.y + sin * 11;
+    const nozzleDist = def.isFlamestorm ? 15 : 11;
+    const tx = p.x + cos * nozzleDist;
+    const ty = p.y + sin * nozzleDist;
 
     s.flamerTorrent = {
       active: true,
@@ -2630,6 +2651,9 @@ export class GameEngine {
       y: ty,
       angle: p.aimAngle,
       range: def.range,
+      spreadPerPx: def.spreadPerPx,
+      isFlamestorm: Boolean(def.isFlamestorm),
+      ignoreObstacles: Boolean(def.ignoreObstacles),
     };
 
     // Smooth fuel burn while holding fire
@@ -2643,20 +2667,25 @@ export class GameEngine {
     p.muzzleTimer = 0.07;
     p.flamerFrameCount = (p.flamerFrameCount + 1) | 0;
     s.shake = Math.max(s.shake, def.shake);
-    this.audio.flamer();
+    if (def.isFlamestorm) {
+      this.audio.flamestorm();
+    } else {
+      this.audio.flamer();
+    }
 
-    // Occasional rising fiery embers within the 1-for-1 torrent cone
-    if ((p.flamerFrameCount & 1) === 0) {
+    // Rising fiery embers within the torrent cone (denser for wide Razorback Flamestorm!)
+    const emberCount = def.isFlamestorm ? 3 : ((p.flamerFrameCount & 1) === 0 ? 1 : 0);
+    for (let ec = 0; ec < emberCount; ec++) {
       const fwd = 6 + Math.random() * (def.range - 6);
       const lat = (Math.random() * 2 - 1) * fwd * def.spreadPerPx;
       const px = tx + cos * fwd - sin * lat;
       const py = ty + sin * fwd + cos * lat;
-      if (!this._lineBlockedByObstacles(tx, ty, px, py)) {
-        this._spawnParticles(px, py, Math.random() > 0.45 ? '#ffd447' : '#ff511c', 1, 24);
+      if (def.ignoreObstacles || !this._lineBlockedByObstacles(tx, ty, px, py)) {
+        this._spawnParticles(px, py, Math.random() > 0.4 ? '#ffd447' : '#ff511c', 1, def.isFlamestorm ? 42 : 24);
       }
     }
 
-    // Apply exact 1 damage per frame to every enemy inside the 50px 1-for-1 torrent cone!
+    // Apply exact damagePerFrame (1 for Hand Flamer; 10 with NO cover protection for Flamestorm Cannon!)
     for (let j = s.enemies.length - 1; j >= 0; j--) {
       const e = s.enemies[j];
       const dx = e.x - tx;
@@ -2668,14 +2697,14 @@ export class GameEngine {
         forward >= -2 &&
         forward <= def.range + e.radius &&
         lateral <= Math.max(0, forward) * def.spreadPerPx + 1 + e.radius &&
-        !this._lineBlockedByObstacles(tx, ty, e.x, e.y)
+        (def.ignoreObstacles || !this._lineBlockedByObstacles(tx, ty, e.x, e.y))
       ) {
         e.hp -= def.damagePerFrame;
-        if ((p.flamerFrameCount % 4) === 0) {
-          e.hitFlash = 0.04;
-          this._spawnParticles(e.x, e.y, '#ff8a24', 1, 32);
+        if ((p.flamerFrameCount % (def.isFlamestorm ? 2 : 4)) === 0) {
+          e.hitFlash = 0.05;
+          this._spawnParticles(e.x, e.y, def.isFlamestorm ? '#ffd447' : '#ff8a24', def.isFlamestorm ? 2 : 1, 38);
         }
-        const kbScale = e.kind === 'warrior' ? 0.25 : 1;
+        const kbScale = (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.25 : 1;
         e.vx += cos * def.knockback * kbScale * dt * 8;
         e.vy += sin * def.knockback * kbScale * dt * 8;
 
@@ -2696,7 +2725,7 @@ export class GameEngine {
         forward >= -2 &&
         forward <= def.range + barrel.radius &&
         lateral <= Math.max(0, forward) * def.spreadPerPx + 1 + barrel.radius &&
-        !this._lineBlockedByObstacles(tx, ty, barrel.x, barrel.y)
+        (def.ignoreObstacles || !this._lineBlockedByObstacles(tx, ty, barrel.x, barrel.y))
       ) {
         barrel.hp -= def.damagePerFrame;
         if ((p.flamerFrameCount % 3) === 0) barrel.hitFlash = 0.05;
@@ -2835,7 +2864,7 @@ export class GameEngine {
         }
       } else if (s.waveClearTimer <= 0) {
         s.waveClearTimer = 2.0;
-        const healAmt = s.isVehicleMission ? 75 : 40;
+        const healAmt = s.isVehicleMission ? 150 : 40;
         const healed = Math.min(healAmt, s.player.maxHp - s.player.hp);
         s.player.hp += healed;
         if (healed > 0) {
@@ -3937,7 +3966,7 @@ export class GameEngine {
     }
 
     // Healing Med-Stim & Ammo Crate drops (Tacticus Armour adds +5% heal chance; tough Chaos elites drop more!)
-    const lowHp = s.player.hp < (s.isVehicleMission ? 260 : 130);
+    const lowHp = s.player.hp < (s.isVehicleMission ? 500 : 130);
     const bonusHeal = (!s.isVehicleMission && isTacticus) ? 0.05 : 0;
     let pickupType = null;
     if (isBoss) {
@@ -4050,7 +4079,7 @@ export class GameEngine {
       const collectRadius = isTrophy ? p.radius + 6 : p.radius + 7;
       if (dist < collectRadius) {
         if (item.type === 'medkit') {
-          const healGain = p.isVehicle ? 80 : 50;
+          const healGain = p.isVehicle ? 120 : 50;
           p.hp = Math.min(p.maxHp, p.hp + healGain);
           this._spawnParticles(p.x, p.y, '#3df57d', 8, 55);
           this._spawnPopup(p.x, p.y - 14, `+${healGain}HP`, '#3df57d');
@@ -4083,6 +4112,7 @@ export class GameEngine {
           p.arsenal.bolter.mag = p.arsenal.bolter.maxMag;
           p.arsenal.absolvor.mag = p.arsenal.absolvor.maxMag;
           p.arsenal.stormBolter.mag = p.arsenal.stormBolter.maxMag;
+          p.arsenal.flamestorm.mag = p.arsenal.flamestorm.maxMag;
           p.arsenal.shotgun.reserve = Math.min(48, p.arsenal.shotgun.reserve + 12);
           p.arsenal.sniper.reserve = Math.min(36, p.arsenal.sniper.reserve + 8);
           p.arsenal.flamer.reserve = Math.min(400, p.arsenal.flamer.reserve + 100);

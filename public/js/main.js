@@ -75,6 +75,8 @@ const hud = {
   slotShotgunLabel: document.getElementById('slot-shotgun-label'),
   slotShotgunAmmo: document.getElementById('slot-shotgun-ammo'),
   slotSniperBtn: document.getElementById('slot-sniper-btn'),
+  slotSniperIcon: document.getElementById('slot-sniper-icon'),
+  slotSniperLabel: document.getElementById('slot-sniper-label'),
   slotSniperAmmo: document.getElementById('slot-sniper-ammo'),
   slotFlamerAmmo: document.getElementById('slot-flamer-ammo'),
   slotFlamerBtn: document.getElementById('slot-flamer-btn'),
@@ -164,6 +166,7 @@ function renderHtmlSpritePreviews() {
     crozius: renderer.sprites.weapons.crozius.icon,
     stormBolter: renderer.sprites.weapons.stormBolter.icon,
     lascannon: renderer.sprites.weapons.lascannon.icon,
+    flamestorm: renderer.sprites.weapons.flamestorm.icon,
     grenade: renderer.sprites.grenade,
     skull: renderer.sprites.skull,
     gaussCore: renderer.sprites.gaussCore,
@@ -288,7 +291,15 @@ function updateHud(state) {
     }
     const lasCd = p.lascannonCooldown || 0;
     hud.slotShotgunAmmo.textContent = lasCd > 0 ? `${Math.ceil(lasCd)}S` : 'RDY [RMB]';
-    hud.slotSniperBtn.hidden = true;
+
+    hud.slotSniperBtn.hidden = false;
+    if (hud.slotSniperBtn.dataset.weapon !== 'flamestorm') {
+      hud.slotSniperBtn.dataset.weapon = 'flamestorm';
+      hud.slotSniperLabel.textContent = 'FLAMESTORM';
+      hud.slotSniperIcon.dataset.preview = 'flamestorm';
+      renderHtmlSpritePreviews();
+    }
+    hud.slotSniperAmmo.textContent = fmtAmmo(p.arsenal.flamestorm);
     hud.slotFlamerBtn.hidden = true;
     hud.slotKnifeBtn.hidden = true;
     buttons.grenade.hidden = true;
@@ -319,6 +330,12 @@ function updateHud(state) {
     }
     hud.slotShotgunAmmo.textContent = fmtAmmo(p.arsenal.shotgun);
     hud.slotSniperBtn.hidden = false;
+    if (hud.slotSniperBtn.dataset.weapon !== 'sniper') {
+      hud.slotSniperBtn.dataset.weapon = 'sniper';
+      hud.slotSniperLabel.textContent = 'SNIPER';
+      hud.slotSniperIcon.dataset.preview = 'sniper';
+      renderHtmlSpritePreviews();
+    }
     hud.slotSniperAmmo.textContent = fmtAmmo(p.arsenal.sniper);
     hud.slotFlamerAmmo.textContent = fmtAmmo(p.arsenal.flamer);
     hud.slotFlamerBtn.hidden = !state.equippedWeapons.flamer;
@@ -1399,7 +1416,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'Digit2') {
     engine.selectWeapon(engine.state.isVehicleMission ? 'lascannon' : 'shotgun');
   } else if (e.code === 'Digit3') {
-    if (!engine.state.isVehicleMission) engine.selectWeapon('sniper');
+    engine.selectWeapon(engine.state.isVehicleMission ? 'flamestorm' : 'sniper');
   } else if (e.code === 'Digit4') {
     if (!engine.state.isVehicleMission) engine.selectWeapon('flamer');
   } else if (e.code === 'Digit5') {

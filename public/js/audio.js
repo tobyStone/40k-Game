@@ -259,6 +259,16 @@ export class RetroAudio {
     this._noise(0.32, 0.12, 1650, 'bandpass');
   }
 
+  flamestorm() {
+    // Deep heavy Razorback Flamestorm Cannon inferno jet roar!
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this._lastFlamestormAt && now - this._lastFlamestormAt < 0.075) return;
+    this._lastFlamestormAt = now;
+    this._noise(0.14, 0.095, 480 + Math.random() * 220, 'bandpass');
+    this._toneDrop('sawtooth', 95 + Math.random() * 20, 46, 0.12, 0.045);
+  }
+
   hullRam() {
     // Heavy armored Razorback dozer-blade ram crunch!
     if (!this._allowSfx('hullRam', 0.05)) return;

@@ -1405,6 +1405,18 @@ const LASCANNON_ICON = [
   '................',
 ];
 
+// 16x8 Heavy Razorback Flamestorm Cannon Weapon Dock Icon
+const FLAMESTORM_ICON = [
+  '..KKKKKKKKKKK...',
+  '.K1234444455KK..',
+  'KRt223333344o9K.',
+  'KRr1267776339WK.',
+  'KRr1267776339WK.',
+  'KRt223333344o9K.',
+  '.K1234444455KK..',
+  '..KKKKKKKKKKK...',
+];
+
 // =========================================================================
 // 16-BIT TYRANIDS (Hormagaunt 18x18, Termagant 18x18, Genestealer 20x20, Warrior 26x26)
 // =========================================================================
@@ -3029,7 +3041,7 @@ export const RAW_SPRITES = {
   RELIC_BLADE_E, RELIC_BLADE_NE, RELIC_BLADE_SE, RELIC_BLADE_N, RELIC_BLADE_S, RELIC_BLADE_ICON,
   CROZIUS_E, CROZIUS_NE, CROZIUS_SE, CROZIUS_N, CROZIUS_S, CROZIUS_ICON,
   RAZORBACK_HULL_H_0, RAZORBACK_HULL_H_1, RAZORBACK_HULL_V_0, RAZORBACK_HULL_V_1,
-  STORM_BOLTER_ICON, LASCANNON_ICON,
+  STORM_BOLTER_ICON, LASCANNON_ICON, FLAMESTORM_ICON,
   GAUNT_0, GAUNT_1,
   TERMAGANT_0, TERMAGANT_1,
   STEALER_0, STEALER_1,
@@ -3157,6 +3169,9 @@ export function createSpriteSheet() {
       },
       lascannon: {
         icon: bakeSprite(LASCANNON_ICON),
+      },
+      flamestorm: {
+        icon: bakeSprite(FLAMESTORM_ICON),
       },
     },
     hormagaunt: bakeAnim([GAUNT_0, GAUNT_1]),
