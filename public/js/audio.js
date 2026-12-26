@@ -383,6 +383,34 @@ export class RetroAudio {
     this._noise(0.14, 0.075, 420, 'lowpass');
   }
 
+  carnifexCleave() {
+    // Massive Scything Talon close-range wide cleave crunch!
+    if (!this._allowSfx('carnifexCleave', 0.08)) return;
+    this._toneDrop('sawtooth', 380, 62, 0.22, 0.11);
+    this._noise(0.16, 0.1, 1450, 'bandpass');
+  }
+
+  venomCannon() {
+    // Blistering Heavy Venom Cannon straight-line bio-beam hiss & blast!
+    this._toneDrop('sawtooth', 1120, 88, 0.40, 0.12);
+    this._toneDrop('triangle', 680, 120, 0.36, 0.09);
+    this._noise(0.28, 0.11, 2100, 'bandpass');
+  }
+
+  devourerBurst() {
+    // Rapid chattering Bio-Devourer 10-bullet wave spray!
+    if (!this._allowSfx('devourerBurst', 0.06)) return;
+    this._toneDrop('square', 620, 180, 0.09, 0.065);
+    this._noise(0.07, 0.07, 1850, 'bandpass');
+  }
+
+  sporeBombLaunch() {
+    // Wet organic bio-mortar launch for Tracking Spore Bombs!
+    if (!this._allowSfx('sporeBombLaunch', 0.08)) return;
+    this._toneDrop('triangle', 170, 340, 0.15, 0.08);
+    this._noise(0.1, 0.06, 650, 'lowpass');
+  }
+
   gaussFire() {
     // Crisp high-tech Necron Gauss Flayer energy beam zap!
     this._toneDrop('sawtooth', 1320, 310, 0.1, 0.055);

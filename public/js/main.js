@@ -42,6 +42,12 @@ const hud = {
   bestValue: document.getElementById('best-value'),
   waveBanner: document.getElementById('wave-banner'),
   waveBannerTitle: document.getElementById('wave-banner-title'),
+  bossHud: document.getElementById('boss-hud'),
+  bossIcon: document.getElementById('boss-icon'),
+  bossName: document.getElementById('boss-name'),
+  bossHpText: document.getElementById('boss-hp-text'),
+  bossHpFill: document.getElementById('boss-hp-fill'),
+  bossMeter: document.getElementById('boss-meter'),
   finalWave: document.getElementById('final-wave'),
   finalKills: document.getElementById('final-kills'),
   finalCredits: document.getElementById('final-credits'),
@@ -144,6 +150,7 @@ function renderHtmlSpritePreviews() {
     termagant: renderer.sprites.termagant.frames[0],
     genestealer: renderer.sprites.genestealer.frames[0],
     warrior: renderer.sprites.warrior.frames[0],
+    carnifex: renderer.sprites.carnifex.frames[0],
     barbgaunt: renderer.sprites.barbgaunt.frames[0],
     scarab: renderer.sprites.scarab.frames[0],
     necron_warrior: renderer.sprites.necron_warrior.frames[0],
@@ -205,8 +212,10 @@ function updateHud(state) {
   const activeSlot = p.arsenal[p.weapon];
   const hpPct = (p.hp / p.maxHp) * 100;
 
+  const venomTicks = p.venomTicksRemaining || 0;
+  hud.armourLabel.classList.toggle('is-venom', venomTicks > 0);
   if (isVehicle) {
-    hud.armourLabel.textContent = 'RAZORBACK -10%';
+    hud.armourLabel.textContent = venomTicks > 0 ? `VENOM BURN ${venomTicks}S` : 'RAZORBACK -10%';
     hud.dashLabel.textContent = 'HULL RAM';
   } else {
     const rankPrefix = p.rank === 'captain'
@@ -440,16 +449,54 @@ function updateHud(state) {
   hud.hornsValue.textContent = String(state.demonHorns || 0);
   hud.scoreValue.textContent = padNumber(state.score, 5);
   hud.bestValue.textContent = padNumber(state.bestScore, 5);
+
+  // Wave 8 Boss Health Bar HUD
+  const activeBoss = state.mode === 'playing'
+    ? (state.enemies || []).find((e) => e.isWaveBoss)
+    : null;
+  if (hud.bossHud) {
+    if (activeBoss) {
+      const bossPct = Math.max(0, Math.min(100, (activeBoss.hp / activeBoss.maxHp) * 100));
+      const bossPreview = activeBoss.bossPreview || activeBoss.kind;
+      hud.bossHud.hidden = false;
+      hud.bossHud.classList.toggle('is-necron', activeBoss.kind === 'overlord');
+      hud.bossName.textContent = activeBoss.bossTitle || 'WAVE 08 BOSS';
+      hud.bossHpText.textContent = `${Math.max(0, Math.ceil(activeBoss.hp))} / ${activeBoss.maxHp}`;
+      hud.bossHpFill.style.setProperty('--pct', `${bossPct.toFixed(1)}%`);
+      if (hud.bossMeter) {
+        hud.bossMeter.setAttribute('aria-valuemax', String(activeBoss.maxHp));
+        hud.bossMeter.setAttribute('aria-valuenow', String(Math.max(0, Math.ceil(activeBoss.hp))));
+      }
+      if (hud.bossIcon && hud.bossIcon.dataset.preview !== bossPreview) {
+        hud.bossIcon.dataset.preview = bossPreview;
+        renderHtmlSpritePreviews();
+      }
+    } else {
+      hud.bossHud.hidden = true;
+    }
+  }
 }
 
 function showWaveBanner(waveNum, missionId = engine.state.missionId) {
   let subtitle;
   if (missionId === 'tyranid_vehicle') {
-    subtitle = waveNum >= 7 ? 'FINAL RAZORBACK TYRANID SWARM!' : 'RAZORBACK ARMORED SPEARHEAD';
+    subtitle = waveNum >= 8
+      ? 'BOSS: HIVE FLEET CARNIFEX!'
+      : waveNum === 7
+        ? 'HEAVY RAZORBACK TYRANID SWARM!'
+        : 'RAZORBACK ARMORED SPEARHEAD';
   } else if (missionId === 'necron_vehicle') {
-    subtitle = waveNum >= 7 ? 'FINAL RAZORBACK NECRON PHALANX!' : 'RAZORBACK TOMB ASSAULT';
+    subtitle = waveNum >= 8
+      ? 'BOSS: NECRON PHAEREKH OVERLORD!'
+      : waveNum === 7
+        ? 'HEAVY RAZORBACK NECRON PHALANX!'
+        : 'RAZORBACK TOMB ASSAULT';
   } else if (missionId === 'chaos_vehicle') {
-    subtitle = waveNum >= 7 ? 'FINAL RAZORBACK WARP BREACH!' : 'RAZORBACK KHORNE CHARGE';
+    subtitle = waveNum >= 8
+      ? 'BOSS: EXALTED BLOODTHIRSTER!'
+      : waveNum === 7
+        ? 'HEAVY RAZORBACK WARP BREACH!'
+        : 'RAZORBACK KHORNE CHARGE';
   } else if (missionId === 'chaos_incursion') {
     subtitle = waveNum === 1
       ? 'BLOODLETTERS & CHAOS MARINES'
@@ -1213,7 +1260,7 @@ function renderMissionList(state) {
               ${cleared ? '<span class="mission-status">CLEARED</span>' : ''}
             </div>
             <strong>${m.name}</strong>
-            <small>${unlocked ? m.desc : `Beat ${baseDef?.name || 'base mission'} ${VEHICLE_UNLOCK_CLEARS} times to start & unlock this 7-wave Razorback assault.`}</small>
+            <small>${unlocked ? m.desc : `Beat ${baseDef?.name || 'base mission'} ${VEHICLE_UNLOCK_CLEARS} times to start & unlock this ${m.waves}-wave Razorback assault + Boss.`}</small>
           </div>
         </div>
         <button class="mission-deploy-btn" type="button" data-mission="${m.id}" ${unlocked ? '' : 'disabled'}>
@@ -1291,6 +1338,9 @@ function handleModeChange(mode) {
   if (mode !== 'ship') {
     overlays.armoury.hidden = true;
     overlays.employment.hidden = true;
+  }
+  if (mode !== 'playing' && hud.bossHud) {
+    hud.bossHud.hidden = true;
   }
   viewportFrame.classList.toggle('is-playing', mode === 'playing');
   buttons.pause.textContent = mode === 'paused' ? 'PLAY' : 'PAUSE';

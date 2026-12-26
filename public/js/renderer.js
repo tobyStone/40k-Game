@@ -511,9 +511,16 @@ export class PixelRenderer {
       ctx.drawImage(sprite, Math.round(vent.x - 12), Math.round(vent.y - 12));
     }
 
-    // 4. Stalker Sniper laser sight line (drawn cleanly on the deck floor under actors)
+    // 4. Stalker Sniper laser sight line & Carnifex Heavy Venom Cannon lock-on telegraph (drawn on deck under actors)
     if (state.mode === 'playing' && state.player.weapon === 'sniper' && state.player.reloadTimer <= 0) {
       this._drawLaserSight(ctx, state);
+    }
+    if (state.mode === 'playing') {
+      for (const e of state.enemies) {
+        if (e.kind === 'carnifex' && (e.venomTelegraphTimer || 0) > 0) {
+          this._drawVenomTelegraph(ctx, e, state);
+        }
+      }
     }
 
     // 5. Pickups (bobbing 16-bit Med-Stims, Ammo Crates, Tyranid Skulls, Gauss Cores & Demon Horns)
@@ -590,7 +597,7 @@ export class PixelRenderer {
       }
     }
 
-    // 8. Bouncing parabolic Frag Grenades
+    // 8. Bouncing parabolic Frag Grenades & Carnifex Tracking Spore Bombs (3s fuse)
     for (const g of state.grenades) {
       const gx = Math.round(g.x);
       const gy = Math.round(g.y);
@@ -602,6 +609,34 @@ export class PixelRenderer {
         ctx.fillStyle = '#ff334b';
         ctx.fillRect(gx, gy - 3 - gz, 2, 1);
       }
+    }
+    for (const bomb of state.enemyBombs || []) {
+      const bx = Math.round(bomb.x);
+      const by = Math.round(bomb.y);
+      const urgent = bomb.fuse < 0.9;
+      const bob = Math.round(Math.sin(state.time * (urgent ? 18 : 9) + bx) * 1.4);
+      this._drawPixelShadow(ctx, bx, by + 6, 10);
+      if (urgent && ((Math.floor(state.time * 18) & 1) === 0)) {
+        // Flashing 16-bit detonation warning brackets around armed Spore Bomb!
+        const r = 10;
+        ctx.fillStyle = '#ff475c';
+        ctx.fillRect(bx - r, by - r, 4, 1);
+        ctx.fillRect(bx - r, by - r, 1, 4);
+        ctx.fillRect(bx + r - 3, by - r, 4, 1);
+        ctx.fillRect(bx + r, by - r, 1, 4);
+        ctx.fillRect(bx - r, by + r, 4, 1);
+        ctx.fillRect(bx - r, by + r - 3, 1, 4);
+        ctx.fillRect(bx + r - 3, by + r, 4, 1);
+        ctx.fillRect(bx + r, by + r - 3, 1, 4);
+      }
+      const frame = this.sprites.sporeBomb[Math.floor(state.time * (urgent ? 16 : 8)) & 1];
+      ctx.drawImage(frame, bx - (frame.width >> 1), by - (frame.height >> 1) + bob);
+      // Tiny fuse progress bar under the bomb so players read the 3s detonation cleanly
+      const fPct = Math.max(0, Math.min(1, bomb.fuse / (bomb.maxFuse || 3)));
+      ctx.fillStyle = '#080910';
+      ctx.fillRect(bx - 5, by - 9, 10, 3);
+      ctx.fillStyle = urgent ? '#ff475c' : '#a8ff33';
+      ctx.fillRect(bx - 4, by - 8, Math.max(1, Math.round(8 * fPct)), 1);
     }
 
     // 9. Crisp 16-bit projectiles, Lascannon straight-line beams, Melee slashes & Hand Flamer torrent cone
@@ -847,8 +882,22 @@ export class PixelRenderer {
     for (const beam of state.lasBeams || []) {
       const pct = beam.life / beam.maxLife;
       ctx.globalAlpha = pct * 0.9;
-      this._stampGlow(ctx, this.glows.blast, beam.x1, beam.y1);
-      this._stampGlow(ctx, this.glows.red, beam.x2, beam.y2);
+      if (beam.kind === 'venom') {
+        this._stampGlow(ctx, this.glows.green, beam.x1, beam.y1);
+        this._stampGlow(ctx, this.glows.green, (beam.x1 + beam.x2) * 0.5, (beam.y1 + beam.y2) * 0.5);
+        this._stampGlow(ctx, this.glows.green, beam.x2, beam.y2);
+      } else {
+        this._stampGlow(ctx, this.glows.blast, beam.x1, beam.y1);
+        this._stampGlow(ctx, this.glows.red, beam.x2, beam.y2);
+      }
+    }
+    if ((state.player.venomTicksRemaining || 0) > 0) {
+      ctx.globalAlpha = 0.45 + Math.sin(state.time * 14) * 0.18;
+      this._stampGlow(ctx, this.glows.green, state.player.x, state.player.y);
+    }
+    for (const bomb of state.enemyBombs || []) {
+      ctx.globalAlpha = bomb.fuse < 0.9 ? 0.85 : 0.55;
+      this._stampGlow(ctx, bomb.fuse < 0.9 ? this.glows.red : this.glows.green, bomb.x, bomb.y);
     }
     if ((state.player.litanyTimer || 0) > 0) {
       ctx.globalAlpha = 0.65 + Math.sin(state.time * 16) * 0.18;
@@ -913,15 +962,16 @@ export class PixelRenderer {
       }
     }
 
-    // Glowing enemy projectiles (acid, crimson Barbgaunt/Chaos bolts/Warpfire, emerald Necron Gauss)
+    // Glowing enemy projectiles (acid, Bio-Devourer magenta, crimson Barbgaunt/Chaos bolts/Warpfire, emerald Necron Gauss)
     for (let i = 0; i < state.bullets.length; i++) {
       const b = state.bullets[i];
       if (!b.fromPlayer) {
         const isFiery = b.kind === 'barb' || b.kind === 'warpfire' || b.kind === 'chaos_bolt';
+        const isDevourer = b.kind === 'devourer';
         const isGaussOrb = b.kind === 'gauss_orb';
         const isGauss = b.kind === 'gauss';
-        ctx.globalAlpha = b.kind === 'barb' || b.kind === 'warpfire' || isGaussOrb ? 0.85 : (isGauss || b.kind === 'chaos_bolt') ? 0.68 : 0.5;
-        this._stampGlow(ctx, isFiery ? this.glows.red : this.glows.green, b.x, b.y);
+        ctx.globalAlpha = b.kind === 'barb' || b.kind === 'warpfire' || isGaussOrb ? 0.85 : (isGauss || b.kind === 'chaos_bolt') ? 0.68 : isDevourer ? 0.45 : 0.5;
+        this._stampGlow(ctx, isFiery ? this.glows.red : isDevourer ? this.glows.purple : this.glows.green, b.x, b.y);
       }
     }
 
@@ -930,6 +980,34 @@ export class PixelRenderer {
 
   _stampGlow(ctx, glow, x, y) {
     ctx.drawImage(glow, Math.round(x - glow.width / 2), Math.round(y - glow.height / 2));
+  }
+
+  _drawVenomTelegraph(ctx, enemy, state) {
+    const cos = Math.cos(enemy.venomAimAngle || 0);
+    const sin = Math.sin(enemy.venomAimAngle || 0);
+    const worldW = state.worldW || WORLD_W;
+    const worldH = state.worldH || WORLD_H;
+    const maxLen = Math.hypot(worldW, worldH);
+    const imminent = enemy.venomTelegraphTimer < 0.25;
+    const blink = (Math.floor(state.time * 24) & 1) === 0;
+    let x = enemy.x + cos * 16;
+    let y = enemy.y + sin * 16;
+
+    // Bright charging core at the Carnifex Heavy Venom Cannon muzzle
+    ctx.fillStyle = imminent && blink ? '#ff475c' : '#a8ff33';
+    ctx.fillRect(Math.round(x) - 3, Math.round(y) - 3, 6, 6);
+    ctx.fillStyle = '#f4ffe0';
+    ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+
+    ctx.fillStyle = imminent && blink ? 'rgba(255, 71, 92, 0.85)' : 'rgba(168, 255, 51, 0.72)';
+    for (let step = 0; step < maxLen; step += 4) {
+      x += cos * 4;
+      y += sin * 4;
+      if (x <= WALL_PAD || x >= worldW - WALL_PAD || y <= WALL_PAD || y >= worldH - WALL_PAD) break;
+      if ((step & 4) === 0) {
+        ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+      }
+    }
   }
 
   _drawLaserSight(ctx, state) {
@@ -1052,20 +1130,30 @@ export class PixelRenderer {
       const headA = startA + (endA - startA) * Math.min(1, prog * 1.35);
       const tailA = startA + (endA - startA) * Math.max(0, prog * 1.1 - 0.55);
 
-      const steps = sl.isRelicBlade ? 28 : sl.isCrozius ? 22 : sl.isDual ? 20 : 16;
+      const steps = sl.isCarnifexCleave ? 32 : sl.isRelicBlade ? 28 : sl.isCrozius ? 22 : sl.isDual ? 20 : 16;
       for (let i = 0; i <= steps; i++) {
         const f = i / steps;
         const a = tailA + (headA - tailA) * f;
-        const rOuter = sl.range - 3 + Math.sin(f * Math.PI) * (sl.isRelicBlade ? 4 : 3);
-        const rInner = rOuter - (sl.isRelicBlade ? 10 : sl.isCrozius ? 8 : sl.isDual ? 7 : 5);
+        const rOuter = sl.range - 3 + Math.sin(f * Math.PI) * (sl.isCarnifexCleave ? 5 : sl.isRelicBlade ? 4 : 3);
+        const rInner = rOuter - (sl.isCarnifexCleave ? 13 : sl.isRelicBlade ? 10 : sl.isCrozius ? 8 : sl.isDual ? 7 : 5);
 
         const ox = Math.round(sl.x + Math.cos(a) * rOuter);
         const oy = Math.round(sl.y + Math.sin(a) * rOuter);
         const ix = Math.round(sl.x + Math.cos(a) * rInner);
         const iy = Math.round(sl.y + Math.sin(a) * rInner);
 
-        // Trailing Relic Blade (crimson-gold), Crozius (blazing white-gold power field), Dual Knives, or Combat Knife
-        if (sl.isRelicBlade) {
+        // Trailing Carnifex Scything Talon Cleave, Relic Blade, Crozius, Dual Knives, or Combat Knife
+        if (sl.isCarnifexCleave) {
+          const rMid = (rOuter + rInner) * 0.5;
+          const mx = Math.round(sl.x + Math.cos(a) * rMid);
+          const my = Math.round(sl.y + Math.sin(a) * rMid);
+          ctx.fillStyle = f > 0.58 ? '#f2e4c4' : f > 0.25 ? '#ff475c' : '#eb8cff';
+          ctx.fillRect(ox - 2, oy - 2, f > 0.35 ? 5 : 4, f > 0.35 ? 5 : 4);
+          ctx.fillStyle = f > 0.45 ? '#ff475c' : '#eb8cff';
+          ctx.fillRect(mx - 1, my - 1, 4, 4);
+          ctx.fillStyle = f > 0.40 ? '#b955eb' : '#6b1448';
+          ctx.fillRect(ix - 1, iy - 1, 3, 3);
+        } else if (sl.isRelicBlade) {
           const rMid = (rOuter + rInner) * 0.5;
           const mx = Math.round(sl.x + Math.cos(a) * rMid);
           const my = Math.round(sl.y + Math.sin(a) * rMid);
@@ -1159,6 +1247,20 @@ export class PixelRenderer {
         ctx.fillRect(bx - 1, by - 1, 3, 2);
         ctx.fillStyle = '#ffd447';
         ctx.fillRect(bx - 1, by - 1, 2, 1);
+        return;
+      }
+      if (b.kind === 'devourer') {
+        // Carnifex Bio-Devourer fanning bone-magenta bio-borer darts!
+        const tx = Math.round(b.x - b.vx * 0.02);
+        const ty = Math.round(b.y - b.vy * 0.02);
+        ctx.fillStyle = '#6b1448';
+        ctx.fillRect(tx - 1, ty - 1, 3, 3);
+        ctx.fillStyle = '#080910';
+        ctx.fillRect(bx - 2, by - 2, 5, 5);
+        ctx.fillStyle = '#eb8cff';
+        ctx.fillRect(bx - 2, by - 1, 4, 3);
+        ctx.fillStyle = '#f2e4c4';
+        ctx.fillRect(bx - 1, by - 1, 2, 2);
         return;
       }
       const frame = this.sprites.acid[Math.floor(time * 12) & 1];
@@ -1299,26 +1401,33 @@ export class PixelRenderer {
   _drawLasBeams(ctx, beams) {
     for (const b of beams) {
       const pct = Math.max(0, b.life / b.maxLife);
+      const isVenom = b.kind === 'venom';
       ctx.save();
       ctx.lineCap = 'butt';
-      // Outer crimson anti-armor heat corona
-      ctx.strokeStyle = `rgba(255, 71, 92, ${(pct * 0.85).toFixed(2)})`;
-      ctx.lineWidth = Math.max(2, Math.round(10 * pct));
+      // Outer corona (Toxic bio-emerald for Carnifex Heavy Venom Cannon, crimson anti-armor heat for Razorback Lascannon)
+      ctx.strokeStyle = isVenom
+        ? `rgba(33, 105, 13, ${(pct * 0.90).toFixed(2)})`
+        : `rgba(255, 71, 92, ${(pct * 0.85).toFixed(2)})`;
+      ctx.lineWidth = Math.max(2, Math.round((isVenom ? 12 : 10) * pct));
       ctx.beginPath();
       ctx.moveTo(Math.round(b.x1), Math.round(b.y1));
       ctx.lineTo(Math.round(b.x2), Math.round(b.y2));
       ctx.stroke();
 
-      // Inner solar-gold high-energy beam
-      ctx.strokeStyle = `rgba(255, 212, 71, ${(pct * 0.95).toFixed(2)})`;
-      ctx.lineWidth = Math.max(1, Math.round(6 * pct));
+      // Inner high-energy beam (Neon bio-acid lime vs solar gold)
+      ctx.strokeStyle = isVenom
+        ? `rgba(168, 255, 51, ${(pct * 0.96).toFixed(2)})`
+        : `rgba(255, 212, 71, ${(pct * 0.95).toFixed(2)})`;
+      ctx.lineWidth = Math.max(1, Math.round((isVenom ? 7 : 6) * pct));
       ctx.beginPath();
       ctx.moveTo(Math.round(b.x1), Math.round(b.y1));
       ctx.lineTo(Math.round(b.x2), Math.round(b.y2));
       ctx.stroke();
 
-      // Blinding white laser core
-      ctx.strokeStyle = `rgba(255, 255, 255, ${pct.toFixed(2)})`;
+      // Blinding beam core
+      ctx.strokeStyle = isVenom
+        ? `rgba(244, 255, 224, ${pct.toFixed(2)})`
+        : `rgba(255, 255, 255, ${pct.toFixed(2)})`;
       ctx.lineWidth = Math.max(1, Math.round(2.5 * pct));
       ctx.beginPath();
       ctx.moveTo(Math.round(b.x1), Math.round(b.y1));
@@ -1452,13 +1561,18 @@ export class PixelRenderer {
     ctx.strokeStyle = 'rgba(140, 196, 255, 0.45)';
     ctx.strokeRect(vx + 0.5, vy + 0.5, vw, vh);
 
-    // Enemy blips
+    // Enemy blips (Wave 8 Bosses pulse larger in bright crimson-gold!)
     const isNecron = state.missionId === 'necron_vehicle';
-    ctx.fillStyle = isNecron ? '#3df57d' : '#ff475c';
     for (const e of state.enemies) {
       const ex = rx + Math.round((e.x / worldW) * rw);
       const ey = ry + Math.round((e.y / worldH) * rh);
-      ctx.fillRect(ex, ey, 2, 2);
+      if (e.isWaveBoss) {
+        ctx.fillStyle = ((Math.floor(state.time * 8) & 1) === 0) ? '#ff475c' : '#f4f8ff';
+        ctx.fillRect(ex - 1, ey - 1, 4, 4);
+      } else {
+        ctx.fillStyle = isNecron ? '#3df57d' : '#ff475c';
+        ctx.fillRect(ex, ey, 2, 2);
+      }
     }
 
     // Razorback blip
@@ -1692,10 +1806,11 @@ export class PixelRenderer {
     const frameIdx = stunned ? 0 : (Math.floor(time * enemy.animSpeed + enemy.animOffset) & 1);
     const sprite = enemy.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
 
+    const isCarnifex = enemy.kind === 'carnifex';
     const isWarrior = enemy.kind === 'warrior';
     const isOverlord = enemy.kind === 'overlord';
     const isBloodthirster = enemy.kind === 'bloodthirster';
-    const isBoss = isWarrior || isOverlord || isBloodthirster;
+    const isBoss = isCarnifex || isWarrior || isOverlord || isBloodthirster;
     const isBarb = enemy.kind === 'barbgaunt';
     const isImmortal = enemy.kind === 'immortal';
     const isChaosMarine = enemy.kind === 'chaos_marine';
@@ -1706,14 +1821,14 @@ export class PixelRenderer {
     const isBloodletter = enemy.kind === 'bloodletter';
     const isFleshHound = enemy.kind === 'flesh_hound';
     const isFlanker = isStealer || isFlayed || isBloodletter || isFleshHound;
-    const shadowW = isBoss ? 19 : isElite ? 16 : isFlanker ? 12 : 11;
-    const shadowY = isBoss ? 10 : isElite ? 8 : isFlanker ? 8 : 7;
+    const shadowW = isCarnifex ? 28 : isBoss ? 19 : isElite ? 16 : isFlanker ? 12 : 11;
+    const shadowY = isCarnifex ? 13 : isBoss ? 10 : isElite ? 8 : isFlanker ? 8 : 7;
 
     this._drawPixelShadow(ctx, px, py + shadowY, shadowW);
     this._drawSprite(ctx, sprite, px, py, enemy.facingLeft);
 
-    // 16-bit segmented health bar above damaged heavy enemies (Bosses, Elites & Flankers/Daemons)
-    if (enemy.hp < enemy.maxHp && (isBoss || isElite || isFlanker)) {
+    // 16-bit segmented health bar above damaged heavy enemies (Wave 8 Boss uses dedicated top Boss Health Bar HUD!)
+    if (!enemy.isWaveBoss && enemy.hp < enemy.maxHp && (isBoss || isElite || isFlanker)) {
       const w = isBloodthirster ? 24 : isBoss ? 22 : isElite ? 18 : 14;
       const bx = px - (w >> 1);
       const by = py - (isBoss ? 17 : isElite ? 15 : 13);

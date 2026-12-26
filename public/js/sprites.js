@@ -1657,6 +1657,73 @@ const BARBGAUNT_1 = [
   '......................',
 ];
 
+// Colossal 32x30 16-Bit Tyranid Carnifex Boss — Horned Leviathan Carapace, Scything Talons, Devourer & Heavy Venom Cannon!
+const CARNIFEX_0 = [
+  '......KKK..............KKK......',
+  '.....KMMmK...KKKKKK...KmMMK.....',
+  '....KMmPpMK.KMMmmMMK.KMpPmMK....',
+  '...KMPppPPKKMmPPPPmMKKPPppPMK...',
+  '..KMMppPPPpPMmPmmPmMPpPPPppMMK..',
+  '..KMmPPppPPpPPPPPPPPpPPppPPmMK..',
+  '.KTTKPPppPPKKKKKKKKKKPPppPPKTTK.',
+  'KTttKppPPKmMMpPPPPpMMmKPPppKttTK',
+  'KtRRKKpPKmPKKqNqqNqKKPmKpKKKRRtK',
+  'KRrRK.KKPPKNEKKrrKKENKPPKK.KRrRK',
+  'KRrK..KPPpqNKKKrrKKKNqpPPK..KrRK',
+  'KrK..KMMppKqKWKWKWKWKqKppMMK.KrK',
+  'KK..KMmPPpKqKrrKKrrKqKpPPmMK..KK',
+  '....KPPppPKKqNNNNNNqKKPppPPK....',
+  '..KKKKKppPKqNnrnnrnNqKPppKKKKK..',
+  '.KMMmPKPPKqqNrNNNNrNqqKPPKAGgGK.',
+  'KWmPPpKPPKqNNnrrrrnNNqKPPKAGgWGK',
+  'KWrPPpKppKqNNnnNNnnNNqKppKAagAGK',
+  'KWmPPmKKKKqNNNNqqNNNNqKKKKaaAAK.',
+  '.KKKKK...KqNNnKKKKnNNqK...KKKK..',
+  '........KqNNnK.KK.KnNNqK........',
+  '.......KPPNNnK....KnNNPPK.......',
+  '......KMmPnnNK....KNnnPmMK......',
+  '......KPPpnnNK....KNnnpPPK......',
+  '.....KppPnnnK......KnnnPppK.....',
+  '.....KRRrrnnK......KnnrrRRK.....',
+  '....KttRRRKK........KKRRRttK....',
+  '....KTTttK............KttTTK....',
+  '....KKKKK..............KKKKK....',
+  '................................',
+];
+
+const CARNIFEX_1 = [
+  '................................',
+  '......KKK..............KKK......',
+  '.....KMMmK...KKKKKK...KmMMK.....',
+  '....KMmPpMK.KMMmmMMK.KMpPmMK....',
+  '...KMPppPPKKMmPPPPmMKKPPppPMK...',
+  '..KMMppPPPpPMmPmmPmMPpPPPppMMK..',
+  '..KMmPPppPPpPPPPPPPPpPPppPPmMK..',
+  '.KttKPPppPPKKKKKKKKKKPPppPPKttK.',
+  'KRttKppPPKmMMpPPPPpMMmKPPppKttRK',
+  '.KRRtKpPKmPKKqNqqNqKKPmKpKKtRRK.',
+  '..KrRKKKPPKNEKKrrKKENKPPKKKRrK..',
+  '..KK..KPPpqNKKKrrKKKNqpPPK..KK..',
+  '.....KMMppKqKWKWKWKWKqKppMMK....',
+  '....KMmPPpKqKrrKKrrKqKpPPmMK....',
+  '..KKKKPppPKKqNNNNNNqKKPppPKKKK..',
+  '.KMWmPKppPKqNnrnnrnNqKPppKgGGgK.',
+  'KWrPPpKPPKqqNrNNNNrNqqKPPKgWWgGK',
+  'KWMmPpKPPKqNNnrrrrnNNqKPPKGgGgAK',
+  'KWrPPmKppKqNNnnNNnnNNqKppKAAagK.',
+  '.KKKKKKKKKqNNNNqqNNNNqKKKKKKKK..',
+  '.........KqNNnKKKKnNNqK.........',
+  '........KPPNNnK..KnNNPPK........',
+  '.......KMmPnnNK..KNnnPmMK.......',
+  '.......KPPpnnNK..KNnnpPPK.......',
+  '......KppPnnnK....KnnnPppK......',
+  '.....KRRrrnnK......KnnrrRRK.....',
+  '.....KttRRRKK......KKRRRttK.....',
+  '.....KTTttK..........KttTTK.....',
+  '.....KKKKK............KKKKK.....',
+  '................................',
+];
+
 // =========================================================================
 // 16-BIT NECRON INCURSION ENEMIES (Living Metal, Blackstone & Gauss Emerald)
 // =========================================================================
@@ -2362,6 +2429,32 @@ const WARPFIRE_1 = [
   '..KKKK..',
 ];
 
+// 10x10 Carnifex Tracking Spore Bomb (pulses bio-acid -> hot crimson before 3s detonation!)
+const SPORE_BOMB_0 = [
+  '...KKKK...',
+  '..KMMmPK..',
+  '.KMPggPMK.',
+  'KMPgGGgPMK',
+  'KPgGWWGgPK',
+  'KppgGGgppK',
+  '.KppAAppK.',
+  '..KppppK..',
+  '..KPKKPK..',
+  '..KK..KK..',
+];
+const SPORE_BOMB_1 = [
+  '...KKKK...',
+  '..KMMmPK..',
+  '.KMPooPMK.',
+  'KMPo99oPMK',
+  'KPo9WW9oPK',
+  'Kppo99oppK',
+  '.KppRRppK.',
+  '..KppppK..',
+  '.KPK..KPK.',
+  '.KK....KK.',
+];
+
 // 5-frame 16-bit fiery fireball explosion (16x16)
 const BOOM_0 = [
   '......WWWW......',
@@ -3047,6 +3140,7 @@ export const RAW_SPRITES = {
   STEALER_0, STEALER_1,
   WARRIOR_0, WARRIOR_1,
   BARBGAUNT_0, BARBGAUNT_1,
+  CARNIFEX_0, CARNIFEX_1,
   SCARAB_0, SCARAB_1,
   NECRON_WARRIOR_0, NECRON_WARRIOR_1,
   FLAYED_ONE_0, FLAYED_ONE_1,
@@ -3058,7 +3152,7 @@ export const RAW_SPRITES = {
   BERZERKER_0, BERZERKER_1,
   BLOODTHIRSTER_0, BLOODTHIRSTER_1,
   MEDKIT, AMMO_CRATE, TYRANID_SKULL, GAUSS_CORE, DEMON_HORN, BARREL, GRENADE,
-  MUZZLE_FLASH, ACID_0, ACID_1, BARB_0, BARB_1, GAUSS_ORB_0, GAUSS_ORB_1, WARPFIRE_0, WARPFIRE_1,
+  MUZZLE_FLASH, ACID_0, ACID_1, BARB_0, BARB_1, GAUSS_ORB_0, GAUSS_ORB_1, WARPFIRE_0, WARPFIRE_1, SPORE_BOMB_0, SPORE_BOMB_1,
   BOOM_0, BOOM_1, BOOM_2, BOOM_3, BOOM_4,
   TILE_FLOOR_A, TILE_FLOOR_B, TILE_GRATE,
   TILE_WALL_TOP, TILE_WALL_BOTTOM, TILE_WALL_SIDE,
@@ -3179,6 +3273,7 @@ export function createSpriteSheet() {
     genestealer: bakeAnim([STEALER_0, STEALER_1]),
     warrior: bakeAnim([WARRIOR_0, WARRIOR_1]),
     barbgaunt: bakeAnim([BARBGAUNT_0, BARBGAUNT_1]),
+    carnifex: bakeAnim([CARNIFEX_0, CARNIFEX_1]),
     scarab: bakeAnim([SCARAB_0, SCARAB_1]),
     necron_warrior: bakeAnim([NECRON_WARRIOR_0, NECRON_WARRIOR_1]),
     flayed_one: bakeAnim([FLAYED_ONE_0, FLAYED_ONE_1]),
@@ -3202,6 +3297,7 @@ export function createSpriteSheet() {
     barb: [bakeSprite(BARB_0), bakeSprite(BARB_1)],
     gaussOrb: [bakeSprite(GAUSS_ORB_0), bakeSprite(GAUSS_ORB_1)],
     warpfire: [bakeSprite(WARPFIRE_0), bakeSprite(WARPFIRE_1)],
+    sporeBomb: [bakeSprite(SPORE_BOMB_0), bakeSprite(SPORE_BOMB_1)],
     boom: [
       bakeSprite(BOOM_0),
       bakeSprite(BOOM_1),

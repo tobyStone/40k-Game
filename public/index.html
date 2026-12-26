@@ -116,6 +116,20 @@
           <strong class="wave-banner-title" id="wave-banner-title">WAVE 01 - HORMAGAUNT SWARM</strong>
         </div>
 
+        <div class="boss-hud" id="boss-hud" aria-live="polite" hidden>
+          <canvas id="boss-icon" class="boss-hud-icon" data-preview="carnifex" width="32" height="30"></canvas>
+          <div class="boss-hud-body">
+            <div class="boss-hud-head">
+              <span class="boss-hud-tag">WAVE 08 BOSS</span>
+              <strong class="boss-hud-name" id="boss-name">HIVE FLEET CARNIFEX</strong>
+              <span class="boss-hud-hp" id="boss-hp-text">800 / 800</span>
+            </div>
+            <div class="boss-meter" id="boss-meter" role="progressbar" aria-label="Boss Health" aria-valuemin="0" aria-valuemax="800" aria-valuenow="800">
+              <div class="boss-meter-fill" id="boss-hp-fill" style="--pct: 100%"></div>
+            </div>
+          </div>
+        </div>
+
         <section class="overlay" id="overlay-title" aria-labelledby="title-heading">
           <div class="panel">
             <div class="title-emblem">

@@ -158,24 +158,24 @@ export const MISSION_DEFS = [
     code: 'VEHICLE 01',
     name: 'RAZORBACK: TYRANID SWARM',
     subtitle: 'ARMORED ASSAULT // WIDE SECTOR 09',
-    desc: '7 waves of massive Genestealer, Barbgaunt & Warrior swarms. Pilot a 1000 HP Razorback (Storm Bolter, 10s Lascannon, Flamestorm Cannon, Ram Dash).',
-    waves: 7,
+    desc: '8 waves of massive Genestealer, Barbgaunt & Warrior swarms + Wave 8 Carnifex Boss! Pilot a 1000 HP Razorback.',
+    waves: 8,
     preview: 'razorback',
     accent: 'tyranid',
     theme: 'tyranid',
     isVehicle: true,
     baseMissionId: 'tyranid_outbreach',
-    victoryKicker: 'ARMORED SPEARHEAD VICTORIOUS // SWARM CRUSHED',
-    victoryTitle: 'SWARM CRUSHED!',
-    clearPopup: 'SWARM CRUSHED!',
+    victoryKicker: 'ARMORED SPEARHEAD VICTORIOUS // CARNIFEX SLAIN',
+    victoryTitle: 'CARNIFEX SLAIN!',
+    clearPopup: 'CARNIFEX SLAIN!',
   },
   {
     id: 'necron_vehicle',
     code: 'VEHICLE 02',
     name: 'RAZORBACK: NECRON PHALANX',
     subtitle: 'ARMORED ASSAULT // WIDE TOMB SECTOR 04',
-    desc: '7 waves of huge Flayed One, Immortal & Overlord phalanxes. Pilot a 1000 HP Razorback across a wide battlefield.',
-    waves: 7,
+    desc: '8 waves of huge Flayed One, Immortal & Overlord phalanxes + Wave 8 Boss! Pilot a 1000 HP Razorback across a wide battlefield.',
+    waves: 8,
     preview: 'razorback',
     accent: 'necron',
     theme: 'necron',
@@ -190,8 +190,8 @@ export const MISSION_DEFS = [
     code: 'VEHICLE 03',
     name: 'RAZORBACK: CHAOS BREACH',
     subtitle: 'ARMORED ASSAULT // WIDE WARP RIFT 08',
-    desc: '7 waves of massive Chaos Marine, Berzerker & Bloodthirster hosts. Pilot a 1000 HP Razorback (-10% DMG, classes disabled).',
-    waves: 7,
+    desc: '8 waves of massive Chaos Marine, Berzerker & Bloodthirster hosts + Wave 8 Boss! Pilot a 1000 HP Razorback (-10% DMG, classes disabled).',
+    waves: 8,
     preview: 'razorback',
     accent: 'chaos',
     theme: 'chaos',
@@ -882,6 +882,7 @@ export class GameEngine {
       enemies: [],
       barrels: this._createBarrels(isVehicleMission),
       grenades: [],
+      enemyBombs: [],
       bullets: [],
       slashes: [],
       lasBeams: [],
@@ -950,6 +951,9 @@ export class GameEngine {
         lascannonCooldownMax: WEAPON_DEFS.lascannon.rechargeDuration,
         ramHitIds: new Set(),
         ramDamage: 95,
+        venomTicksRemaining: 0,
+        venomTickTimer: 0,
+        venomTickDamage: 10,
         fireCooldown: 0,
         knifeSwingDir: 1,
         dualKnifeFollowupTimer: 0,
@@ -1033,6 +1037,9 @@ export class GameEngine {
       lascannonCooldownMax: WEAPON_DEFS.lascannon.rechargeDuration,
       ramHitIds: new Set(),
       ramDamage: 0,
+      venomTicksRemaining: 0,
+      venomTickTimer: 0,
+      venomTickDamage: 10,
       fireCooldown: 0,
       knifeSwingDir: 1,
       dualKnifeFollowupTimer: 0,
@@ -1796,7 +1803,11 @@ export class GameEngine {
       if (perp <= e.radius + 6) {
         e.hp -= def.damage;
         e.hitFlash = 0.16;
-        const kbScale = (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.45 : 1;
+        const kbScale = e.kind === 'carnifex'
+          ? 0.22
+          : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
+            ? 0.45
+            : 1;
         e.vx += ux * def.knockback * kbScale;
         e.vy += uy * def.knockback * kbScale;
         this._spawnParticles(e.x, e.y, '#ffd447', 10, 95);
@@ -2063,54 +2074,64 @@ export class GameEngine {
     const queue = [];
 
     if (mission.isVehicle) {
-      // 7-Wave Razorback Vehicle Assault: tougher elites & bosses of that faction in MUCH larger numbers!
-      const pushInterleaved = (groups) => {
-        const copies = groups.map(([kind, count]) => ({ kind, rem: count }));
-        let remaining = copies.reduce((acc, g) => acc + g.rem, 0);
-        while (remaining > 0) {
-          for (const g of copies) {
-            if (g.rem > 0) {
-              queue.push(g.kind);
-              g.rem -= 1;
-              remaining -= 1;
+      // 8-Wave Razorback Vehicle Assault: Waves 1-7 massive elite hordes, Wave 8 BOSS FIGHT!
+      if (waveNum >= 8) {
+        if (isChaos) {
+          queue.push('bloodthirster', 'berzerker', 'berzerker', 'chaos_marine', 'chaos_marine');
+        } else if (isNecron) {
+          queue.push('overlord', 'immortal', 'immortal', 'immortal', 'immortal');
+        } else {
+          queue.push('carnifex');
+        }
+      } else {
+        const pushInterleaved = (groups) => {
+          const copies = groups.map(([kind, count]) => ({ kind, rem: count }));
+          let remaining = copies.reduce((acc, g) => acc + g.rem, 0);
+          while (remaining > 0) {
+            for (const g of copies) {
+              if (g.rem > 0) {
+                queue.push(g.kind);
+                g.rem -= 1;
+                remaining -= 1;
+              }
             }
           }
-        }
-      };
+        };
 
-      if (isChaos) {
-        const chaosVehicleRosters = {
-          1: [['chaos_marine', 5], ['berzerker', 5], ['bloodthirster', 2]],
-          2: [['chaos_marine', 6], ['berzerker', 6], ['bloodthirster', 3]],
-          3: [['chaos_marine', 7], ['berzerker', 7], ['bloodthirster', 4]],
-          4: [['chaos_marine', 8], ['berzerker', 8], ['bloodthirster', 5]],
-          5: [['chaos_marine', 9], ['berzerker', 9], ['bloodthirster', 6]],
-          6: [['chaos_marine', 10], ['berzerker', 10], ['bloodthirster', 7]],
-          7: [['chaos_marine', 11], ['berzerker', 12], ['bloodthirster', 9]],
-        };
-        pushInterleaved(chaosVehicleRosters[waveNum] || chaosVehicleRosters[7]);
-      } else if (isNecron) {
-        const necronVehicleRosters = {
-          1: [['flayed_one', 8], ['immortal', 7], ['overlord', 3]],
-          2: [['flayed_one', 9], ['immortal', 9], ['overlord', 4]],
-          3: [['flayed_one', 10], ['immortal', 11], ['overlord', 5]],
-          4: [['flayed_one', 11], ['immortal', 13], ['overlord', 6]],
-          5: [['flayed_one', 12], ['immortal', 14], ['overlord', 8]],
-          6: [['flayed_one', 13], ['immortal', 16], ['overlord', 9]],
-          7: [['flayed_one', 14], ['immortal', 18], ['overlord', 12]],
-        };
-        pushInterleaved(necronVehicleRosters[waveNum] || necronVehicleRosters[7]);
-      } else {
-        const tyranidVehicleRosters = {
-          1: [['genestealer', 8], ['barbgaunt', 6], ['warrior', 4]],
-          2: [['genestealer', 10], ['barbgaunt', 7], ['warrior', 5]],
-          3: [['genestealer', 10], ['barbgaunt', 9], ['warrior', 7]],
-          4: [['genestealer', 12], ['barbgaunt', 10], ['warrior', 8]],
-          5: [['genestealer', 12], ['barbgaunt', 12], ['warrior', 10]],
-          6: [['genestealer', 14], ['barbgaunt', 13], ['warrior', 11]],
-          7: [['genestealer', 16], ['barbgaunt', 15], ['warrior', 13]],
-        };
-        pushInterleaved(tyranidVehicleRosters[waveNum] || tyranidVehicleRosters[7]);
+        if (isChaos) {
+          const chaosVehicleRosters = {
+            1: [['chaos_marine', 5], ['berzerker', 5], ['bloodthirster', 2]],
+            2: [['chaos_marine', 6], ['berzerker', 6], ['bloodthirster', 3]],
+            3: [['chaos_marine', 7], ['berzerker', 7], ['bloodthirster', 4]],
+            4: [['chaos_marine', 8], ['berzerker', 8], ['bloodthirster', 5]],
+            5: [['chaos_marine', 9], ['berzerker', 9], ['bloodthirster', 6]],
+            6: [['chaos_marine', 10], ['berzerker', 10], ['bloodthirster', 7]],
+            7: [['chaos_marine', 11], ['berzerker', 12], ['bloodthirster', 9]],
+          };
+          pushInterleaved(chaosVehicleRosters[waveNum] || chaosVehicleRosters[7]);
+        } else if (isNecron) {
+          const necronVehicleRosters = {
+            1: [['flayed_one', 8], ['immortal', 7], ['overlord', 3]],
+            2: [['flayed_one', 9], ['immortal', 9], ['overlord', 4]],
+            3: [['flayed_one', 10], ['immortal', 11], ['overlord', 5]],
+            4: [['flayed_one', 11], ['immortal', 13], ['overlord', 6]],
+            5: [['flayed_one', 12], ['immortal', 14], ['overlord', 8]],
+            6: [['flayed_one', 13], ['immortal', 16], ['overlord', 9]],
+            7: [['flayed_one', 14], ['immortal', 18], ['overlord', 12]],
+          };
+          pushInterleaved(necronVehicleRosters[waveNum] || necronVehicleRosters[7]);
+        } else {
+          const tyranidVehicleRosters = {
+            1: [['genestealer', 8], ['barbgaunt', 6], ['warrior', 4]],
+            2: [['genestealer', 10], ['barbgaunt', 7], ['warrior', 5]],
+            3: [['genestealer', 10], ['barbgaunt', 9], ['warrior', 7]],
+            4: [['genestealer', 12], ['barbgaunt', 10], ['warrior', 8]],
+            5: [['genestealer', 12], ['barbgaunt', 12], ['warrior', 10]],
+            6: [['genestealer', 14], ['barbgaunt', 13], ['warrior', 11]],
+            7: [['genestealer', 16], ['barbgaunt', 15], ['warrior', 13]],
+          };
+          pushInterleaved(tyranidVehicleRosters[waveNum] || tyranidVehicleRosters[7]);
+        }
       }
     } else if (isChaos) {
       // Chaos Incursion: FEWER, MUCH TOUGHER enemies — Chaos Space Marines & Daemons of Khorne!
@@ -2177,12 +2198,18 @@ export class GameEngine {
     this.audio.waveStart();
     this.hooks.onWaveStart(waveNum, mission.id);
     const isFinalWave = waveNum >= mission.waves;
+    const isVehicleBoss = mission.isVehicle && isFinalWave;
     const popX = s.isVehicleMission ? s.player.x : WORLD_W / 2;
     const popY = s.isVehicleMission ? s.player.y - 26 : WORLD_H / 2 - 22;
+    const waveLabel = isVehicleBoss
+      ? (isChaos ? 'BOSS: BLOODTHIRSTER!' : isNecron ? 'BOSS: OVERLORD!' : 'BOSS: CARNIFEX!')
+      : isFinalWave
+        ? `FINAL WAVE ${waveNum}!`
+        : `WAVE ${waveNum}!`;
     this._spawnPopup(
       popX,
       popY,
-      isFinalWave ? `FINAL WAVE ${waveNum}!` : `WAVE ${waveNum}!`,
+      waveLabel,
       isFinalWave
         ? (isNecron ? '#3df57d' : '#ff475c')
         : (isChaos ? '#ff511c' : isNecron ? '#8fff24' : '#ffd447')
@@ -2240,6 +2267,7 @@ export class GameEngine {
     this._resolveActorCollisions();
     this._updateBullets(dt);
     this._updateGrenades(dt);
+    this._updateEnemyBombs(dt);
     this._updatePickups(dt);
     this._updateEffects(dt);
 
@@ -2342,6 +2370,31 @@ export class GameEngine {
       }
     }
 
+    // Carnifex Heavy Venom Cannon toxic burn: exact 10 damage every 1.0s for the next 7 seconds!
+    if ((p.venomTicksRemaining || 0) > 0 && s.mode === 'playing') {
+      p.venomTickTimer -= dt;
+      if (Math.random() < dt * 9) {
+        this._spawnParticles(p.x, p.y, '#a8ff33', 1, 34);
+      }
+      while (p.venomTicksRemaining > 0 && p.venomTickTimer <= 0 && s.mode === 'playing') {
+        const tickDmg = p.venomTickDamage || 10;
+        p.hp = Math.max(0, p.hp - tickDmg);
+        p.hitFlash = Math.max(p.hitFlash, 0.09);
+        p.venomTicksRemaining -= 1;
+        p.venomTickTimer = p.venomTicksRemaining > 0 ? p.venomTickTimer + 1.0 : 0;
+        this._spawnParticles(p.x, p.y, '#a8ff33', 6, 56);
+        this._spawnPopup(p.x, p.y - 18, `-${tickDmg} VENOM`, '#a8ff33');
+        this.hooks.onPlayerHit();
+        if (p.hp <= 0) {
+          s.mode = 'gameover';
+          this.audio.setBattleBgm(false);
+          this.hooks.onHudUpdate(s);
+          this.hooks.onModeChange('gameover');
+          return;
+        }
+      }
+    }
+
     if (p.reloadTimer > 0) {
       p.reloadTimer -= dt * (!p.isVehicle && p.litanyTimer > 0 ? 1.35 : 1);
       if (p.reloadTimer <= 0) {
@@ -2380,7 +2433,11 @@ export class GameEngine {
             p.ramHitIds.add(e.id);
             e.hp -= p.ramDamage || 95;
             e.hitFlash = 0.14;
-            const kbScale = (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.55 : 1;
+            const kbScale = e.kind === 'carnifex'
+              ? 0.25
+              : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
+                ? 0.55
+                : 1;
             e.vx += rx * 240 * kbScale;
             e.vy += ry * 240 * kbScale;
             s.shake = Math.max(s.shake, 3.5);
@@ -2555,7 +2612,11 @@ export class GameEngine {
       e.hitFlash = (def.isRelicBlade || def.isCrozius) ? 0.12 : 0.09;
       const nx = dist > 0.01 ? dx / dist : Math.cos(p.aimAngle);
       const ny = dist > 0.01 ? dy / dist : Math.sin(p.aimAngle);
-      const kbScale = (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.45 : 1;
+      const kbScale = e.kind === 'carnifex'
+        ? 0.20
+        : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
+          ? 0.45
+          : 1;
       e.vx += nx * def.knockback * kbScale;
       e.vy += ny * def.knockback * kbScale;
       this._spawnParticles(
@@ -2704,7 +2765,7 @@ export class GameEngine {
           e.hitFlash = 0.05;
           this._spawnParticles(e.x, e.y, def.isFlamestorm ? '#ffd447' : '#ff8a24', def.isFlamestorm ? 2 : 1, 38);
         }
-        const kbScale = (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.25 : 1;
+        const kbScale = (e.kind === 'carnifex' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.25 : 1;
         e.vx += cos * def.knockback * kbScale * dt * 8;
         e.vy += sin * def.knockback * kbScale * dt * 8;
 
@@ -2883,7 +2944,8 @@ export class GameEngine {
     const s = this.state;
     const p = s.player;
 
-    const candidates = s.spawnVents.filter((v) => Math.hypot(v.x - p.x, v.y - p.y) > 72);
+    const minVentDist = (kind === 'carnifex' || (s.isVehicleMission && s.wave >= 8)) ? 130 : 72;
+    const candidates = s.spawnVents.filter((v) => Math.hypot(v.x - p.x, v.y - p.y) > minVentDist);
     const pool = candidates.length > 0 ? candidates : s.spawnVents;
     const vent = pool[Math.floor(Math.random() * pool.length)];
     vent.pulse = 0.8;
@@ -2939,6 +3001,18 @@ export class GameEngine {
         score: isFinalWarrior ? 650 : 500,
         animSpeed: 6,
         shootCooldown: 1.9,
+      },
+      carnifex: {
+        hp: 800,
+        speed: 44,
+        radius: 17,
+        contactDamage: 45,
+        rangedDamage: 30,
+        score: 5000,
+        animSpeed: 5,
+        isWaveBoss: true,
+        bossTitle: 'HIVE FLEET CARNIFEX',
+        bossPreview: 'carnifex',
       },
       // ---------- NECRON INCURSION ENEMIES ----------
       scarab: {
@@ -3046,6 +3120,22 @@ export class GameEngine {
     };
 
     const cfg = templates[kind];
+    const hasWaveBossAlready = s.enemies.some((en) => en.isWaveBoss);
+    const promoteToWave8Boss =
+      !cfg.isWaveBoss &&
+      !hasWaveBossAlready &&
+      s.isVehicleMission &&
+      s.wave >= 8 &&
+      ((s.missionId === 'necron_vehicle' && kind === 'overlord') ||
+        (s.missionId === 'chaos_vehicle' && kind === 'bloodthirster'));
+    const spawnHp = promoteToWave8Boss ? 800 : cfg.hp;
+    const isWaveBoss = Boolean(cfg.isWaveBoss || promoteToWave8Boss);
+    const bossTitle = cfg.bossTitle || (
+      promoteToWave8Boss
+        ? (kind === 'overlord' ? 'NECRON PHAEREKH OVERLORD' : 'EXALTED BLOODTHIRSTER')
+        : null
+    );
+
     s.enemies.push({
       id: Math.random().toString(36).slice(2),
       kind,
@@ -3053,23 +3143,302 @@ export class GameEngine {
       y: vent.y + (Math.random() - 0.5) * 6,
       vx: 0,
       vy: 0,
-      hp: cfg.hp,
-      maxHp: cfg.hp,
+      hp: spawnHp,
+      maxHp: spawnHp,
       speed: cfg.speed,
       radius: cfg.radius,
       contactDamage: cfg.contactDamage,
       rangedDamage: cfg.rangedDamage || 0,
-      score: cfg.score,
+      score: promoteToWave8Boss ? 5000 : cfg.score,
       animSpeed: cfg.animSpeed,
       animOffset: Math.random() * 10,
       shootCooldown: cfg.shootCooldown || 0,
       weaveSign: cfg.weaveSign || 1,
       canReanimate: Boolean(cfg.canReanimate),
       reanimated: false,
+      isWaveBoss,
+      bossTitle,
+      bossPreview: cfg.bossPreview || kind,
+      meleeCooldown: 0.6,
+      bombCooldown: 2.2,
+      venomCooldown: 3.4,
+      venomTelegraphTimer: 0,
+      venomAimAngle: 0,
+      devourerCooldown: 4.8,
+      devourerWavesLeft: 0,
+      devourerWaveTimer: 0,
+      devourerBaseAngle: 0,
       hitFlash: 0,
       stunTimer: 0,
       facingLeft: vent.x > p.x,
     });
+  }
+
+  _carnifexWideCleave(e) {
+    const s = this.state;
+    const p = s.player;
+    const angle = Math.atan2(p.y - e.y, p.x - e.x);
+    const range = 74;
+    const arcHalfAngle = 1.55; // ~178° huge close-range Scything Talon sweep!
+
+    e.meleeCooldown = 1.65;
+    s.shake = Math.max(s.shake, 4.0);
+    this.audio.carnifexCleave();
+    s.slashes.push({
+      x: e.x,
+      y: e.y,
+      angle,
+      range,
+      arcHalfAngle,
+      isCarnifexCleave: true,
+      dir: (Math.floor(s.time * 4) & 1) === 0 ? 1 : -1,
+      life: 0.22,
+      maxLife: 0.22,
+    });
+    this._spawnParticles(e.x + Math.cos(angle) * 26, e.y + Math.sin(angle) * 26, '#eb8cff', 10, 95);
+    this._spawnParticles(e.x + Math.cos(angle) * 26, e.y + Math.sin(angle) * 26, '#ff475c', 8, 85);
+
+    const dx = p.x - e.x;
+    const dy = p.y - e.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= range + p.radius) {
+      let diff = Math.atan2(dy, dx) - angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) <= arcHalfAngle) {
+        this._damagePlayer(55, e);
+        const nx = dist > 0.01 ? dx / dist : Math.cos(angle);
+        const ny = dist > 0.01 ? dy / dist : Math.sin(angle);
+        p.x += nx * 12;
+        p.y += ny * 12;
+        this._constrainEntity(p);
+      }
+    }
+  }
+
+  _carnifexLaunchBombs(e) {
+    const s = this.state;
+    const p = s.player;
+    const baseAngle = Math.atan2(p.y - e.y, p.x - e.x);
+    e.bombCooldown = 5.4;
+    this.audio.sporeBombLaunch();
+    this._spawnPopup(e.x, e.y - 24, 'SPORE BOMBS!', '#a8ff33');
+
+    for (const offset of [-0.65, 0.65]) {
+      const ang = baseAngle + offset;
+      s.enemyBombs.push({
+        x: clamp(e.x + Math.cos(ang) * 18, WALL_PAD + 6, (s.worldW || WORLD_W) - WALL_PAD - 6),
+        y: clamp(e.y + Math.sin(ang) * 18, WALL_PAD + 6, (s.worldH || WORLD_H) - WALL_PAD - 6),
+        vx: Math.cos(ang) * 95,
+        vy: Math.sin(ang) * 95,
+        speed: 82,
+        fuse: 3.0,    // Blows up after exact 3 seconds!
+        maxFuse: 3.0,
+        blastRadius: 48,
+        damage: 48,
+        owner: e,
+      });
+    }
+  }
+
+  _fireCarnifexVenomCannon(e) {
+    const s = this.state;
+    const p = s.player;
+    const angle = e.venomAimAngle;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const startX = e.x + cos * 16;
+    const startY = e.y + sin * 16;
+    const worldW = s.worldW || WORLD_W;
+    const worldH = s.worldH || WORLD_H;
+
+    // Straight-line beam like a Lascannon across the battlefield to the perimeter wall
+    const minX = WALL_PAD;
+    const maxX = worldW - WALL_PAD;
+    const minY = WALL_PAD;
+    const maxY = worldH - WALL_PAD;
+    let maxDist = Math.hypot(worldW, worldH);
+    if (Math.abs(cos) > 0.0001) {
+      const tx = (cos > 0 ? maxX - startX : minX - startX) / cos;
+      if (tx > 0 && tx < maxDist) maxDist = tx;
+    }
+    if (Math.abs(sin) > 0.0001) {
+      const ty = (sin > 0 ? maxY - startY : minY - startY) / sin;
+      if (ty > 0 && ty < maxDist) maxDist = ty;
+    }
+    const endX = clamp(startX + cos * maxDist, minX, maxX);
+    const endY = clamp(startY + sin * maxDist, minY, maxY);
+    const segLen = Math.hypot(endX - startX, endY - startY) || 1;
+    const ux = (endX - startX) / segLen;
+    const uy = (endY - startY) / segLen;
+
+    s.lasBeams.push({
+      x1: startX,
+      y1: startY,
+      x2: endX,
+      y2: endY,
+      kind: 'venom',
+      life: 0.48,
+      maxLife: 0.48,
+    });
+    this.renderer.stampIchor(endX, endY, '#21690d', '#a8ff33', 10);
+    this._spawnParticles(endX, endY, '#a8ff33', 12, 85);
+    this.audio.venomCannon();
+    s.shake = Math.max(s.shake, 4.8);
+
+    // Check if the straight Heavy Venom Cannon line hits the player -> applies 10 dmg/sec for 7 seconds!
+    const dx = p.x - startX;
+    const dy = p.y - startY;
+    const proj = dx * ux + dy * uy;
+    const perp = Math.abs(-dx * uy + dy * ux);
+    if (p.dashTimer <= 0 && proj >= -p.radius && proj <= segLen + p.radius && perp <= p.radius + 7) {
+      this._damagePlayer(30, e);
+      if (s.mode === 'playing') {
+        p.venomTicksRemaining = 7; // Exact 7 seconds of 10 damage per second!
+        p.venomTickTimer = 1.0;
+        p.venomTickDamage = 10;
+        this._spawnParticles(p.x, p.y, '#a8ff33', 12, 78);
+        this._spawnPopup(p.x, p.y - 22, 'VENOM 7S!', '#a8ff33');
+      }
+    }
+
+    e.venomCooldown = 7.2;
+  }
+
+  _carnifexFireDevourerWave(e) {
+    const baseAngle = e.devourerBaseAngle;
+    const waveIdx = 5 - e.devourerWavesLeft;
+    const waveOffset = ((waveIdx % 2 === 0) ? -1 : 1) * 0.04;
+    const fanSpread = 1.55; // Wide outward fan for 10 bullets per wave!
+    for (let k = 0; k < 10; k++) {
+      const frac = k / 9 - 0.5;
+      const ang = baseAngle + waveOffset + frac * fanSpread;
+      this._fireAcid(
+        e.x + Math.cos(ang) * 14,
+        e.y + Math.sin(ang) * 14,
+        ang,
+        178,
+        14,
+        'devourer',
+        e
+      );
+    }
+    this.audio.devourerBurst();
+    e.devourerWavesLeft -= 1;
+    e.devourerWaveTimer = 0.24;
+  }
+
+  _updateCarnifexBoss(e, dt, dx, dy, dist) {
+    const s = this.state;
+    e.meleeCooldown = Math.max(0, (e.meleeCooldown || 0) - dt);
+    e.bombCooldown = Math.max(0, (e.bombCooldown || 0) - dt);
+    e.venomCooldown = Math.max(0, (e.venomCooldown || 0) - dt);
+    e.devourerCooldown = Math.max(0, (e.devourerCooldown || 0) - dt);
+
+    // 1. Active Bio-Devourer 5-wave burst (5 waves x 10 fanning bullets!)
+    if ((e.devourerWavesLeft || 0) > 0) {
+      e.devourerWaveTimer -= dt;
+      if (e.devourerWaveTimer <= 0) {
+        this._carnifexFireDevourerWave(e);
+      }
+    }
+
+    // 2. Active Heavy Venom Cannon laser telegraph -> fire straight-line Venom Cannon!
+    if ((e.venomTelegraphTimer || 0) > 0) {
+      e.venomTelegraphTimer -= dt;
+      if (e.venomTelegraphTimer <= 0) {
+        e.venomTelegraphTimer = 0;
+        this._fireCarnifexVenomCannon(e);
+      }
+      // Pause forward stomp briefly while locking Venom Cannon beam
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      e.vx *= Math.pow(0.02, dt);
+      e.vy *= Math.pow(0.02, dt);
+      this._constrainEntity(e);
+      return;
+    }
+
+    // Move relentlessly toward the Razorback
+    const dirX = dx / dist;
+    const dirY = dy / dist;
+    e.facingLeft = dx < 0;
+    const moveScale = dist < 44 ? 0.3 : 1;
+    e.x += (dirX * e.speed * moveScale + e.vx) * dt;
+    e.y += (dirY * e.speed * moveScale + e.vy) * dt;
+    e.vx *= Math.pow(0.02, dt);
+    e.vy *= Math.pow(0.02, dt);
+    this._constrainEntity(e);
+
+    // 3. Wide close-range Scything Talon cleave when player is nearby
+    if (dist <= 68 && e.meleeCooldown <= 0) {
+      this._carnifexWideCleave(e);
+    }
+
+    // 4. Launch Tracking Spore Bombs (blow up after 3s)
+    if (e.bombCooldown <= 0 && (s.enemyBombs?.length || 0) < 6) {
+      this._carnifexLaunchBombs(e);
+    }
+
+    // 5. Lock Heavy Venom Cannon straight-line beam
+    if (e.venomCooldown <= 0 && (e.devourerWavesLeft || 0) <= 0) {
+      e.venomAimAngle = Math.atan2(dy, dx);
+      e.venomTelegraphTimer = 0.65;
+      this._spawnPopup(e.x, e.y - 24, 'VENOM LOCK!', '#a8ff33');
+    }
+
+    // 6. Start Bio-Devourer 5-wave x 10-bullet outward fan salvo
+    if (e.devourerCooldown <= 0 && (e.devourerWavesLeft || 0) <= 0 && (e.venomTelegraphTimer || 0) <= 0) {
+      e.devourerWavesLeft = 5;
+      e.devourerWaveTimer = 0;
+      e.devourerBaseAngle = Math.atan2(dy, dx);
+      e.devourerCooldown = 6.2;
+      this._spawnPopup(e.x, e.y - 24, 'DEVOURER!', '#eb8cff');
+      this._carnifexFireDevourerWave(e);
+    }
+  }
+
+  _updateEnemyBombs(dt) {
+    const s = this.state;
+    const p = s.player;
+    const bombs = s.enemyBombs;
+    if (!bombs || bombs.length === 0) return;
+
+    const worldW = s.worldW || WORLD_W;
+    const worldH = s.worldH || WORLD_H;
+
+    for (let i = bombs.length - 1; i >= 0; i--) {
+      const b = bombs[i];
+      b.fuse -= dt;
+
+      // Active tracking steering toward the player/Razorback!
+      const dx = p.x - b.x;
+      const dy = p.y - b.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const targetVx = (dx / dist) * b.speed;
+      const targetVy = (dy / dist) * b.speed;
+      const steer = Math.min(1, dt * 4.2);
+      b.vx += (targetVx - b.vx) * steer;
+      b.vy += (targetVy - b.vy) * steer;
+      b.x = clamp(b.x + b.vx * dt, WALL_PAD + 5, worldW - WALL_PAD - 5);
+      b.y = clamp(b.y + b.vy * dt, WALL_PAD + 5, worldH - WALL_PAD - 5);
+
+      const directHit = Math.hypot(p.x - b.x, p.y - b.y) <= p.radius + 7;
+      if (b.fuse <= 0 || directHit) {
+        bombs.splice(i, 1);
+        this.audio.explosion();
+        this.renderer.stampIchor(b.x, b.y, '#21690d', '#a8ff33', 9);
+        this._spawnExplosion(b.x, b.y, 0.34, 1.85);
+        this._spawnParticles(b.x, b.y, '#a8ff33', 14, 105);
+        this._spawnParticles(b.x, b.y, '#ff511c', 10, 90);
+        this._spawnPopup(b.x, b.y - 12, 'BOOM!', '#a8ff33');
+        s.shake = Math.max(s.shake, 4.2);
+
+        if (Math.hypot(p.x - b.x, p.y - b.y) <= b.blastRadius + p.radius) {
+          this._damagePlayer(b.damage, b.owner || null);
+        }
+      }
+    }
   }
 
   _updateEnemies(dt) {
@@ -3094,6 +3463,11 @@ export class GameEngine {
       let dx = p.x - e.x;
       let dy = p.y - e.y;
       let dist = Math.hypot(dx, dy) || 1;
+
+      if (e.kind === 'carnifex') {
+        this._updateCarnifexBoss(e, dt, dx, dy, dist);
+        continue;
+      }
 
       // Nearby summoned Reivers can draw local Tyranid aggro
       for (let ai = 0; ai < s.allies.length; ai++) {
@@ -3585,11 +3959,13 @@ export class GameEngine {
           const isHeavyEnemy = b.kind === 'barb' || b.kind === 'gauss_orb' || b.kind === 'warpfire';
           const wallColor = b.fromPlayer
             ? '#ffd447'
-            : (b.kind === 'barb' || b.kind === 'chaos_bolt' || b.kind === 'warpfire')
-              ? '#ff511c'
-              : (b.kind === 'gauss' || b.kind === 'gauss_orb')
-                ? '#3df57d'
-                : '#a8ff33';
+            : b.kind === 'devourer'
+              ? '#eb8cff'
+              : (b.kind === 'barb' || b.kind === 'chaos_bolt' || b.kind === 'warpfire')
+                ? '#ff511c'
+                : (b.kind === 'gauss' || b.kind === 'gauss_orb')
+                  ? '#3df57d'
+                  : '#a8ff33';
           this._spawnParticles(b.x, b.y, wallColor, isHeavyEnemy ? 7 : 4, isHeavyEnemy ? 68 : 48);
         }
         s.bullets.splice(i, 1);
@@ -3610,11 +3986,13 @@ export class GameEngine {
           const isHeavyEnemy = b.kind === 'barb' || b.kind === 'gauss_orb' || b.kind === 'warpfire';
           const hitColor = b.fromPlayer
             ? '#ffd447'
-            : (b.kind === 'barb' || b.kind === 'chaos_bolt' || b.kind === 'warpfire')
-              ? '#ff511c'
-              : (b.kind === 'gauss' || b.kind === 'gauss_orb')
-                ? '#3df57d'
-                : '#a8ff33';
+            : b.kind === 'devourer'
+              ? '#eb8cff'
+              : (b.kind === 'barb' || b.kind === 'chaos_bolt' || b.kind === 'warpfire')
+                ? '#ff511c'
+                : (b.kind === 'gauss' || b.kind === 'gauss_orb')
+                  ? '#3df57d'
+                  : '#a8ff33';
           this._spawnParticles(b.x, b.y, hitColor, isHeavyEnemy ? 8 : 5, isHeavyEnemy ? 72 : 55);
           this._spawnExplosion(b.x, b.y, isHeavyEnemy ? 0.24 : 0.16, isHeavyEnemy ? 1.05 : 0.65);
         }
@@ -3654,6 +4032,7 @@ export class GameEngine {
           if (Math.hypot(b.x - e.x, b.y - e.y) <= e.radius + hitPad) {
             b.hitIds.add(e.id);
             const isCrit = b.kind === 'sniper' && (
+              e.kind === 'carnifex' ||
               e.kind === 'warrior' ||
               e.kind === 'barbgaunt' ||
               e.kind === 'immortal' ||
@@ -3667,11 +4046,13 @@ export class GameEngine {
             e.hitFlash = 0.08;
 
             const len = Math.hypot(b.vx, b.vy) || 1;
-            const kbScale = (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
-              ? 0.30
-              : (e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'chaos_marine' || e.kind === 'berzerker')
-                ? 0.50
-                : 1;
+            const kbScale = e.kind === 'carnifex'
+              ? 0.18
+              : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
+                ? 0.30
+                : (e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'chaos_marine' || e.kind === 'berzerker')
+                  ? 0.50
+                  : 1;
             e.vx += (b.vx / len) * (b.knockback || 60) * kbScale;
             e.vy += (b.vy / len) * (b.knockback || 60) * kbScale;
 
@@ -3729,7 +4110,13 @@ export class GameEngine {
         const isGauss = b.kind === 'gauss' || isGaussOrb;
         const isHeavyShot = isBarb || isGaussOrb || isWarpfire;
         const hitR = isHeavyShot ? 3.5 : 2.5;
-        const hitCol = (isBarb || isWarpfire || isChaosBolt) ? '#ff511c' : isGauss ? '#3df57d' : '#a8ff33';
+        const hitCol = b.kind === 'devourer'
+          ? '#eb8cff'
+          : (isBarb || isWarpfire || isChaosBolt)
+            ? '#ff511c'
+            : isGauss
+              ? '#3df57d'
+              : '#a8ff33';
         if (Math.hypot(b.x - p.x, b.y - p.y) <= p.radius + hitR) {
           this._damagePlayer(b.damage, b.owner || null);
           this._spawnParticles(b.x, b.y, hitCol, isHeavyShot ? 10 : 6, isHeavyShot ? 78 : 55);
@@ -3839,8 +4226,9 @@ export class GameEngine {
         e.hp -= Math.round(damage * falloff);
         e.hitFlash = 0.12;
         const push = Math.max(1, d);
-        e.vx += ((e.x - x) / push) * 140;
-        e.vy += ((e.y - y) / push) * 140;
+        const kbMult = e.kind === 'carnifex' ? 0.25 : 1;
+        e.vx += ((e.x - x) / push) * 140 * kbMult;
+        e.vy += ((e.y - y) / push) * 140 * kbMult;
         if (e.hp <= 0) {
           this._killEnemy(j);
         }
@@ -3897,7 +4285,7 @@ export class GameEngine {
       e.kind === 'overlord';
 
     const gained = e.score * s.combo;
-    const creditReward = isChaos ? 40 : 20;
+    const creditReward = e.isWaveBoss ? 250 : isChaos ? 40 : 20;
     s.kills += 1;
     s.credits += creditReward;
     this.profile.credits = s.credits;
@@ -3914,6 +4302,7 @@ export class GameEngine {
       genestealer: ['#1c2b66', '#6284f0'],
       barbgaunt: ['#6e1022', '#ff511c'],
       warrior: ['#6b1448', '#ff475c'],
+      carnifex: ['#6b1448', '#a8ff33'],
       scarab: ['#103b24', '#3df57d'],
       necron_warrior: ['#103b24', '#3df57d'],
       flayed_one: ['#6e1022', '#3df57d'],
@@ -3927,28 +4316,48 @@ export class GameEngine {
     };
     const [ichorMain, ichorHi] = ichorColors[e.kind] || ichorColors.hormagaunt;
 
-    const isBoss = e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster';
+    const isBoss = e.kind === 'carnifex' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster';
     const isElite = e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'chaos_marine' || e.kind === 'berzerker';
     const isHeavy = isBoss || isElite;
-    this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, isBoss ? 15 : isElite ? 11 : 8);
-    this._spawnExplosion(e.x, e.y, isBoss ? 0.36 : isElite ? 0.28 : 0.24, isBoss ? 1.8 : isElite ? 1.25 : 1.0);
-    this._spawnParticles(e.x, e.y, ichorHi, isHeavy ? 14 : 8, 85);
+    this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, e.isWaveBoss ? 22 : isBoss ? 15 : isElite ? 11 : 8);
+    this._spawnExplosion(e.x, e.y, e.isWaveBoss ? 0.5 : isBoss ? 0.36 : isElite ? 0.28 : 0.24, e.isWaveBoss ? 2.6 : isBoss ? 1.8 : isElite ? 1.25 : 1.0);
+    if (e.isWaveBoss) {
+      this._spawnExplosion(e.x - 14, e.y - 10, 0.38, 1.5);
+      this._spawnExplosion(e.x + 14, e.y + 8, 0.42, 1.5);
+      // Dissolve remaining boss spore bombs cleanly upon boss defeat
+      if (s.enemyBombs && s.enemyBombs.length > 0) {
+        for (const bomb of s.enemyBombs) {
+          this._spawnParticles(bomb.x, bomb.y, '#a8ff33', 6, 65);
+        }
+        s.enemyBombs = [];
+      }
+    }
+    this._spawnParticles(e.x, e.y, ichorHi, e.isWaveBoss ? 24 : isHeavy ? 14 : 8, e.isWaveBoss ? 115 : 85);
 
     const scoreLabel = s.combo >= 3 ? `+${gained} X${s.combo}` : `+${gained}`;
     this._spawnPopup(e.x, e.y - 12, scoreLabel, s.combo >= 3 || isHeavy ? '#ffd447' : '#f4f8ff');
     this._spawnPopup(e.x, e.y - 4, `+${creditReward}CR`, '#f5c747');
-    s.shake = Math.max(s.shake, isBoss ? 4.4 : isElite ? 2.8 : 2.0);
+    s.shake = Math.max(s.shake, e.isWaveBoss ? 7.5 : isBoss ? 4.4 : isElite ? 2.8 : 2.0);
     this.audio.xenosDie();
 
     const isTacticus = s.player.armour === 'tacticus';
 
     // Tyranids drop Skulls & Necrons drop Gauss Cores (40% base, 55% Tacticus);
-    // Chaos enemies drop Demon Horns (55%: 2x on Chaos Marines, 4x on Bloodthirsters, 1x on others)!
-    const trophyChance = isChaos ? 0.55 : (isTacticus ? 0.55 : 0.40);
+    // Chaos enemies drop Demon Horns (55%: 2x on Chaos Marines, 4x on Bloodthirsters, 1x on others);
+    // Wave 8 Bosses guarantee a celebratory trophy burst!
+    const trophyChance = e.isWaveBoss ? 1.0 : (isChaos ? 0.55 : (isTacticus ? 0.55 : 0.40));
     const droppedTrophy = Math.random() < trophyChance;
     if (droppedTrophy) {
       const trophyType = isChaos ? 'demon_horn' : (isNecron ? 'gauss_core' : 'skull');
-      const trophyCount = e.kind === 'bloodthirster' ? 4 : e.kind === 'chaos_marine' ? 2 : 1;
+      const trophyCount = e.kind === 'carnifex'
+        ? 5
+        : (e.isWaveBoss && isNecron)
+          ? 5
+          : e.kind === 'bloodthirster'
+            ? 4
+            : e.kind === 'chaos_marine'
+              ? 2
+              : 1;
       const baseAngle = Math.random() * Math.PI * 2;
       for (let t = 0; t < trophyCount; t++) {
         let ox = (Math.random() - 0.5) * 6;
