@@ -348,6 +348,12 @@ export class RetroAudio {
     });
   }
 
+  gaussCorePickup() {
+    [523.25, 698.46, 880, 1174.66].forEach((f, idx) => {
+      this._synthVoice({ type: 'sawtooth', freq: f, duration: 0.075, gain: 0.05, cutoff: 2800, delay: idx * 0.038 });
+    });
+  }
+
   waveStart() {
     [220, 261.63, 329.63, 440].forEach((f, idx) => {
       this._synthVoice({ type: 'sawtooth', freq: f, duration: 0.12, gain: 0.055, cutoff: 1600, delay: idx * 0.07 });

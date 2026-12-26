@@ -8,6 +8,7 @@ import {
   ARMOURY_ARMOURS,
   CAPTAIN_QUEST,
   MISSION_DEFS,
+  GRENADE_CORE_COST,
 } from './game.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -30,6 +31,7 @@ const hud = {
   remainingValue: document.getElementById('remaining-value'),
   creditsValue: document.getElementById('credits-value'),
   skullsValue: document.getElementById('skulls-value'),
+  coresValue: document.getElementById('cores-value'),
   scoreValue: document.getElementById('score-value'),
   bestValue: document.getElementById('best-value'),
   waveBanner: document.getElementById('wave-banner'),
@@ -51,6 +53,7 @@ const hud = {
   missionList: document.getElementById('mission-list'),
   armouryCredits: document.getElementById('armoury-credits'),
   armourySkulls: document.getElementById('armoury-skulls'),
+  armouryCores: document.getElementById('armoury-cores'),
   armouryList: document.getElementById('armoury-list'),
   employmentSkulls: document.getElementById('employment-skulls'),
   employmentBody: document.getElementById('employment-body'),
@@ -131,6 +134,7 @@ function renderHtmlSpritePreviews() {
     dualKnife: renderer.sprites.weapons.dualKnife.icon,
     grenade: renderer.sprites.grenade,
     skull: renderer.sprites.skull,
+    gaussCore: renderer.sprites.gaussCore,
   };
 
   for (const el of document.querySelectorAll('canvas[data-preview]')) {
@@ -255,6 +259,7 @@ function updateHud(state) {
   hud.remainingValue.textContent = padNumber(remaining, 2);
   hud.creditsValue.textContent = String(state.credits);
   hud.skullsValue.textContent = String(state.skulls);
+  hud.coresValue.textContent = String(state.gaussCores || 0);
   hud.scoreValue.textContent = padNumber(state.score, 5);
   hud.bestValue.textContent = padNumber(state.bestScore, 5);
 }
@@ -305,6 +310,7 @@ function setArmouryTab(tab) {
 function renderArmouryShop(state) {
   hud.armouryCredits.textContent = String(state.credits);
   hud.armourySkulls.textContent = String(state.skulls);
+  hud.armouryCores.textContent = String(state.gaussCores || 0);
   hud.armouryList.innerHTML = '';
 
   // Armour tab starts with featured equipable armours (Reiver Armour; Tacticus Armour takes its spot once bought!)
@@ -387,6 +393,30 @@ function renderArmouryShop(state) {
       `;
       hud.armouryList.appendChild(card);
     }
+
+    // Frag Grenade Requisition card — grenades are ONLY refilled by buying them with Necron Gauss Cores!
+    const heldFrags = state.player.grenades;
+    const maxFrags = state.player.maxGrenades;
+    const fragsFull = heldFrags >= maxFrags;
+    const canBuyFrag = !fragsFull && (state.gaussCores || 0) >= GRENADE_CORE_COST;
+    const fragCard = document.createElement('div');
+    fragCard.className = 'upgrade-card upgrade-card-grenade';
+    fragCard.innerHTML = `
+      <div>
+        <div class="weapon-card-head">
+          <canvas class="armoury-grenade-preview" data-preview="grenade" width="7" height="7"></canvas>
+          <strong>FRAG GRENADE (${heldFrags}/${maxFrags})</strong>
+        </div>
+        <small>REQUISITION +1 FRAG GRENADE USING NECRON GAUSS CORES (NO FREE REFILLS)</small>
+      </div>
+      <div class="upgrade-footer">
+        <span class="upgrade-cost">${fragsFull ? 'MAX CAPACITY' : `${GRENADE_CORE_COST} GAUSS CORES`}</span>
+        <button class="upgrade-buy-btn" type="button" data-buy-grenade ${canBuyFrag ? '' : 'disabled'}>
+          ${fragsFull ? 'FULL' : 'BUY +1'}
+        </button>
+      </div>
+    `;
+    hud.armouryList.appendChild(fragCard);
   }
 
   for (const def of UPGRADE_DEFS) {
@@ -893,6 +923,12 @@ hud.armouryList.addEventListener('click', (e) => {
   if (equipWeaponBtn) {
     audio.unlock();
     engine.toggleEquipWeapon(equipWeaponBtn.dataset.equipWeapon);
+    return;
+  }
+  const buyGrenadeBtn = e.target.closest('button[data-buy-grenade]');
+  if (buyGrenadeBtn) {
+    audio.unlock();
+    engine.buyGrenade();
     return;
   }
   const btn = e.target.closest('button[data-upgrade]');

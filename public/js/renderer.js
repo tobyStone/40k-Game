@@ -450,7 +450,7 @@ export class PixelRenderer {
       this._drawLaserSight(ctx, state);
     }
 
-    // 5. Pickups (bobbing 16-bit Med-Stims, Ammo Crates, and Tyranid Skulls)
+    // 5. Pickups (bobbing 16-bit Med-Stims, Ammo Crates, Tyranid Skulls, and Necron Gauss Cores)
     for (const item of state.pickups) {
       // Classic 16-bit expiry blink during final 3 seconds
       if (item.life < 3 && (Math.floor(state.time * 16) & 1) === 0) continue;
@@ -460,15 +460,18 @@ export class PixelRenderer {
         ? this.sprites.medkit
         : item.type === 'skull'
           ? this.sprites.skull
-          : this.sprites.ammo;
+          : item.type === 'gauss_core'
+            ? this.sprites.gaussCore
+            : this.sprites.ammo;
       const ix = Math.round(item.x);
       const iy = Math.round(item.y);
-      this._drawPixelShadow(ctx, ix, iy + 5, item.type === 'skull' ? 8 : 10);
+      const isTrophy = item.type === 'skull' || item.type === 'gauss_core';
+      this._drawPixelShadow(ctx, ix, iy + 5, isTrophy ? 8 : 10);
       ctx.drawImage(sprite, ix - (sprite.width >> 1), iy - (sprite.height >> 1) + bob);
 
-      // Subtle gleaming sparkle on dropped Tyranid skulls so they stand out clearly
-      if (item.type === 'skull' && ((Math.floor(state.time * 6 + item.x) % 4) === 0)) {
-        ctx.fillStyle = '#f4f8ff';
+      // Subtle gleaming sparkle on dropped Tyranid Skulls & Necron Gauss Cores
+      if (isTrophy && ((Math.floor(state.time * 6 + item.x) % 4) === 0)) {
+        ctx.fillStyle = item.type === 'gauss_core' ? '#b8ffd2' : '#f4f8ff';
         ctx.fillRect(ix + 3, iy - 5 + bob, 1, 1);
       }
     }
@@ -781,6 +784,15 @@ export class PixelRenderer {
       this._stampGlow(ctx, this.glows.warm, ft.x + cos * 16, ft.y + sin * 16);
       ctx.globalAlpha = 0.72;
       this._stampGlow(ctx, this.glows.blast, ft.x + cos * 34, ft.y + sin * 34);
+    }
+
+    // Subtle emerald glow under dropped Necron Gauss Cores
+    for (let i = 0; i < state.pickups.length; i++) {
+      const item = state.pickups[i];
+      if (item.type === 'gauss_core') {
+        ctx.globalAlpha = 0.35;
+        this._stampGlow(ctx, this.glows.green, item.x, item.y);
+      }
     }
 
     // Glowing enemy projectiles (acid, crimson Barbgaunt shells, emerald Necron Gauss beams & orbs)

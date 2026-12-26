@@ -53,7 +53,7 @@ export const UPGRADE_DEFS = [
     id: 'munitions',
     category: 'armour',
     name: 'MUNITIONS RIG',
-    desc: '+50% SPECIAL AMMO & +1 FRAG',
+    desc: '+50% SPECIAL AMMO & +1 MAX FRAG',
     maxRank: 3,
     creditCosts: [120, 240, 380],
     skullCosts: [2, 5, 9],
@@ -89,6 +89,7 @@ export const ARMOURY_ARMOURS = [
 ];
 
 export const FINAL_TYRANID_WAVE = 5;
+export const GRENADE_CORE_COST = 2;
 
 export const MISSION_DEFS = [
   {
@@ -339,6 +340,8 @@ function loadProfile() {
   const defaults = {
     credits: 0,
     skulls: 0,
+    gaussCores: 0,
+    grenades: 3,
     rank: 'scout',
     captainQuestSkulls: 0,
     upgrades: { carapace: 0, firepower: 0, munitions: 0, servo: 0 },
@@ -363,15 +366,22 @@ function loadProfile() {
     const rank = (parsed.rank === 'lieutenant' || questSkulls >= CAPTAIN_QUEST.requiredSkulls)
       ? 'lieutenant'
       : 'scout';
+    const munitionsRank = Math.max(0, Math.min(3, Number(parsed.upgrades?.munitions) || 0));
+    const maxGrenades = 5 + munitionsRank;
+    const savedGrenades = parsed.grenades === undefined || parsed.grenades === null
+      ? 3
+      : Math.max(0, Math.min(maxGrenades, Math.floor(Number(parsed.grenades) || 0)));
     return {
       credits: Math.max(0, Number(parsed.credits) || 0),
       skulls: Math.max(0, Number(parsed.skulls) || 0),
+      gaussCores: Math.max(0, Number(parsed.gaussCores) || 0),
+      grenades: savedGrenades,
       rank,
       captainQuestSkulls: rank === 'lieutenant' ? CAPTAIN_QUEST.requiredSkulls : questSkulls,
       upgrades: {
         carapace: Math.max(0, Math.min(4, Number(parsed.upgrades?.carapace) || 0)),
         firepower: Math.max(0, Math.min(4, Number(parsed.upgrades?.firepower) || 0)),
-        munitions: Math.max(0, Math.min(3, Number(parsed.upgrades?.munitions) || 0)),
+        munitions: munitionsRank,
         servo: Math.max(0, Math.min(3, Number(parsed.upgrades?.servo) || 0)),
       },
       unlockedWeapons: { flamer: flamerUnlocked, knife: knifeUnlocked, dualKnife: dualKnifeUnlocked },
@@ -441,6 +451,7 @@ export class GameEngine {
       kills: 0,
       credits: this.profile.credits,
       skulls: this.profile.skulls,
+      gaussCores: this.profile.gaussCores,
       rank: this.profile.rank,
       captainQuestSkulls: this.profile.captainQuestSkulls,
       upgrades: { ...this.profile.upgrades },
@@ -524,7 +535,7 @@ export class GameEngine {
             ? 'flamer'
             : 'bolter',
       arsenal,
-      grenades: 3 + up.munitions,
+      grenades: Math.max(0, Math.min(5 + up.munitions, this.profile.grenades)),
       maxGrenades: 5 + up.munitions,
       grenadeCooldown: 0,
       summonCooldown: 0,
@@ -636,6 +647,26 @@ export class GameEngine {
 
     this.audio.pickup();
     this._spawnPopup(this.state.player.x, this.state.player.y - 16, 'UPGRADED!', '#3df57d');
+    this.hooks.onHudUpdate(this.state);
+    this.hooks.onShipModalChange?.(this.state.shipModal);
+    return true;
+  }
+
+  buyGrenade() {
+    const maxGrenades = 5 + (this.profile.upgrades.munitions || 0);
+    if (this.profile.grenades >= maxGrenades) return false;
+    if (this.profile.gaussCores < GRENADE_CORE_COST) return false;
+
+    this.profile.gaussCores -= GRENADE_CORE_COST;
+    this.profile.grenades += 1;
+    saveProfile(this.profile);
+
+    this.state.gaussCores = this.profile.gaussCores;
+    this.state.player.grenades = this.profile.grenades;
+    this.state.player.maxGrenades = maxGrenades;
+
+    this.audio.pickup();
+    this._spawnPopup(this.state.player.x, this.state.player.y - 16, '+1 FRAG!', '#3df57d');
     this.hooks.onHudUpdate(this.state);
     this.hooks.onShipModalChange?.(this.state.shipModal);
     return true;
@@ -892,9 +923,16 @@ export class GameEngine {
     if (this.state.mode !== 'playing') return;
     const s = this.state;
     const p = s.player;
-    if (p.grenades <= 0 || p.grenadeCooldown > 0) return;
+    if (p.grenadeCooldown > 0) return;
+    if (p.grenades <= 0) {
+      p.grenadeCooldown = 0.4;
+      this._spawnPopup(p.x, p.y - 16, 'NO FRAGS!', '#ff475c');
+      return;
+    }
 
     p.grenades -= 1;
+    this.profile.grenades = p.grenades;
+    saveProfile(this.profile);
     p.grenadeCooldown = 0.55;
 
     const dx = s.mouse.x - p.x;
@@ -1003,11 +1041,10 @@ export class GameEngine {
           s.barrels.push({ x: slot.x, y: slot.y, radius: 7, hp: 30, maxHp: 30, hitFlash: 0 });
         }
       }
-      // Resupply special ammo & 1 frag grenade between waves
+      // Resupply special ammo between waves (Frag Grenades require Gauss Cores in the Armoury!)
       s.player.arsenal.shotgun.reserve = Math.min(48, s.player.arsenal.shotgun.reserve + 8);
       s.player.arsenal.sniper.reserve = Math.min(36, s.player.arsenal.sniper.reserve + 6);
       s.player.arsenal.flamer.reserve = Math.min(400, s.player.arsenal.flamer.reserve + 80);
-      s.player.grenades = Math.min(s.player.maxGrenades, s.player.grenades + 1);
     }
 
     const mission = this.getMissionDef();
@@ -2541,13 +2578,13 @@ export class GameEngine {
       e.kind === 'immortal' ||
       e.kind === 'overlord';
 
-    // Only Tyranids drop physical Tyranid Skulls (40% base, 55% with Tacticus Armour); Necrons phase out cleanly!
-    const skullChance = isTacticus ? 0.55 : 0.40;
-    const droppedSkull = !isNecron && Math.random() < skullChance;
-    if (droppedSkull) {
+    // Tyranids drop Tyranid Skulls; Necrons drop Gauss Cores at the exact same spawn chance (40% base, 55% with Tacticus Armour!)
+    const trophyChance = isTacticus ? 0.55 : 0.40;
+    const droppedTrophy = Math.random() < trophyChance;
+    if (droppedTrophy) {
       const sx = clamp(e.x + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_W - WALL_PAD - 8);
       const sy = clamp(e.y + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_H - WALL_PAD - 8);
-      s.pickups.push({ x: sx, y: sy, type: 'skull', life: 20 });
+      s.pickups.push({ x: sx, y: sy, type: isNecron ? 'gauss_core' : 'skull', life: 20 });
     }
 
     // Healing Med-Stim & Ammo Crate drops (Tacticus Armour adds an extra +5% chance for healing items!)
@@ -2566,7 +2603,7 @@ export class GameEngine {
     }
 
     if (pickupType) {
-      const ox = droppedSkull ? 8 : 0;
+      const ox = droppedTrophy ? 8 : 0;
       s.pickups.push({
         x: clamp(e.x + ox, WALL_PAD + 8, WORLD_W - WALL_PAD - 8),
         y: clamp(e.y, WALL_PAD + 8, WORLD_H - WALL_PAD - 8),
@@ -2620,13 +2657,14 @@ export class GameEngine {
       const dy = p.y - item.y;
       const dist = Math.hypot(dx, dy);
 
-      // Med-stims and ammo lightly magnetize when nearby; Tyranid skulls must be walked over directly
-      if (item.type !== 'skull' && dist < 34 && dist > 0.1) {
+      // Med-stims and ammo lightly magnetize when nearby; Skulls & Gauss Cores must be walked over directly
+      const isTrophy = item.type === 'skull' || item.type === 'gauss_core';
+      if (!isTrophy && dist < 34 && dist > 0.1) {
         item.x += (dx / dist) * 95 * dt;
         item.y += (dy / dist) * 95 * dt;
       }
 
-      const collectRadius = item.type === 'skull' ? p.radius + 6 : p.radius + 7;
+      const collectRadius = isTrophy ? p.radius + 6 : p.radius + 7;
       if (dist < collectRadius) {
         if (item.type === 'medkit') {
           p.hp = Math.min(p.maxHp, p.hp + 50);
@@ -2641,12 +2679,19 @@ export class GameEngine {
           this._spawnParticles(p.x, p.y, '#eb8cff', 4, 42);
           this._spawnPopup(p.x, p.y - 14, '+1 SKULL!', '#f2e4c4');
           this.audio.skullPickup();
+        } else if (item.type === 'gauss_core') {
+          s.gaussCores += 1;
+          this.profile.gaussCores = s.gaussCores;
+          saveProfile(this.profile);
+          this._spawnParticles(p.x, p.y, '#3df57d', 8, 55);
+          this._spawnParticles(p.x, p.y, '#b8ffd2', 5, 42);
+          this._spawnPopup(p.x, p.y - 14, '+1 GAUSS CORE!', '#3df57d');
+          this.audio.gaussCorePickup();
         } else {
           p.arsenal.bolter.mag = p.arsenal.bolter.maxMag;
           p.arsenal.shotgun.reserve = Math.min(48, p.arsenal.shotgun.reserve + 12);
           p.arsenal.sniper.reserve = Math.min(36, p.arsenal.sniper.reserve + 8);
           p.arsenal.flamer.reserve = Math.min(400, p.arsenal.flamer.reserve + 100);
-          p.grenades = Math.min(p.maxGrenades, p.grenades + 1);
           p.reloadTimer = 0;
           s.score += 100;
           this._spawnParticles(p.x, p.y, '#ffd447', 8, 55);

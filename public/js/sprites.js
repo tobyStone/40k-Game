@@ -1406,6 +1406,21 @@ const TYRANID_SKULL = [
   '...........',
 ];
 
+// 11x11 Necron Gauss Core collectible dropped by Necrons (used to requisition Frag Grenades!)
+const GAUSS_CORE = [
+  '..KKKKKKK..',
+  '.K2345432K.',
+  '.K12vVv21K.',
+  'KK2vVeVv2KK',
+  'K1vVeWeVv1K',
+  'K2vVeGeVv2K',
+  'K1vVeeeVv1K',
+  'KK2vVVVv2KK',
+  '.K12vvv21K.',
+  '.K1234321K.',
+  '..KKKKKKK..',
+];
+
 // 14x18 Explosive Promethium Fuel Barrel (shoot to detonate!)
 const BARREL = [
   '...KKKKKKKK...',
@@ -2113,7 +2128,7 @@ export const RAW_SPRITES = {
   FLAYED_ONE_0, FLAYED_ONE_1,
   IMMORTAL_0, IMMORTAL_1,
   OVERLORD_0, OVERLORD_1,
-  MEDKIT, AMMO_CRATE, TYRANID_SKULL, BARREL, GRENADE,
+  MEDKIT, AMMO_CRATE, TYRANID_SKULL, GAUSS_CORE, BARREL, GRENADE,
   MUZZLE_FLASH, ACID_0, ACID_1, BARB_0, BARB_1, GAUSS_ORB_0, GAUSS_ORB_1,
   BOOM_0, BOOM_1, BOOM_2, BOOM_3, BOOM_4,
   TILE_FLOOR_A, TILE_FLOOR_B, TILE_GRATE,
@@ -2200,6 +2215,7 @@ export function createSpriteSheet() {
     medkit: bakeSprite(MEDKIT),
     ammo: bakeSprite(AMMO_CRATE),
     skull: bakeSprite(TYRANID_SKULL),
+    gaussCore: bakeSprite(GAUSS_CORE),
     barrel: bakeSprite(BARREL),
     barrelFlash: bakeSprite(BARREL, '#fff8e6'),
     grenade: bakeSprite(GRENADE),

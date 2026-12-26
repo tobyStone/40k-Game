@@ -195,6 +195,10 @@ body {
   color: #f2e4c4;
 }
 
+.readout-core-val {
+  color: var(--auspex);
+}
+
 .readout-inline {
   display: flex;
   align-items: center;
@@ -715,6 +719,11 @@ body {
   color: #f2e4c4;
 }
 
+.wallet-core {
+  color: var(--auspex);
+  border-color: #167a42;
+}
+
 .armoury-tabs {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -757,6 +766,22 @@ body {
 .upgrade-card-tacticus {
   border-color: var(--gold);
   box-shadow: inset 0 0 14px rgba(245, 199, 71, 0.25);
+}
+
+.upgrade-card-grenade {
+  border-color: var(--auspex);
+  box-shadow: inset 0 0 12px rgba(61, 245, 125, 0.18);
+}
+
+.armoury-grenade-preview {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  padding: 2px;
+  background: #080b14;
+  border: 2px solid var(--auspex);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .armoury-armour-preview {
