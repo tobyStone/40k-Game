@@ -3141,7 +3141,7 @@ export class GameEngine {
         shootCooldown: 2.1,
       },
       daemon_prince: {
-        hp: 1300,
+        hp: 800,
         speed: 56,
         radius: 17,
         contactDamage: 46,
