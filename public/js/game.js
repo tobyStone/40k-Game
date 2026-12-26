@@ -3364,14 +3364,27 @@ export class GameEngine {
 
     const isTacticus = s.player.armour === 'tacticus';
 
-    // Tyranids drop Skulls & Necrons drop Gauss Cores (40% base, 55% Tacticus); Chaos enemies drop Demon Horns (55%)!
+    // Tyranids drop Skulls & Necrons drop Gauss Cores (40% base, 55% Tacticus);
+    // Chaos enemies drop Demon Horns (55%: 2x on Chaos Marines, 4x on Bloodthirsters, 1x on others)!
     const trophyChance = isChaos ? 0.55 : (isTacticus ? 0.55 : 0.40);
     const droppedTrophy = Math.random() < trophyChance;
     if (droppedTrophy) {
-      const sx = clamp(e.x + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_W - WALL_PAD - 8);
-      const sy = clamp(e.y + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_H - WALL_PAD - 8);
       const trophyType = isChaos ? 'demon_horn' : (isNecron ? 'gauss_core' : 'skull');
-      s.pickups.push({ x: sx, y: sy, type: trophyType, life: 20 });
+      const trophyCount = e.kind === 'bloodthirster' ? 4 : e.kind === 'chaos_marine' ? 2 : 1;
+      const baseAngle = Math.random() * Math.PI * 2;
+      for (let t = 0; t < trophyCount; t++) {
+        let ox = (Math.random() - 0.5) * 6;
+        let oy = (Math.random() - 0.5) * 6;
+        if (trophyCount > 1) {
+          const ang = baseAngle + (t / trophyCount) * Math.PI * 2;
+          const rad = trophyCount >= 4 ? 10 : 7;
+          ox = Math.cos(ang) * rad;
+          oy = Math.sin(ang) * rad;
+        }
+        const sx = clamp(e.x + ox, WALL_PAD + 8, WORLD_W - WALL_PAD - 8);
+        const sy = clamp(e.y + oy, WALL_PAD + 8, WORLD_H - WALL_PAD - 8);
+        s.pickups.push({ x: sx, y: sy, type: trophyType, life: 20 });
+      }
     }
 
     // Healing Med-Stim & Ammo Crate drops (Tacticus Armour adds +5% heal chance; tough Chaos elites drop more!)
