@@ -362,6 +362,7 @@ function loadProfile() {
     credits: 0,
     skulls: 0,
     gaussCores: 0,
+    demonHorns: 0,
     grenades: 3,
     rank: 'scout',
     captainQuestSkulls: 0,
@@ -418,6 +419,7 @@ function loadProfile() {
       credits: Math.max(0, Number(parsed.credits) || 0),
       skulls: Math.max(0, Number(parsed.skulls) || 0),
       gaussCores: Math.max(0, Number(parsed.gaussCores) || 0),
+      demonHorns: Math.max(0, Number(parsed.demonHorns) || 0),
       grenades: savedGrenades,
       rank,
       captainQuestSkulls: ltUnlocked ? CAPTAIN_QUEST.requiredSkulls : questSkulls,
@@ -499,6 +501,7 @@ export class GameEngine {
       credits: this.profile.credits,
       skulls: this.profile.skulls,
       gaussCores: this.profile.gaussCores,
+      demonHorns: this.profile.demonHorns,
       rank: this.profile.rank,
       captainQuestSkulls: this.profile.captainQuestSkulls,
       captainRankSkulls: this.profile.captainRankSkulls,
@@ -2890,13 +2893,14 @@ export class GameEngine {
 
     const isTacticus = s.player.armour === 'tacticus';
 
-    // Tyranids drop Tyranid Skulls; Necrons drop Gauss Cores (40% base, 55% with Tacticus); Chaos elites pay +40 CR!
-    const trophyChance = isTacticus ? 0.55 : 0.40;
-    const droppedTrophy = !isChaos && Math.random() < trophyChance;
+    // Tyranids drop Skulls & Necrons drop Gauss Cores (40% base, 55% Tacticus); Chaos enemies drop Demon Horns (55%)!
+    const trophyChance = isChaos ? 0.55 : (isTacticus ? 0.55 : 0.40);
+    const droppedTrophy = Math.random() < trophyChance;
     if (droppedTrophy) {
       const sx = clamp(e.x + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_W - WALL_PAD - 8);
       const sy = clamp(e.y + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_H - WALL_PAD - 8);
-      s.pickups.push({ x: sx, y: sy, type: isNecron ? 'gauss_core' : 'skull', life: 20 });
+      const trophyType = isChaos ? 'demon_horn' : (isNecron ? 'gauss_core' : 'skull');
+      s.pickups.push({ x: sx, y: sy, type: trophyType, life: 20 });
     }
 
     // Healing Med-Stim & Ammo Crate drops (Tacticus Armour adds +5% heal chance; tough Chaos elites drop more!)
@@ -2975,8 +2979,8 @@ export class GameEngine {
       const dy = p.y - item.y;
       const dist = Math.hypot(dx, dy);
 
-      // Med-stims and ammo lightly magnetize when nearby; Skulls & Gauss Cores must be walked over directly
-      const isTrophy = item.type === 'skull' || item.type === 'gauss_core';
+      // Med-stims and ammo lightly magnetize when nearby; Skulls, Gauss Cores & Demon Horns must be walked over directly
+      const isTrophy = item.type === 'skull' || item.type === 'gauss_core' || item.type === 'demon_horn';
       if (!isTrophy && dist < 34 && dist > 0.1) {
         item.x += (dx / dist) * 95 * dt;
         item.y += (dy / dist) * 95 * dt;
@@ -3005,6 +3009,14 @@ export class GameEngine {
           this._spawnParticles(p.x, p.y, '#b8ffd2', 5, 42);
           this._spawnPopup(p.x, p.y - 14, '+1 GAUSS CORE!', '#3df57d');
           this.audio.gaussCorePickup();
+        } else if (item.type === 'demon_horn') {
+          s.demonHorns += 1;
+          this.profile.demonHorns = s.demonHorns;
+          saveProfile(this.profile);
+          this._spawnParticles(p.x, p.y, '#ff475c', 8, 55);
+          this._spawnParticles(p.x, p.y, '#ffd447', 5, 42);
+          this._spawnPopup(p.x, p.y - 14, '+1 DEMON HORN!', '#ff475c');
+          this.audio.demonHornPickup();
         } else {
           p.arsenal.bolter.mag = p.arsenal.bolter.maxMag;
           p.arsenal.shotgun.reserve = Math.min(48, p.arsenal.shotgun.reserve + 12);

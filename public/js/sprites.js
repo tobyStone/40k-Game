@@ -1675,6 +1675,21 @@ const GAUSS_CORE = [
   '..KKKKKKK..',
 ];
 
+// 11x11 Khorne Demon Horns collectible dropped by Chaos mission enemies
+const DEMON_HORN = [
+  '..K.....K..',
+  '.K5K...K5K.',
+  'K32K...K23K',
+  'K2rK...Kr2K',
+  'KrRK...KRrK',
+  'KRRtK.KtRRK',
+  '.KRttKttRK.',
+  '..KRYIYRK..',
+  '...KrYrK...',
+  '....KKK....',
+  '...........',
+];
+
 // 14x18 Explosive Promethium Fuel Barrel (shoot to detonate!)
 const BARREL = [
   '...KKKKKKKK...',
@@ -2491,7 +2506,7 @@ export const RAW_SPRITES = {
   CHAOS_MARINE_0, CHAOS_MARINE_1,
   BERZERKER_0, BERZERKER_1,
   BLOODTHIRSTER_0, BLOODTHIRSTER_1,
-  MEDKIT, AMMO_CRATE, TYRANID_SKULL, GAUSS_CORE, BARREL, GRENADE,
+  MEDKIT, AMMO_CRATE, TYRANID_SKULL, GAUSS_CORE, DEMON_HORN, BARREL, GRENADE,
   MUZZLE_FLASH, ACID_0, ACID_1, BARB_0, BARB_1, GAUSS_ORB_0, GAUSS_ORB_1, WARPFIRE_0, WARPFIRE_1,
   BOOM_0, BOOM_1, BOOM_2, BOOM_3, BOOM_4,
   TILE_FLOOR_A, TILE_FLOOR_B, TILE_GRATE,
@@ -2585,6 +2600,7 @@ export function createSpriteSheet() {
     ammo: bakeSprite(AMMO_CRATE),
     skull: bakeSprite(TYRANID_SKULL),
     gaussCore: bakeSprite(GAUSS_CORE),
+    demonHorn: bakeSprite(DEMON_HORN),
     barrel: bakeSprite(BARREL),
     barrelFlash: bakeSprite(BARREL, '#fff8e6'),
     grenade: bakeSprite(GRENADE),

@@ -199,6 +199,10 @@ body {
   color: var(--auspex);
 }
 
+.readout-horn-val {
+  color: #ff5c70;
+}
+
 .readout-inline {
   display: flex;
   align-items: center;
@@ -744,6 +748,11 @@ body {
 .wallet-core {
   color: var(--auspex);
   border-color: #167a42;
+}
+
+.wallet-horn {
+  color: #ff5c70;
+  border-color: var(--crimson-dark);
 }
 
 .armoury-tabs {

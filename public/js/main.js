@@ -33,6 +33,7 @@ const hud = {
   creditsValue: document.getElementById('credits-value'),
   skullsValue: document.getElementById('skulls-value'),
   coresValue: document.getElementById('cores-value'),
+  hornsValue: document.getElementById('horns-value'),
   scoreValue: document.getElementById('score-value'),
   bestValue: document.getElementById('best-value'),
   waveBanner: document.getElementById('wave-banner'),
@@ -55,9 +56,11 @@ const hud = {
   armouryCredits: document.getElementById('armoury-credits'),
   armourySkulls: document.getElementById('armoury-skulls'),
   armouryCores: document.getElementById('armoury-cores'),
+  armouryHorns: document.getElementById('armoury-horns'),
   armouryList: document.getElementById('armoury-list'),
   employmentSkulls: document.getElementById('employment-skulls'),
   employmentCores: document.getElementById('employment-cores'),
+  employmentHorns: document.getElementById('employment-horns'),
   employmentBody: document.getElementById('employment-body'),
   slotBolterAmmo: document.getElementById('slot-bolter-ammo'),
   slotShotgunAmmo: document.getElementById('slot-shotgun-ammo'),
@@ -145,6 +148,7 @@ function renderHtmlSpritePreviews() {
     grenade: renderer.sprites.grenade,
     skull: renderer.sprites.skull,
     gaussCore: renderer.sprites.gaussCore,
+    demonHorn: renderer.sprites.demonHorn,
   };
 
   for (const el of document.querySelectorAll('canvas[data-preview]')) {
@@ -290,6 +294,7 @@ function updateHud(state) {
   hud.creditsValue.textContent = String(state.credits);
   hud.skullsValue.textContent = String(state.skulls);
   hud.coresValue.textContent = String(state.gaussCores || 0);
+  hud.hornsValue.textContent = String(state.demonHorns || 0);
   hud.scoreValue.textContent = padNumber(state.score, 5);
   hud.bestValue.textContent = padNumber(state.bestScore, 5);
 }
@@ -351,6 +356,7 @@ function renderArmouryShop(state) {
   hud.armouryCredits.textContent = String(state.credits);
   hud.armourySkulls.textContent = String(state.skulls);
   hud.armouryCores.textContent = String(state.gaussCores || 0);
+  hud.armouryHorns.textContent = String(state.demonHorns || 0);
   hud.armouryList.innerHTML = '';
 
   // Armour tab starts with featured equipable armours (Reiver Armour; Tacticus Armour takes its spot once bought!)
@@ -502,6 +508,7 @@ function renderArmouryShop(state) {
 function renderEmploymentOffice(state) {
   hud.employmentSkulls.textContent = String(state.skulls);
   hud.employmentCores.textContent = String(state.gaussCores || 0);
+  hud.employmentHorns.textContent = String(state.demonHorns || 0);
   const body = hud.employmentBody;
 
   if (!state.unlockedArmour.tacticus) {
