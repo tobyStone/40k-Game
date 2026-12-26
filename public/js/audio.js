@@ -331,6 +331,20 @@ export class RetroAudio {
     });
   }
 
+  chaosBolter() {
+    if (!this._allowSfx('chaosBolter', 0.05)) return;
+    // Heavy raspy Heretic Astartes Bolter bark!
+    this._toneDrop('sawtooth', 180, 44, 0.11, 0.08);
+    this._noise(0.075, 0.075, 1100, 'bandpass');
+  }
+
+  warpfire() {
+    if (!this._allowSfx('warpfire', 0.07)) return;
+    // Roaring Khorne Bloodthirster warpfire blast!
+    this._toneDrop('sawtooth', 260, 48, 0.25, 0.1);
+    this._noise(0.2, 0.085, 650, 'lowpass');
+  }
+
   playerHit() {
     this._toneDrop('sawtooth', 160, 44, 0.2, 0.11);
     this._noise(0.14, 0.09, 550, 'lowpass');

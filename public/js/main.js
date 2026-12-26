@@ -131,6 +131,11 @@ function renderHtmlSpritePreviews() {
     flayed_one: renderer.sprites.flayed_one.frames[0],
     immortal: renderer.sprites.immortal.frames[0],
     overlord: renderer.sprites.overlord.frames[0],
+    bloodletter: renderer.sprites.bloodletter.frames[0],
+    flesh_hound: renderer.sprites.flesh_hound.frames[0],
+    chaos_marine: renderer.sprites.chaos_marine.frames[0],
+    berzerker: renderer.sprites.berzerker.frames[0],
+    bloodthirster: renderer.sprites.bloodthirster.frames[0],
     bolter: renderer.sprites.weapons.bolter.e,
     shotgun: renderer.sprites.weapons.shotgun.e,
     sniper: renderer.sprites.weapons.sniper.e,
@@ -291,7 +296,17 @@ function updateHud(state) {
 
 function showWaveBanner(waveNum, missionId = engine.state.missionId) {
   let subtitle;
-  if (missionId === 'necron_incursion') {
+  if (missionId === 'chaos_incursion') {
+    subtitle = waveNum === 1
+      ? 'BLOODLETTERS & CHAOS MARINES'
+      : waveNum === 2
+        ? 'FLESH HOUNDS OF KHORNE'
+        : waveNum === 3
+          ? 'KHORNE BERZERKER ASSAULT'
+          : waveNum === 4
+            ? 'BLOODTHIRSTER MANIFESTS!'
+            : 'FINAL KHORNE WARP BREACH!';
+  } else if (missionId === 'necron_incursion') {
     subtitle = waveNum === 1
       ? 'SCARAB SWARM & NECRON WARRIORS'
       : waveNum === 2
@@ -717,9 +732,9 @@ function renderMissionList(state) {
   hud.missionList.innerHTML = '';
   for (const m of MISSION_DEFS) {
     const cleared = Boolean(state.completedMissions?.[m.id]);
-    const isNecron = m.accent === 'necron';
+    const accentClass = m.accent === 'necron' ? ' is-necron' : m.accent === 'chaos' ? ' is-chaos' : '';
     const card = document.createElement('div');
-    card.className = `mission-card${isNecron ? ' is-necron' : ''}`;
+    card.className = `mission-card${accentClass}`;
     card.innerHTML = `
       <div class="mission-card-left">
         <canvas class="mission-preview" data-preview="${m.preview}" width="26" height="26"></canvas>

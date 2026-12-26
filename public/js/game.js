@@ -118,6 +118,19 @@ export const MISSION_DEFS = [
     victoryTitle: 'NECRONS PURGED!',
     clearPopup: 'TOMB SILENCED!',
   },
+  {
+    id: 'chaos_incursion',
+    code: 'MISSION 03',
+    name: 'CHAOS INCURSION',
+    subtitle: 'CHAOS MARINES & DAEMONS OF KHORNE // WARP RIFT 08',
+    desc: 'Fewer, far tougher elites: Chaos Space Marines, Bloodletters, Flesh Hounds, Khorne Berzerkers & Bloodthirsters.',
+    waves: 5,
+    preview: 'bloodthirster',
+    accent: 'chaos',
+    victoryKicker: 'WARP RIFT SEALED // KHORNE HOST BANISHED',
+    victoryTitle: 'CHAOS BANISHED!',
+    clearPopup: 'WARP RIFT SEALED!',
+  },
 ];
 
 export const CAPTAIN_QUEST = {
@@ -360,7 +373,7 @@ function loadProfile() {
     equippedWeapons: { flamer: false, knife: false, dualKnife: false },
     unlockedArmour: { reiver: false, tacticus: false },
     equippedArmour: { reiver: false, tacticus: false },
-    completedMissions: { tyranid_outbreach: false, necron_incursion: false },
+    completedMissions: { tyranid_outbreach: false, necron_incursion: false, chaos_incursion: false },
   };
   try {
     const raw = localStorage.getItem(SAVE_PROFILE_KEY);
@@ -431,6 +444,7 @@ function loadProfile() {
       completedMissions: {
         tyranid_outbreach: Boolean(parsed.completedMissions?.tyranid_outbreach),
         necron_incursion: Boolean(parsed.completedMissions?.necron_incursion),
+        chaos_incursion: Boolean(parsed.completedMissions?.chaos_incursion),
       },
     };
   } catch {
@@ -1217,9 +1231,20 @@ export class GameEngine {
 
     const mission = this.getMissionDef();
     const isNecron = mission.id === 'necron_incursion';
+    const isChaos = mission.id === 'chaos_incursion';
     const queue = [];
 
-    if (isNecron) {
+    if (isChaos) {
+      // Chaos Incursion: FEWER, MUCH TOUGHER enemies — Chaos Space Marines & Daemons of Khorne!
+      const chaosWaves = {
+        1: ['bloodletter', 'chaos_marine', 'bloodletter', 'chaos_marine', 'flesh_hound'],
+        2: ['chaos_marine', 'flesh_hound', 'bloodletter', 'chaos_marine', 'flesh_hound', 'bloodletter'],
+        3: ['chaos_marine', 'berzerker', 'bloodletter', 'flesh_hound', 'chaos_marine', 'berzerker', 'bloodletter'],
+        4: ['chaos_marine', 'berzerker', 'flesh_hound', 'bloodletter', 'chaos_marine', 'berzerker', 'bloodletter', 'bloodthirster'],
+        5: ['chaos_marine', 'berzerker', 'flesh_hound', 'bloodthirster', 'bloodletter', 'chaos_marine', 'berzerker', 'bloodletter', 'bloodthirster'],
+      };
+      queue.push(...(chaosWaves[waveNum] || chaosWaves[5]));
+    } else if (isNecron) {
       if (waveNum >= mission.waves) {
         // Wave 5 Final Necron Incursion (20 Necrons):
         // 5 Scarabs, 5 Necron Warriors, 3 Flayed Ones, 5 Immortals, 2 Tomb Overlords
@@ -1270,7 +1295,7 @@ export class GameEngine {
     }
 
     s.spawnQueue = queue;
-    s.spawnTimer = 0.45;
+    s.spawnTimer = isChaos ? 0.65 : 0.45;
     this.audio.waveStart();
     this.hooks.onWaveStart(waveNum, mission.id);
     const isFinalWave = waveNum >= mission.waves;
@@ -1278,7 +1303,9 @@ export class GameEngine {
       WORLD_W / 2,
       WORLD_H / 2 - 22,
       isFinalWave ? `FINAL WAVE ${waveNum}!` : `WAVE ${waveNum}!`,
-      isFinalWave ? (isNecron ? '#3df57d' : '#ff475c') : (isNecron ? '#8fff24' : '#ffd447')
+      isFinalWave
+        ? (isNecron ? '#3df57d' : '#ff475c')
+        : (isChaos ? '#ff511c' : isNecron ? '#8fff24' : '#ffd447')
     );
   }
 
@@ -1777,7 +1804,8 @@ export class GameEngine {
       if (s.spawnTimer <= 0 && s.enemies.length < 26) {
         const kind = s.spawnQueue.shift();
         this._spawnEnemy(kind);
-        s.spawnTimer = Math.max(0.3, 1.05 - s.wave * 0.07);
+        const isChaos = s.missionId === 'chaos_incursion';
+        s.spawnTimer = isChaos ? Math.max(0.75, 1.35 - s.wave * 0.08) : Math.max(0.3, 1.05 - s.wave * 0.07);
       }
     } else if (s.enemies.length === 0) {
       const mission = this.getMissionDef();
@@ -1927,6 +1955,57 @@ export class GameEngine {
         animSpeed: 6,
         shootCooldown: 2.0,
       },
+      // ---------- CHAOS INCURSION (CHAOS MARINES & DAEMONS OF KHORNE) ----------
+      bloodletter: {
+        hp: 95 + wave * 12,
+        speed: 62 + Math.min(20, wave * 2.0),
+        radius: 7,
+        contactDamage: 24,
+        rangedDamage: 0,
+        score: 340,
+        animSpeed: 10,
+        weaveSign: Math.random() > 0.5 ? 1 : -1,
+      },
+      flesh_hound: {
+        hp: 115 + wave * 14,
+        speed: 78 + Math.min(22, wave * 2.0),
+        radius: 7.5,
+        contactDamage: 26,
+        rangedDamage: 0,
+        score: 380,
+        animSpeed: 13,
+        weaveSign: Math.random() > 0.5 ? 1 : -1,
+      },
+      chaos_marine: {
+        hp: 145 + wave * 16,
+        speed: 40 + Math.min(12, wave * 1.4),
+        radius: 8,
+        contactDamage: 22,
+        rangedDamage: 22,
+        score: 450,
+        animSpeed: 7,
+        shootCooldown: 1.35 + Math.random() * 0.5,
+      },
+      berzerker: {
+        hp: 195 + wave * 20,
+        speed: 66 + Math.min(18, wave * 1.8),
+        radius: 8.5,
+        contactDamage: 34,
+        rangedDamage: 0,
+        score: 560,
+        animSpeed: 11,
+        weaveSign: Math.random() > 0.5 ? 1 : -1,
+      },
+      bloodthirster: {
+        hp: 340 + wave * 35,
+        speed: 42 + Math.min(12, wave * 1.2),
+        radius: 11,
+        contactDamage: 42,
+        rangedDamage: 32,
+        score: 1100,
+        animSpeed: 7,
+        shootCooldown: 2.1,
+      },
     };
 
     const cfg = templates[kind];
@@ -1996,11 +2075,14 @@ export class GameEngine {
         // Implacable slow Necron silver tide march
         if (dist < 92) moveScale = 0.25;
         else moveScale = 0.85;
-      } else if (e.kind === 'immortal') {
-        if (dist < 108) moveScale = 0.2;
-        else moveScale = 0.8;
-      } else if ((e.kind === 'genestealer' || e.kind === 'flayed_one') && dist > 36) {
-        // Agile Space Hulk / Flayed One flanking weave!
+      } else if (e.kind === 'immortal' || e.kind === 'chaos_marine') {
+        if (dist < 104) moveScale = 0.25;
+        else moveScale = 0.82;
+      } else if (
+        (e.kind === 'genestealer' || e.kind === 'flayed_one' || e.kind === 'bloodletter' || e.kind === 'flesh_hound' || e.kind === 'berzerker') &&
+        dist > 34
+      ) {
+        // Agile Space Hulk / Khorne Daemon flanking weave!
         const strafe = Math.sin(s.time * 5.5 + e.animOffset) * 0.55 * e.weaveSign;
         const px = -dirY * strafe;
         const py = dirX * strafe;
@@ -2033,17 +2115,23 @@ export class GameEngine {
 
       this._constrainEntity(e);
 
-      // Ranged bio-attacks & Necron Gauss weaponry
+      // Ranged bio-attacks, Necron Gauss weaponry & Chaos Bolters / Khorne Warpfire
       if (
         e.kind === 'termagant' ||
         e.kind === 'warrior' ||
         e.kind === 'barbgaunt' ||
         e.kind === 'necron_warrior' ||
         e.kind === 'immortal' ||
-        e.kind === 'overlord'
+        e.kind === 'overlord' ||
+        e.kind === 'chaos_marine' ||
+        e.kind === 'bloodthirster'
       ) {
         e.shootCooldown -= dt;
-        const fireRange = e.kind === 'barbgaunt' ? 260 : (e.kind === 'immortal' || e.kind === 'overlord') ? 245 : 215;
+        const fireRange = e.kind === 'barbgaunt'
+          ? 260
+          : (e.kind === 'immortal' || e.kind === 'overlord' || e.kind === 'chaos_marine' || e.kind === 'bloodthirster')
+            ? 245
+            : 215;
         if (e.shootCooldown <= 0 && dist < fireRange) {
           const baseAngle = Math.atan2(dy, dx);
           if (e.kind === 'termagant') {
@@ -2072,6 +2160,21 @@ export class GameEngine {
             this._fireAcid(e.x, e.y, baseAngle + 0.22, 145, oDmg, 'gauss_orb');
             e.shootCooldown = 2.35 + Math.random() * 0.55;
             this.audio.gaussHeavy();
+          } else if (e.kind === 'chaos_marine') {
+            // Heavy twin Heretic Bolter burst!
+            const cDmg = e.rangedDamage || 22;
+            this._fireAcid(e.x, e.y, baseAngle - 0.06, 195, cDmg, 'chaos_bolt');
+            this._fireAcid(e.x, e.y, baseAngle + 0.06, 195, cDmg, 'chaos_bolt');
+            e.shootCooldown = 1.85 + Math.random() * 0.5;
+            this.audio.chaosBolter();
+          } else if (e.kind === 'bloodthirster') {
+            // Triple Khorne Bloodthirster Warpfire Orb blast!
+            const bDmg = e.rangedDamage || 32;
+            this._fireAcid(e.x, e.y, baseAngle - 0.24, 140, bDmg, 'warpfire');
+            this._fireAcid(e.x, e.y, baseAngle, 148, bDmg, 'warpfire');
+            this._fireAcid(e.x, e.y, baseAngle + 0.24, 140, bDmg, 'warpfire');
+            e.shootCooldown = 2.4 + Math.random() * 0.55;
+            this.audio.warpfire();
           } else {
             const wDmg = e.rangedDamage || 16;
             this._fireAcid(e.x, e.y, baseAngle - 0.16, 148, wDmg, 'acid');
@@ -2403,7 +2506,7 @@ export class GameEngine {
       damage,
       kind,
       fromPlayer: false,
-      life: (kind === 'barb' || kind === 'gauss_orb') ? 2.9 : 2.3,
+      life: (kind === 'barb' || kind === 'gauss_orb' || kind === 'warpfire') ? 2.9 : 2.3,
     });
   }
 
@@ -2429,10 +2532,10 @@ export class GameEngine {
         b.y > WORLD_H - WALL_PAD
       ) {
         if (b.kind !== 'flame') {
-          const isHeavyEnemy = b.kind === 'barb' || b.kind === 'gauss_orb';
+          const isHeavyEnemy = b.kind === 'barb' || b.kind === 'gauss_orb' || b.kind === 'warpfire';
           const wallColor = b.fromPlayer
             ? '#ffd447'
-            : b.kind === 'barb'
+            : (b.kind === 'barb' || b.kind === 'chaos_bolt' || b.kind === 'warpfire')
               ? '#ff511c'
               : (b.kind === 'gauss' || b.kind === 'gauss_orb')
                 ? '#3df57d'
@@ -2445,7 +2548,7 @@ export class GameEngine {
 
       let hitWall = false;
       for (const obs of this.obstacles) {
-        if (circleIntersectsRect(b.x, b.y, (b.kind === 'barb' || b.kind === 'gauss_orb') ? 2.6 : 1.8, obs)) {
+        if (circleIntersectsRect(b.x, b.y, (b.kind === 'barb' || b.kind === 'gauss_orb' || b.kind === 'warpfire') ? 2.6 : 1.8, obs)) {
           hitWall = true;
           break;
         }
@@ -2454,10 +2557,10 @@ export class GameEngine {
         if (b.kind === 'flame') {
           if (Math.random() < 0.35) this._spawnParticles(b.x, b.y, '#ff511c', 2, 28);
         } else {
-          const isHeavyEnemy = b.kind === 'barb' || b.kind === 'gauss_orb';
+          const isHeavyEnemy = b.kind === 'barb' || b.kind === 'gauss_orb' || b.kind === 'warpfire';
           const hitColor = b.fromPlayer
             ? '#ffd447'
-            : b.kind === 'barb'
+            : (b.kind === 'barb' || b.kind === 'chaos_bolt' || b.kind === 'warpfire')
               ? '#ff511c'
               : (b.kind === 'gauss' || b.kind === 'gauss_orb')
                 ? '#3df57d'
@@ -2501,17 +2604,23 @@ export class GameEngine {
           if (Math.hypot(b.x - e.x, b.y - e.y) <= e.radius + hitPad) {
             b.hitIds.add(e.id);
             const isCrit = b.kind === 'sniper' && (
-              e.kind === 'warrior' || e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'overlord'
+              e.kind === 'warrior' ||
+              e.kind === 'barbgaunt' ||
+              e.kind === 'immortal' ||
+              e.kind === 'overlord' ||
+              e.kind === 'chaos_marine' ||
+              e.kind === 'berzerker' ||
+              e.kind === 'bloodthirster'
             );
             const dmg = isCrit ? Math.round(b.damage * 1.35) : b.damage;
             e.hp -= dmg;
             e.hitFlash = 0.08;
 
             const len = Math.hypot(b.vx, b.vy) || 1;
-            const kbScale = (e.kind === 'warrior' || e.kind === 'overlord')
-              ? 0.35
-              : (e.kind === 'barbgaunt' || e.kind === 'immortal')
-                ? 0.55
+            const kbScale = (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
+              ? 0.30
+              : (e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'chaos_marine' || e.kind === 'berzerker')
+                ? 0.50
                 : 1;
             e.vx += (b.vx / len) * (b.knockback || 60) * kbScale;
             e.vy += (b.vy / len) * (b.knockback || 60) * kbScale;
@@ -2522,15 +2631,23 @@ export class GameEngine {
               e.kind === 'flayed_one' ||
               e.kind === 'immortal' ||
               e.kind === 'overlord';
+            const isChaosEnemy =
+              e.kind === 'bloodletter' ||
+              e.kind === 'flesh_hound' ||
+              e.kind === 'chaos_marine' ||
+              e.kind === 'berzerker' ||
+              e.kind === 'bloodthirster';
             const sparkColor = b.kind === 'flame'
               ? '#ff8a24'
               : isNecronEnemy
                 ? '#3df57d'
-                : e.kind === 'genestealer'
-                  ? '#6284f0'
-                  : e.kind === 'barbgaunt'
-                    ? '#ff511c'
-                    : '#eb8cff';
+                : isChaosEnemy
+                  ? '#ff475c'
+                  : e.kind === 'genestealer'
+                    ? '#6284f0'
+                    : e.kind === 'barbgaunt'
+                      ? '#ff511c'
+                      : '#eb8cff';
             this._spawnParticles(b.x, b.y, sparkColor, b.kind === 'flame' ? 2 : 5, b.kind === 'flame' ? 35 : 65);
             if (isCrit) {
               this._spawnPopup(e.x, e.y - 14, 'CRIT!', '#8fff24');
@@ -2556,11 +2673,13 @@ export class GameEngine {
         }
       } else {
         const isBarb = b.kind === 'barb';
+        const isWarpfire = b.kind === 'warpfire';
+        const isChaosBolt = b.kind === 'chaos_bolt';
         const isGaussOrb = b.kind === 'gauss_orb';
         const isGauss = b.kind === 'gauss' || isGaussOrb;
-        const isHeavyShot = isBarb || isGaussOrb;
+        const isHeavyShot = isBarb || isGaussOrb || isWarpfire;
         const hitR = isHeavyShot ? 3.5 : 2.5;
-        const hitCol = isBarb ? '#ff511c' : isGauss ? '#3df57d' : '#a8ff33';
+        const hitCol = (isBarb || isWarpfire || isChaosBolt) ? '#ff511c' : isGauss ? '#3df57d' : '#a8ff33';
         if (Math.hypot(b.x - p.x, b.y - p.y) <= p.radius + hitR) {
           this._damagePlayer(b.damage);
           this._spawnParticles(b.x, b.y, hitCol, isHeavyShot ? 10 : 6, isHeavyShot ? 78 : 55);
@@ -2712,9 +2831,23 @@ export class GameEngine {
     }
     s.comboTimer = s.comboMaxTime;
 
+    const isChaos =
+      e.kind === 'bloodletter' ||
+      e.kind === 'flesh_hound' ||
+      e.kind === 'chaos_marine' ||
+      e.kind === 'berzerker' ||
+      e.kind === 'bloodthirster';
+    const isNecron =
+      e.kind === 'scarab' ||
+      e.kind === 'necron_warrior' ||
+      e.kind === 'flayed_one' ||
+      e.kind === 'immortal' ||
+      e.kind === 'overlord';
+
     const gained = e.score * s.combo;
+    const creditReward = isChaos ? 40 : 20;
     s.kills += 1;
-    s.credits += 20;
+    s.credits += creditReward;
     this.profile.credits = s.credits;
     saveProfile(this.profile);
     s.score += gained;
@@ -2734,46 +2867,51 @@ export class GameEngine {
       flayed_one: ['#6e1022', '#3df57d'],
       immortal: ['#165934', '#b8ffd2'],
       overlord: ['#165934', '#ffd447'],
+      bloodletter: ['#6e1022', '#ff475c'],
+      flesh_hound: ['#6e1022', '#ff511c'],
+      chaos_marine: ['#6e1022', '#ffd447'],
+      berzerker: ['#851224', '#ff475c'],
+      bloodthirster: ['#6e1022', '#ffd447'],
     };
     const [ichorMain, ichorHi] = ichorColors[e.kind] || ichorColors.hormagaunt;
 
-    const isBoss = e.kind === 'warrior' || e.kind === 'overlord';
-    const isElite = e.kind === 'barbgaunt' || e.kind === 'immortal';
+    const isBoss = e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster';
+    const isElite = e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'chaos_marine' || e.kind === 'berzerker';
     const isHeavy = isBoss || isElite;
-    this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, isBoss ? 14 : isElite ? 11 : 8);
-    this._spawnExplosion(e.x, e.y, isBoss ? 0.34 : isElite ? 0.28 : 0.24, isBoss ? 1.6 : isElite ? 1.25 : 1.0);
-    this._spawnParticles(e.x, e.y, ichorHi, isHeavy ? 12 : 8, 85);
+    this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, isBoss ? 15 : isElite ? 11 : 8);
+    this._spawnExplosion(e.x, e.y, isBoss ? 0.36 : isElite ? 0.28 : 0.24, isBoss ? 1.8 : isElite ? 1.25 : 1.0);
+    this._spawnParticles(e.x, e.y, ichorHi, isHeavy ? 14 : 8, 85);
 
     const scoreLabel = s.combo >= 3 ? `+${gained} X${s.combo}` : `+${gained}`;
     this._spawnPopup(e.x, e.y - 12, scoreLabel, s.combo >= 3 || isHeavy ? '#ffd447' : '#f4f8ff');
-    this._spawnPopup(e.x, e.y - 4, '+20CR', '#f5c747');
-    s.shake = Math.max(s.shake, isBoss ? 4.0 : isElite ? 2.8 : 2.0);
+    this._spawnPopup(e.x, e.y - 4, `+${creditReward}CR`, '#f5c747');
+    s.shake = Math.max(s.shake, isBoss ? 4.4 : isElite ? 2.8 : 2.0);
     this.audio.xenosDie();
 
     const isTacticus = s.player.armour === 'tacticus';
-    const isNecron =
-      e.kind === 'scarab' ||
-      e.kind === 'necron_warrior' ||
-      e.kind === 'flayed_one' ||
-      e.kind === 'immortal' ||
-      e.kind === 'overlord';
 
-    // Tyranids drop Tyranid Skulls; Necrons drop Gauss Cores at the exact same spawn chance (40% base, 55% with Tacticus Armour!)
+    // Tyranids drop Tyranid Skulls; Necrons drop Gauss Cores (40% base, 55% with Tacticus); Chaos elites pay +40 CR!
     const trophyChance = isTacticus ? 0.55 : 0.40;
-    const droppedTrophy = Math.random() < trophyChance;
+    const droppedTrophy = !isChaos && Math.random() < trophyChance;
     if (droppedTrophy) {
       const sx = clamp(e.x + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_W - WALL_PAD - 8);
       const sy = clamp(e.y + (Math.random() - 0.5) * 6, WALL_PAD + 8, WORLD_H - WALL_PAD - 8);
       s.pickups.push({ x: sx, y: sy, type: isNecron ? 'gauss_core' : 'skull', life: 20 });
     }
 
-    // Healing Med-Stim & Ammo Crate drops (Tacticus Armour adds an extra +5% chance for healing items!)
+    // Healing Med-Stim & Ammo Crate drops (Tacticus Armour adds +5% heal chance; tough Chaos elites drop more!)
     const lowHp = s.player.hp < 130;
     const bonusHeal = isTacticus ? 0.05 : 0;
     let pickupType = null;
     if (isBoss) {
-      const medChance = (lowHp ? 0.68 : 0.45) + bonusHeal;
+      const medChance = (lowHp ? 0.72 : 0.50) + bonusHeal;
       pickupType = Math.random() < medChance ? 'medkit' : 'ammo';
+    } else if (isChaos) {
+      const medChance = (lowHp ? 0.32 : 0.18) + bonusHeal;
+      const ammoChance = 0.22;
+      const roll = Math.random();
+      if (roll < medChance) pickupType = 'medkit';
+      else if (roll < medChance + ammoChance) pickupType = 'ammo';
     } else {
       const medChance = (lowHp ? 0.17 : 0.08) + bonusHeal;
       const ammoChance = lowHp ? 0.09 : 0.10;
