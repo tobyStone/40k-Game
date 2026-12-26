@@ -314,6 +314,10 @@
                   <canvas class="hud-skull-icon" data-preview="skull" width="11" height="11"></canvas>
                   <strong id="employment-skulls">0</strong>
                 </span>
+                <span class="wallet-chip wallet-core">
+                  <canvas class="hud-skull-icon" data-preview="gaussCore" width="11" height="11"></canvas>
+                  <strong id="employment-cores">0</strong>
+                </span>
               </div>
             </div>
 
@@ -383,11 +387,11 @@
           </div>
         </button>
 
-        <button class="weapon-slot weapon-slot-summon" id="btn-summon" type="button" title="Lieutenant Ability: Summon 2 Reivers (F)" hidden>
+        <button class="weapon-slot weapon-slot-summon" id="btn-summon" type="button" title="Command Ability: Summon Squad (F)" hidden>
           <span class="slot-key">F</span>
-          <canvas class="weapon-icon weapon-icon-sq" data-preview="reiver" width="20" height="20"></canvas>
+          <canvas class="weapon-icon weapon-icon-sq" id="slot-summon-icon" data-preview="reiver" width="20" height="20"></canvas>
           <div class="slot-meta">
-            <strong>REIVERS</strong>
+            <strong id="slot-summon-label">REIVERS</strong>
             <small id="slot-summon-status">RDY</small>
           </div>
         </button>
@@ -398,7 +402,7 @@
         <span><kbd>E</kbd> INTERACT</span>
         <span><kbd>LMB</kbd> FIRE</span>
         <span><kbd>RMB</kbd>/<kbd>G</kbd> FRAG</span>
-        <span id="legend-summon" hidden><kbd>F</kbd> REIVERS</span>
+        <span id="legend-summon" hidden><kbd>F</kbd> <span id="legend-summon-label">REIVERS</span></span>
         <span><kbd>1-5</kbd>/<kbd>Q</kbd> WEAPON</span>
         <span><kbd>SPACE</kbd> DASH</span>
       </div>

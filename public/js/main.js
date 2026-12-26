@@ -7,6 +7,7 @@ import {
   ARMOURY_WEAPONS,
   ARMOURY_ARMOURS,
   CAPTAIN_QUEST,
+  CAPTAIN_RANK,
   MISSION_DEFS,
   GRENADE_CORE_COST,
 } from './game.js';
@@ -56,6 +57,7 @@ const hud = {
   armouryCores: document.getElementById('armoury-cores'),
   armouryList: document.getElementById('armoury-list'),
   employmentSkulls: document.getElementById('employment-skulls'),
+  employmentCores: document.getElementById('employment-cores'),
   employmentBody: document.getElementById('employment-body'),
   slotBolterAmmo: document.getElementById('slot-bolter-ammo'),
   slotShotgunAmmo: document.getElementById('slot-shotgun-ammo'),
@@ -67,8 +69,11 @@ const hud = {
   slotKnifeLabel: document.getElementById('slot-knife-label'),
   slotKnifeIcon: document.getElementById('slot-knife-icon'),
   slotGrenadeCount: document.getElementById('slot-grenade-count'),
+  slotSummonIcon: document.getElementById('slot-summon-icon'),
+  slotSummonLabel: document.getElementById('slot-summon-label'),
   slotSummonStatus: document.getElementById('slot-summon-status'),
   legendSummon: document.getElementById('legend-summon'),
+  legendSummonLabel: document.getElementById('legend-summon-label'),
 };
 
 const overlays = {
@@ -168,7 +173,7 @@ function updateHud(state) {
   const activeSlot = p.arsenal[p.weapon];
   const hpPct = (p.hp / p.maxHp) * 100;
 
-  const rankPrefix = p.rank === 'lieutenant' ? 'LT. ' : '';
+  const rankPrefix = p.rank === 'captain' ? 'CPT. ' : p.rank === 'lieutenant' ? 'LT. ' : '';
   const armourText = p.armour === 'tacticus'
     ? 'TACTICUS -30%'
     : p.armour === 'reiver'
@@ -191,11 +196,20 @@ function updateHud(state) {
     hud.ammoMeter.classList.remove('is-reloading');
   }
 
-  const dashPct = p.dashCooldown > 0
-    ? (1 - p.dashCooldown / p.dashCooldownMax) * 100
-    : 100;
-  hud.dashText.textContent = p.dashCooldown > 0 ? 'CHG' : 'RDY';
-  hud.dashFill.style.setProperty('--pct', `${dashPct.toFixed(1)}%`);
+  const maxDashes = p.maxDashCharges || 1;
+  const curDashes = p.dashCharges ?? (p.dashCooldown > 0 ? 0 : 1);
+  if (maxDashes > 1) {
+    const partial = curDashes < maxDashes ? (p.dashRecharge || 0) / Math.max(0.01, p.dashCooldownMax) : 0;
+    const dashPct = Math.min(100, ((curDashes + partial) / maxDashes) * 100);
+    hud.dashText.textContent = curDashes > 0 ? `${curDashes}/${maxDashes}` : 'CHG';
+    hud.dashFill.style.setProperty('--pct', `${dashPct.toFixed(1)}%`);
+  } else {
+    const dashPct = p.dashCooldown > 0
+      ? (1 - p.dashCooldown / p.dashCooldownMax) * 100
+      : 100;
+    hud.dashText.textContent = p.dashCooldown > 0 ? 'CHG' : 'RDY';
+    hud.dashFill.style.setProperty('--pct', `${dashPct.toFixed(1)}%`);
+  }
 
   // Combo streak display
   hud.comboValue.textContent = `x${state.combo}`;
@@ -225,10 +239,21 @@ function updateHud(state) {
   hud.slotGrenadeCount.textContent = `x${p.grenades}`;
   buttons.grenade.classList.toggle('is-empty', p.grenades <= 0);
 
-  const isLieutenant = state.rank === 'lieutenant';
-  buttons.summon.hidden = !isLieutenant;
-  hud.legendSummon.hidden = !isLieutenant;
-  if (isLieutenant) {
+  const hasCommandRank = state.rank === 'lieutenant' || state.rank === 'captain';
+  const isCaptain = state.rank === 'captain';
+  buttons.summon.hidden = !hasCommandRank;
+  hud.legendSummon.hidden = !hasCommandRank;
+  if (hasCommandRank) {
+    const wantedPreview = isCaptain ? 'tacticus' : 'reiver';
+    if (hud.slotSummonIcon.dataset.preview !== wantedPreview) {
+      hud.slotSummonIcon.dataset.preview = wantedPreview;
+      hud.slotSummonLabel.textContent = isCaptain ? 'TACTICUS' : 'REIVERS';
+      hud.legendSummonLabel.textContent = isCaptain ? 'TACTICUS' : 'REIVERS';
+      buttons.summon.title = isCaptain
+        ? 'Captain Ability: Summon 2 Tacticus Marines (F)'
+        : 'Lieutenant Ability: Summon 2 Reivers (F)';
+      renderHtmlSpritePreviews();
+    }
     const activeAllies = (state.allies || []).length;
     if (activeAllies > 0) {
       hud.slotSummonStatus.textContent = `LIVE x${activeAllies}`;
@@ -461,6 +486,7 @@ function renderArmouryShop(state) {
 
 function renderEmploymentOffice(state) {
   hud.employmentSkulls.textContent = String(state.skulls);
+  hud.employmentCores.textContent = String(state.gaussCores || 0);
   const body = hud.employmentBody;
 
   if (!state.unlockedArmour.tacticus) {
@@ -476,47 +502,62 @@ function renderEmploymentOffice(state) {
     return;
   }
 
-  const required = CAPTAIN_QUEST.requiredSkulls;
-  const delivered = Math.min(required, state.captainQuestSkulls || 0);
-  const pct = Math.min(100, (delivered / required) * 100);
+  const ltUnlocked = Boolean(state.unlockedRanks?.lieutenant);
+  const capUnlocked = Boolean(state.unlockedRanks?.captain);
 
-  if (state.rank === 'lieutenant') {
+  // Stage 1: Lieutenant Trial (200 Tyranid Skulls)
+  if (!ltUnlocked) {
+    const required = CAPTAIN_QUEST.requiredSkulls;
+    const delivered = Math.min(required, state.captainQuestSkulls || 0);
+    const pct = Math.min(100, (delivered / required) * 100);
+    const remaining = required - delivered;
+    const canGive = Math.min(state.skulls, remaining);
+    const willPromote = delivered + canGive >= required;
+    const btnText = canGive <= 0
+      ? `NEED ${remaining} MORE SKULLS`
+      : willPromote
+        ? `GIVE ${canGive} SKULLS -> LIEUTENANT`
+        : `GIVE ${canGive} SKULLS (${delivered + canGive}/${required})`;
+
     body.innerHTML = `
-      <div class="quest-card quest-card-complete">
+      <div class="quest-card">
         <div class="quest-head">
           <div class="quest-title-wrap">
-            <canvas class="armoury-armour-preview" data-preview="tacticus" width="20" height="20"></canvas>
+            <canvas class="armoury-armour-preview" data-preview="reiver" width="20" height="20"></canvas>
             <div>
-              <span class="quest-kicker">PATH OF THE CAPTAIN // TRIAL COMPLETE</span>
-              <strong class="quest-title">PRIMARIS LIEUTENANT</strong>
+              <span class="quest-kicker">CHAPTER PROMOTION QUEST</span>
+              <strong class="quest-title">${CAPTAIN_QUEST.name}</strong>
             </div>
           </div>
-          <span class="quest-badge">RANK ACTIVE</span>
+          <span class="quest-badge">${required} SKULLS</span>
         </div>
 
         <div class="quest-progress-wrap">
           <div class="quest-progress-label">
-            <span>TYRANID SKULLS TRIBUTE</span>
-            <span>${required} / ${required} COMPLETE</span>
+            <span>SKULLS DELIVERED TO EMPLOYMENT</span>
+            <span>${delivered} / ${required} SKULLS</span>
           </div>
           <div class="quest-progress-bar">
-            <div class="quest-progress-fill" style="--pct: 100%"></div>
+            <div class="quest-progress-fill" style="--pct: ${pct.toFixed(1)}%"></div>
           </div>
         </div>
 
         <ul class="quest-perks">
           <li>
-            <strong>SUMMON 2 REIVERS [F]</strong>
-            Deploy 2 Phobos Reivers into battle to flank, shoot &amp; slash Tyranids.
+            <strong>REWARD: LIEUTENANT RANK</strong>
+            Summon 2 Allied Reivers to fight alongside you with [F].
           </li>
           <li>
             <strong>+25% MELEE DAMAGE</strong>
-            All Combat Knife &amp; Dual Combat Knife attacks deal 25% extra damage.
+            Deal 25% extra damage with all melee knife attacks.
           </li>
         </ul>
 
         <div class="quest-footer">
-          <span class="quest-note">Further Captaincy trials await in future Imperium dispatches.</span>
+          <span class="quest-note">Giving skulls consumes them from your collection toward promotion.</span>
+          <button class="quest-donate-btn" type="button" data-donate-skulls ${canGive <= 0 ? 'disabled' : ''}>
+            ${btnText}
+          </button>
         </div>
       </div>
     `;
@@ -524,54 +565,146 @@ function renderEmploymentOffice(state) {
     return;
   }
 
-  const remaining = required - delivered;
-  const canGive = Math.min(state.skulls, remaining);
-  const willPromote = delivered + canGive >= required;
-  const btnText = canGive <= 0
-    ? `NEED ${remaining} MORE SKULLS`
-    : willPromote
-      ? `GIVE ${canGive} SKULLS -> LIEUTENANT`
-      : `GIVE ${canGive} SKULLS (${delivered + canGive}/${required})`;
+  // Stage 2 & 3: Lieutenant unlocked -> Captain Rank trial (500 Skulls + 500 Gauss Cores) & Rank Equip!
+  const ltEquipped = state.rank === 'lieutenant';
+  const capEquipped = state.rank === 'captain';
 
-  body.innerHTML = `
-    <div class="quest-card">
+  const ltCardHtml = `
+    <div class="quest-card quest-card-compact${ltEquipped ? ' quest-card-complete' : ''}">
       <div class="quest-head">
         <div class="quest-title-wrap">
           <canvas class="armoury-armour-preview" data-preview="reiver" width="20" height="20"></canvas>
           <div>
-            <span class="quest-kicker">CHAPTER PROMOTION QUEST</span>
-            <strong class="quest-title">${CAPTAIN_QUEST.name}</strong>
+            <span class="quest-kicker">UNLOCKED RANK // PATH OF THE CAPTAIN</span>
+            <strong class="quest-title">PRIMARIS LIEUTENANT</strong>
+            <span class="quest-subcopy">SUMMON 2 REIVERS [F] · +25% MELEE DAMAGE</span>
           </div>
         </div>
-        <span class="quest-badge">${required} SKULLS</span>
-      </div>
-
-      <div class="quest-progress-wrap">
-        <div class="quest-progress-label">
-          <span>SKULLS DELIVERED TO EMPLOYMENT</span>
-          <span>${delivered} / ${required} SKULLS</span>
-        </div>
-        <div class="quest-progress-bar">
-          <div class="quest-progress-fill" style="--pct: ${pct.toFixed(1)}%"></div>
-        </div>
-      </div>
-
-      <ul class="quest-perks">
-        <li>
-          <strong>REWARD: LIEUTENANT RANK</strong>
-          Summon 2 Allied Reivers to fight alongside you with [F].
-        </li>
-        <li>
-          <strong>+25% MELEE DAMAGE</strong>
-          Deal 25% extra damage with all melee knife attacks.
-        </li>
-      </ul>
-
-      <div class="quest-footer">
-        <span class="quest-note">Giving skulls consumes them from your collection toward promotion.</span>
-        <button class="quest-donate-btn" type="button" data-donate-skulls ${canGive <= 0 ? 'disabled' : ''}>
-          ${btnText}
+        <button class="upgrade-equip-btn${ltEquipped ? ' is-equipped' : ''}" type="button" data-equip-rank="lieutenant">
+          ${ltEquipped ? 'EQUIPPED' : 'EQUIP'}
         </button>
+      </div>
+    </div>
+  `;
+
+  if (capUnlocked) {
+    body.innerHTML = `
+      <div class="rank-roster">
+        <div class="quest-card quest-card-captain${capEquipped ? ' quest-card-complete' : ''}">
+          <div class="quest-head">
+            <div class="quest-title-wrap">
+              <canvas class="armoury-armour-preview" data-preview="tacticus" width="20" height="20"></canvas>
+              <div>
+                <span class="quest-kicker">COMPANY COMMANDER // COMMISSION GRANTED</span>
+                <strong class="quest-title">${CAPTAIN_RANK.name}</strong>
+              </div>
+            </div>
+            <button class="upgrade-equip-btn${capEquipped ? ' is-equipped' : ''}" type="button" data-equip-rank="captain">
+              ${capEquipped ? 'EQUIPPED' : 'EQUIP'}
+            </button>
+          </div>
+
+          <ul class="quest-perks">
+            <li>
+              <strong>2 DASHES + +10% SPEED</strong>
+              2 dashes before recharge (1st dash recharges slower while 2nd is unused).
+            </li>
+            <li>
+              <strong>+50 MAX HP &amp; +5 DAMAGE</strong>
+              Extra 50 Health and +5 extra damage on attacks.
+            </li>
+            <li>
+              <strong>SUMMON 2 TACTICUS MARINES [F]</strong>
+              Deploy 2 heavy Tacticus Marines into battle with [F].
+            </li>
+            <li>
+              <strong>IRON HALO CREST</strong>
+              Golden Captain helm insignia active in battle &amp; Gloria-X.
+            </li>
+          </ul>
+        </div>
+        ${ltCardHtml}
+      </div>
+    `;
+    renderHtmlSpritePreviews();
+    return;
+  }
+
+  const reqSkulls = CAPTAIN_RANK.requiredSkulls;
+  const reqCores = CAPTAIN_RANK.requiredCores;
+  const delSkulls = Math.min(reqSkulls, state.captainRankSkulls || 0);
+  const delCores = Math.min(reqCores, state.captainRankCores || 0);
+  const pctSkulls = Math.min(100, (delSkulls / reqSkulls) * 100);
+  const pctCores = Math.min(100, (delCores / reqCores) * 100);
+  const remSkulls = reqSkulls - delSkulls;
+  const remCores = reqCores - delCores;
+  const giveSkulls = Math.min(state.skulls, remSkulls);
+  const giveCores = Math.min(state.gaussCores || 0, remCores);
+  const canGiveAny = giveSkulls > 0 || giveCores > 0;
+  const willPromote = delSkulls + giveSkulls >= reqSkulls && delCores + giveCores >= reqCores;
+
+  let capBtnText = 'NEED SKULLS & CORES';
+  if (willPromote) {
+    capBtnText = 'PROMOTE TO CAPTAIN';
+  } else if (canGiveAny) {
+    const parts = [];
+    if (giveSkulls > 0) parts.push(`${giveSkulls} SKULLS`);
+    if (giveCores > 0) parts.push(`${giveCores} CORES`);
+    capBtnText = `GIVE ${parts.join(' & ')}`;
+  }
+
+  body.innerHTML = `
+    <div class="rank-roster">
+      ${ltCardHtml}
+      <div class="quest-card quest-card-captain">
+        <div class="quest-head">
+          <div class="quest-title-wrap">
+            <canvas class="armoury-armour-preview" data-preview="tacticus" width="20" height="20"></canvas>
+            <div>
+              <span class="quest-kicker">COMPANY COMMAND PROMOTION</span>
+              <strong class="quest-title">${CAPTAIN_RANK.name}</strong>
+            </div>
+          </div>
+          <span class="quest-badge">500 SKULLS + 500 CORES</span>
+        </div>
+
+        <div class="quest-progress-wrap">
+          <div class="quest-progress-label">
+            <span>TYRANID SKULLS</span>
+            <span>${delSkulls} / ${reqSkulls}</span>
+          </div>
+          <div class="quest-progress-bar">
+            <div class="quest-progress-fill" style="--pct: ${pctSkulls.toFixed(1)}%"></div>
+          </div>
+        </div>
+
+        <div class="quest-progress-wrap">
+          <div class="quest-progress-label">
+            <span>NECRON GAUSS CORES</span>
+            <span>${delCores} / ${reqCores}</span>
+          </div>
+          <div class="quest-progress-bar">
+            <div class="quest-progress-fill quest-progress-fill-core" style="--pct: ${pctCores.toFixed(1)}%"></div>
+          </div>
+        </div>
+
+        <ul class="quest-perks">
+          <li>
+            <strong>2 DASHES &amp; +10% SPEED</strong>
+            2 dashes before recharge (1st dash recharges slower if 2nd unused).
+          </li>
+          <li>
+            <strong>+50 HP, +5 DMG &amp; 2 TACTICUS [F]</strong>
+            Summon 2 Tacticus Marines, +50 extra Health &amp; +5 extra Damage.
+          </li>
+        </ul>
+
+        <div class="quest-footer">
+          <span class="quest-note">Requires 500 Tyranid Skulls &amp; 500 Gauss Cores.</span>
+          <button class="quest-donate-btn" type="button" data-donate-captain ${canGiveAny ? '' : 'disabled'}>
+            ${capBtnText}
+          </button>
+        </div>
       </div>
     </div>
   `;
@@ -939,9 +1072,22 @@ hud.armouryList.addEventListener('click', (e) => {
 
 hud.employmentBody.addEventListener('click', (e) => {
   const donateBtn = e.target.closest('button[data-donate-skulls]');
-  if (!donateBtn) return;
-  audio.unlock();
-  engine.donateCaptainQuestSkulls();
+  if (donateBtn) {
+    audio.unlock();
+    engine.donateCaptainQuestSkulls();
+    return;
+  }
+  const donateCapBtn = e.target.closest('button[data-donate-captain]');
+  if (donateCapBtn) {
+    audio.unlock();
+    engine.donateCaptainRankResources();
+    return;
+  }
+  const equipRankBtn = e.target.closest('button[data-equip-rank]');
+  if (equipRankBtn) {
+    audio.unlock();
+    engine.equipRank(equipRankBtn.dataset.equipRank);
+  }
 });
 
 buttons.resume.addEventListener('click', () => {

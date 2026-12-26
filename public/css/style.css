@@ -1013,6 +1013,44 @@ body {
   transition: width 120ms linear;
 }
 
+.quest-progress-fill-core {
+  background: linear-gradient(90deg, #167a42 0%, var(--auspex) 100%);
+}
+
+.rank-roster {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 56vh;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+
+.rank-roster .quest-card {
+  margin-bottom: 0;
+  padding: 11px 12px;
+}
+
+.quest-card-captain {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 18px rgba(245, 199, 71, 0.22);
+}
+
+.quest-card-compact {
+  padding: 9px 12px !important;
+}
+
+.quest-card-compact .quest-head {
+  margin-bottom: 0;
+}
+
+.quest-subcopy {
+  display: block;
+  font-size: 6px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
 .quest-perks {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

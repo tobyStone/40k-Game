@@ -128,6 +128,14 @@ export const CAPTAIN_QUEST = {
   rewardRank: 'lieutenant',
 };
 
+export const CAPTAIN_RANK = {
+  id: 'captain',
+  name: 'SPACE MARINE CAPTAIN',
+  requiredSkulls: 500,
+  requiredCores: 500,
+  requiresRank: 'lieutenant',
+};
+
 export const ARMOURY_WEAPONS = [
   {
     id: 'flamer',
@@ -344,6 +352,9 @@ function loadProfile() {
     grenades: 3,
     rank: 'scout',
     captainQuestSkulls: 0,
+    captainRankSkulls: 0,
+    captainRankCores: 0,
+    unlockedRanks: { lieutenant: false, captain: false },
     upgrades: { carapace: 0, firepower: 0, munitions: 0, servo: 0 },
     unlockedWeapons: { flamer: false, knife: false, dualKnife: false },
     equippedWeapons: { flamer: false, knife: false, dualKnife: false },
@@ -363,9 +374,28 @@ function loadProfile() {
     const dualEquipped = dualKnifeUnlocked && Boolean(parsed.equippedWeapons?.dualKnife);
     const tacticusEquipped = tacticusUnlocked && Boolean(parsed.equippedArmour?.tacticus);
     const questSkulls = Math.max(0, Math.min(CAPTAIN_QUEST.requiredSkulls, Number(parsed.captainQuestSkulls) || 0));
-    const rank = (parsed.rank === 'lieutenant' || questSkulls >= CAPTAIN_QUEST.requiredSkulls)
-      ? 'lieutenant'
-      : 'scout';
+    const ltUnlocked = Boolean(
+      parsed.unlockedRanks?.lieutenant ||
+      parsed.rank === 'lieutenant' ||
+      parsed.rank === 'captain' ||
+      questSkulls >= CAPTAIN_QUEST.requiredSkulls
+    );
+    const capSkulls = Math.max(0, Math.min(CAPTAIN_RANK.requiredSkulls, Number(parsed.captainRankSkulls) || 0));
+    const capCores = Math.max(0, Math.min(CAPTAIN_RANK.requiredCores, Number(parsed.captainRankCores) || 0));
+    const capUnlocked = ltUnlocked && Boolean(
+      parsed.unlockedRanks?.captain ||
+      parsed.rank === 'captain' ||
+      (capSkulls >= CAPTAIN_RANK.requiredSkulls && capCores >= CAPTAIN_RANK.requiredCores)
+    );
+    let rank = 'scout';
+    if (parsed.rank === 'captain' && capUnlocked) {
+      rank = 'captain';
+    } else if (parsed.rank === 'lieutenant' && ltUnlocked) {
+      rank = 'lieutenant';
+    } else if (parsed.rank !== 'scout') {
+      if (capUnlocked) rank = 'captain';
+      else if (ltUnlocked) rank = 'lieutenant';
+    }
     const munitionsRank = Math.max(0, Math.min(3, Number(parsed.upgrades?.munitions) || 0));
     const maxGrenades = 5 + munitionsRank;
     const savedGrenades = parsed.grenades === undefined || parsed.grenades === null
@@ -377,7 +407,10 @@ function loadProfile() {
       gaussCores: Math.max(0, Number(parsed.gaussCores) || 0),
       grenades: savedGrenades,
       rank,
-      captainQuestSkulls: rank === 'lieutenant' ? CAPTAIN_QUEST.requiredSkulls : questSkulls,
+      captainQuestSkulls: ltUnlocked ? CAPTAIN_QUEST.requiredSkulls : questSkulls,
+      captainRankSkulls: capUnlocked ? CAPTAIN_RANK.requiredSkulls : capSkulls,
+      captainRankCores: capUnlocked ? CAPTAIN_RANK.requiredCores : capCores,
+      unlockedRanks: { lieutenant: ltUnlocked, captain: capUnlocked },
       upgrades: {
         carapace: Math.max(0, Math.min(4, Number(parsed.upgrades?.carapace) || 0)),
         firepower: Math.max(0, Math.min(4, Number(parsed.upgrades?.firepower) || 0)),
@@ -454,6 +487,9 @@ export class GameEngine {
       gaussCores: this.profile.gaussCores,
       rank: this.profile.rank,
       captainQuestSkulls: this.profile.captainQuestSkulls,
+      captainRankSkulls: this.profile.captainRankSkulls,
+      captainRankCores: this.profile.captainRankCores,
+      unlockedRanks: { ...this.profile.unlockedRanks },
       upgrades: { ...this.profile.upgrades },
       unlockedWeapons: { ...this.profile.unlockedWeapons },
       equippedWeapons: { ...this.profile.equippedWeapons },
@@ -499,7 +535,9 @@ export class GameEngine {
   _createPlayer() {
     const up = this.profile.upgrades;
     const munitionsMult = 1 + up.munitions * 0.5;
-    const maxHp = 250 + up.carapace * 25;
+    const isCaptain = this.profile.rank === 'captain';
+    const isLieutenant = this.profile.rank === 'lieutenant';
+    const maxHp = 250 + up.carapace * 25 + (isCaptain ? 50 : 0);
     const armour = this.profile.equippedArmour.tacticus
       ? 'tacticus'
       : this.profile.equippedArmour.reiver
@@ -516,13 +554,16 @@ export class GameEngine {
       };
     }
 
+    const maxDashCharges = isCaptain ? 2 : 1;
+
     return {
       x: WORLD_W / 2,
       y: WORLD_H / 2,
       radius: 6.5,
-      speed: 96 * (1 + up.servo * 0.1) * (isTacticus ? 1.02 : 1),
+      speed: 96 * (1 + up.servo * 0.1) * (isTacticus ? 1.02 : 1) * (isCaptain ? 1.10 : 1),
       damageMult: (1 + up.firepower * 0.15) * (isTacticus ? 1.05 : 1),
-      meleeDamageMult: this.profile.rank === 'lieutenant' ? 1.25 : 1,
+      meleeDamageMult: isLieutenant ? 1.25 : 1,
+      flatDamageBonus: isCaptain ? 5 : 0,
       rank: this.profile.rank,
       hp: maxHp,
       maxHp,
@@ -551,6 +592,9 @@ export class GameEngine {
       hitFlash: 0,
       invulnTimer: 0,
       dashTimer: 0,
+      dashCharges: maxDashCharges,
+      maxDashCharges,
+      dashRecharge: 0,
       dashCooldown: 0,
       dashCooldownMax: Math.max(0.75, 1.3 - up.servo * 0.16),
       dashVx: 0,
@@ -674,9 +718,22 @@ export class GameEngine {
 
   _syncPlayerArmourStats() {
     const fresh = this._createPlayer();
-    this.state.player.armour = fresh.armour;
-    this.state.player.speed = fresh.speed;
-    this.state.player.damageMult = fresh.damageMult;
+    const p = this.state.player;
+    p.armour = fresh.armour;
+    p.rank = fresh.rank;
+    p.maxHp = fresh.maxHp;
+    p.hp = this.state.mode === 'ship' ? fresh.maxHp : Math.min(p.hp, fresh.maxHp);
+    p.speed = fresh.speed;
+    p.damageMult = fresh.damageMult;
+    p.meleeDamageMult = fresh.meleeDamageMult;
+    p.flatDamageBonus = fresh.flatDamageBonus;
+    p.maxDashCharges = fresh.maxDashCharges;
+    p.dashCharges = Math.min(fresh.maxDashCharges, Math.max(p.dashCharges || 0, this.state.mode === 'ship' ? fresh.maxDashCharges : 0));
+    if (this.state.mode === 'ship') {
+      p.dashCharges = fresh.maxDashCharges;
+      p.dashRecharge = 0;
+      p.dashCooldown = 0;
+    }
   }
 
   buyArmouryArmour(armourId) {
@@ -796,7 +853,7 @@ export class GameEngine {
 
   donateCaptainQuestSkulls(amount = null) {
     if (!this.profile.unlockedArmour.tacticus) return false;
-    if (this.profile.rank === CAPTAIN_QUEST.rewardRank) return false;
+    if (this.profile.unlockedRanks.lieutenant) return false;
 
     const remaining = CAPTAIN_QUEST.requiredSkulls - this.profile.captainQuestSkulls;
     if (remaining <= 0 || this.profile.skulls <= 0) return false;
@@ -811,15 +868,16 @@ export class GameEngine {
     const promoted = this.profile.captainQuestSkulls >= CAPTAIN_QUEST.requiredSkulls;
     if (promoted) {
       this.profile.captainQuestSkulls = CAPTAIN_QUEST.requiredSkulls;
+      this.profile.unlockedRanks.lieutenant = true;
       this.profile.rank = CAPTAIN_QUEST.rewardRank;
     }
     saveProfile(this.profile);
 
     this.state.skulls = this.profile.skulls;
     this.state.captainQuestSkulls = this.profile.captainQuestSkulls;
+    this.state.unlockedRanks = { ...this.profile.unlockedRanks };
     this.state.rank = this.profile.rank;
-    this.state.player.rank = this.profile.rank;
-    this.state.player.meleeDamageMult = this.profile.rank === 'lieutenant' ? 1.25 : 1;
+    this._syncPlayerArmourStats();
 
     if (promoted) {
       this.audio.promotion();
@@ -831,6 +889,79 @@ export class GameEngine {
       this._spawnPopup(this.state.player.x, this.state.player.y - 16, `-${toGive} SKULLS`, '#f2e4c4');
     }
 
+    this.hooks.onHudUpdate(this.state);
+    this.hooks.onShipModalChange?.(this.state.shipModal);
+    return true;
+  }
+
+  donateCaptainRankResources(skullAmount = null, coreAmount = null) {
+    if (!this.profile.unlockedRanks.lieutenant) return false;
+    if (this.profile.unlockedRanks.captain) return false;
+
+    const remSkulls = CAPTAIN_RANK.requiredSkulls - this.profile.captainRankSkulls;
+    const remCores = CAPTAIN_RANK.requiredCores - this.profile.captainRankCores;
+    const reqSkulls = skullAmount == null ? remSkulls : Math.max(0, Math.floor(skullAmount));
+    const reqCores = coreAmount == null ? remCores : Math.max(0, Math.floor(coreAmount));
+    const giveSkulls = Math.min(this.profile.skulls, remSkulls, reqSkulls);
+    const giveCores = Math.min(this.profile.gaussCores, remCores, reqCores);
+    if (giveSkulls <= 0 && giveCores <= 0) return false;
+
+    this.profile.skulls -= giveSkulls;
+    this.profile.gaussCores -= giveCores;
+    this.profile.captainRankSkulls += giveSkulls;
+    this.profile.captainRankCores += giveCores;
+
+    const promoted =
+      this.profile.captainRankSkulls >= CAPTAIN_RANK.requiredSkulls &&
+      this.profile.captainRankCores >= CAPTAIN_RANK.requiredCores;
+    if (promoted) {
+      this.profile.captainRankSkulls = CAPTAIN_RANK.requiredSkulls;
+      this.profile.captainRankCores = CAPTAIN_RANK.requiredCores;
+      this.profile.unlockedRanks.captain = true;
+      this.profile.rank = 'captain';
+    }
+    saveProfile(this.profile);
+
+    this.state.skulls = this.profile.skulls;
+    this.state.gaussCores = this.profile.gaussCores;
+    this.state.captainRankSkulls = this.profile.captainRankSkulls;
+    this.state.captainRankCores = this.profile.captainRankCores;
+    this.state.unlockedRanks = { ...this.profile.unlockedRanks };
+    this.state.rank = this.profile.rank;
+    this._syncPlayerArmourStats();
+
+    if (promoted) {
+      this.audio.promotion();
+      this._spawnPopup(this.state.player.x, this.state.player.y - 16, 'CAPTAIN RANK!', '#ffd447');
+      this._spawnParticles(this.state.player.x, this.state.player.y, '#ffd447', 20, 95);
+      this._spawnParticles(this.state.player.x, this.state.player.y, '#3df57d', 12, 70);
+    } else {
+      this.audio.skullPickup();
+      this._spawnPopup(this.state.player.x, this.state.player.y - 16, 'TRIBUTE GIVEN!', '#ffd447');
+    }
+
+    this.hooks.onHudUpdate(this.state);
+    this.hooks.onShipModalChange?.(this.state.shipModal);
+    return true;
+  }
+
+  equipRank(rankId) {
+    if (rankId !== 'lieutenant' && rankId !== 'captain' && rankId !== 'scout') return false;
+    if (rankId !== 'scout' && !this.profile.unlockedRanks[rankId]) return false;
+
+    const nextRank = this.profile.rank === rankId ? 'scout' : rankId;
+    this.profile.rank = nextRank;
+    saveProfile(this.profile);
+
+    this.state.rank = this.profile.rank;
+    this._syncPlayerArmourStats();
+    this.audio.weaponSwap();
+    const label = nextRank === 'captain'
+      ? 'CAPTAIN EQUIPPED'
+      : nextRank === 'lieutenant'
+        ? 'LIEUTENANT EQUIPPED'
+        : 'SCOUT RANK';
+    this._spawnPopup(this.state.player.x, this.state.player.y - 16, label, nextRank === 'captain' ? '#ffd447' : '#8cc4ff');
     this.hooks.onHudUpdate(this.state);
     this.hooks.onShipModalChange?.(this.state.shipModal);
     return true;
@@ -958,9 +1089,10 @@ export class GameEngine {
     if (this.state.mode !== 'playing') return false;
     const s = this.state;
     const p = s.player;
-    if (p.rank !== 'lieutenant') return false;
+    if (p.rank !== 'lieutenant' && p.rank !== 'captain') return false;
     if (s.allies.length > 0 || p.summonCooldown > 0) return false;
 
+    const isTacticusSquad = p.rank === 'captain';
     const offsets = [
       { ox: -22, oy: 4, slotOffset: -1 },
       { ox: 22, oy: 4, slotOffset: 1 },
@@ -968,17 +1100,23 @@ export class GameEngine {
     for (let i = 0; i < offsets.length; i++) {
       const cfg = offsets[i];
       const ally = {
-        id: `reiver-${Date.now()}-${i}`,
+        id: `${isTacticusSquad ? 'tacticus' : 'reiver'}-${Date.now()}-${i}`,
+        kind: isTacticusSquad ? 'tacticus' : 'reiver',
         x: p.x + cfg.ox,
         y: p.y + cfg.oy,
         vx: 0,
         vy: 0,
         radius: 6.5,
-        hp: 140,
-        maxHp: 140,
-        speed: 86,
-        life: 24,
-        maxLife: 24,
+        hp: isTacticusSquad ? 200 : 140,
+        maxHp: isTacticusSquad ? 200 : 140,
+        armourScale: isTacticusSquad ? 0.70 : 0.75,
+        speed: isTacticusSquad ? 88 : 86,
+        life: isTacticusSquad ? 28 : 24,
+        maxLife: isTacticusSquad ? 28 : 24,
+        boltDamage: isTacticusSquad ? 28 : 20,
+        boltCooldown: isTacticusSquad ? 0.30 : 0.36,
+        fireRange: isTacticusSquad ? 210 : 185,
+        meleeDamage: isTacticusSquad ? 42 : 32,
         fireCooldown: 0.2 + i * 0.12,
         meleeCooldown: 0,
         muzzleTimer: 0,
@@ -992,21 +1130,46 @@ export class GameEngine {
       };
       this._constrainEntity(ally);
       s.allies.push(ally);
-      this._spawnParticles(ally.x, ally.y, '#8cc4ff', 10, 65);
-      this._spawnParticles(ally.x, ally.y, '#ffd447', 6, 48);
+      this._spawnParticles(ally.x, ally.y, isTacticusSquad ? '#ffd447' : '#8cc4ff', 10, 68);
+      this._spawnParticles(ally.x, ally.y, '#8cc4ff', 6, 48);
     }
 
     this.audio.summonReivers();
-    s.shake = Math.max(s.shake, 2.2);
-    this._spawnPopup(p.x, p.y - 18, 'REIVERS DEPLOYED!', '#8cc4ff');
+    s.shake = Math.max(s.shake, isTacticusSquad ? 2.8 : 2.2);
+    this._spawnPopup(
+      p.x,
+      p.y - 18,
+      isTacticusSquad ? 'TACTICUS DEPLOYED!' : 'REIVERS DEPLOYED!',
+      isTacticusSquad ? '#ffd447' : '#8cc4ff'
+    );
     this.hooks.onHudUpdate(s);
     return true;
   }
 
-  triggerDash() {
-    if (this.state.mode !== 'playing' && (this.state.mode !== 'ship' || this.state.shipModal)) return;
+  _tickDashRecharge(dt) {
     const p = this.state.player;
-    if (p.dashCooldown > 0 || p.dashTimer > 0) return;
+    if (p.dashCharges >= p.maxDashCharges) {
+      p.dashRecharge = 0;
+      p.dashCooldown = 0;
+      return;
+    }
+    // Captain 2-dash rule: when 1st dash is used and 2nd has NOT been used yet (dashCharges === 1),
+    // the used dash recharges slower (0.55x speed); once both are spent (dashCharges === 0), recharge is 1.0x!
+    const rechargeRate = (p.maxDashCharges > 1 && p.dashCharges > 0) ? 0.55 : 1.0;
+    p.dashRecharge += dt * rechargeRate;
+    if (p.dashRecharge >= p.dashCooldownMax) {
+      p.dashCharges = Math.min(p.maxDashCharges, p.dashCharges + 1);
+      p.dashRecharge = 0;
+    }
+    p.dashCooldown = p.dashCharges < p.maxDashCharges
+      ? Math.max(0, p.dashCooldownMax - p.dashRecharge)
+      : 0;
+  }
+
+  triggerDash() {
+    if (this.state.mode !== 'playing' && (this.state.mode !== 'ship' || this.state.shipModal)) return false;
+    const p = this.state.player;
+    if (p.dashCharges <= 0 || p.dashTimer > 0) return false;
 
     const { ix, iy } = this._getMoveInput();
     let dx = ix;
@@ -1019,12 +1182,17 @@ export class GameEngine {
     p.dashVx = (dx / len) * 265;
     p.dashVy = (dy / len) * 265;
     p.dashTimer = 0.14;
-    p.dashCooldown = p.dashCooldownMax;
+    p.dashCharges = Math.max(0, p.dashCharges - 1);
+    if (p.dashCharges === 0) {
+      p.dashRecharge = 0;
+    }
+    p.dashCooldown = Math.max(0, p.dashCooldownMax - p.dashRecharge);
     p.invulnTimer = Math.max(p.invulnTimer, 0.25);
     p.dashGhostTimer = 0;
 
     this.audio.dash();
-    this._spawnParticles(p.x, p.y + 4, '#8cc4ff', 8, 52);
+    this._spawnParticles(p.x, p.y + 4, p.rank === 'captain' ? '#ffd447' : '#8cc4ff', 8, 52);
+    return true;
   }
 
   _startWave(waveNum) {
@@ -1175,7 +1343,7 @@ export class GameEngine {
     const s = this.state;
     const p = s.player;
 
-    p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+    this._tickDashRecharge(dt);
 
     if (!s.shipModal) {
       if (p.dashTimer > 0) {
@@ -1246,7 +1414,7 @@ export class GameEngine {
     p.muzzleTimer = Math.max(0, p.muzzleTimer - dt);
     p.hitFlash = Math.max(0, p.hitFlash - dt);
     p.invulnTimer = Math.max(0, p.invulnTimer - dt);
-    p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+    this._tickDashRecharge(dt);
 
     if (p.reloadTimer > 0) {
       p.reloadTimer -= dt;
@@ -1362,9 +1530,9 @@ export class GameEngine {
       return d;
     };
 
-    // Cleave every Tyranid inside the sweeping mono-blade arc (Lieutenant rank grants +25% melee damage!)
+    // Cleave every enemy inside the sweeping mono-blade arc (Lieutenant: +25% melee; Captain: +5 flat dmg!)
     const meleeMult = p.rank === 'lieutenant' ? 1.25 : 1;
-    const dmg = Math.round(def.damage * (p.damageMult || 1) * meleeMult);
+    const dmg = Math.round(def.damage * (p.damageMult || 1) * meleeMult) + (p.flatDamageBonus || 0);
     for (let j = s.enemies.length - 1; j >= 0; j--) {
       const e = s.enemies[j];
       const dx = e.x - p.x;
@@ -1567,7 +1735,7 @@ export class GameEngine {
         y: muzzleY,
         vx: Math.cos(angle) * spd,
         vy: Math.sin(angle) * spd,
-        damage: Math.max(1, Math.round(def.damage * (p.damageMult || 1))),
+        damage: Math.max(1, Math.round(def.damage * (p.damageMult || 1)) + (p.flatDamageBonus || 0)),
         knockback: def.knockback,
         pierce: def.pierce,
         hitIds: new Set(),
@@ -1949,15 +2117,21 @@ export class GameEngine {
 
       if (a.life <= 0 || a.hp <= 0) {
         const fallen = a.hp <= 0;
-        this._spawnParticles(a.x, a.y, fallen ? '#ff475c' : '#8cc4ff', 10, 62);
+        const isTac = a.kind === 'tacticus';
+        this._spawnParticles(a.x, a.y, fallen ? '#ff475c' : (isTac ? '#ffd447' : '#8cc4ff'), 10, 62);
         if (fallen) {
-          this._spawnPopup(a.x, a.y - 12, 'REIVER DOWN', '#ff475c');
+          this._spawnPopup(a.x, a.y - 12, isTac ? 'TACTICUS DOWN' : 'REIVER DOWN', '#ff475c');
         }
         s.allies.splice(i, 1);
         if (s.allies.length === 0) {
           p.summonCooldown = p.summonCooldownMax;
           if (!fallen) {
-            this._spawnPopup(p.x, p.y - 16, 'REIVERS EXTRACTED', '#8cc4ff');
+            this._spawnPopup(
+              p.x,
+              p.y - 16,
+              isTac ? 'TACTICUS EXTRACTED' : 'REIVERS EXTRACTED',
+              isTac ? '#ffd447' : '#8cc4ff'
+            );
           }
         }
         continue;
@@ -2009,12 +2183,12 @@ export class GameEngine {
 
         const blocked = this._lineBlockedByObstacles(a.x, a.y, target.x, target.y);
 
-        // Close-quarters Reiver Combat Knife cleave!
+        // Close-quarters melee cleave (Reiver Combat Knife / Tacticus Chainsword bash)!
         if (dist <= 30 + target.radius && a.meleeCooldown <= 0 && !blocked) {
           a.meleeCooldown = 0.45;
-          target.hp -= 32;
+          target.hp -= a.meleeDamage || 32;
           target.hitFlash = 0.09;
-          const kbScale = target.kind === 'warrior' ? 0.45 : 1;
+          const kbScale = (target.kind === 'warrior' || target.kind === 'overlord') ? 0.45 : 1;
           target.vx += (dx / dist) * 110 * kbScale;
           target.vy += (dy / dist) * 110 * kbScale;
           s.slashes.push({
@@ -2023,37 +2197,37 @@ export class GameEngine {
             angle: a.aimAngle,
             range: 30,
             arcHalfAngle: 1.0,
-            isDual: false,
+            isDual: a.kind === 'tacticus',
             dir: a.slotOffset,
             life: 0.13,
             maxLife: 0.13,
           });
-          this._spawnParticles(target.x, target.y, '#8cc4ff', 5, 65);
+          this._spawnParticles(target.x, target.y, a.kind === 'tacticus' ? '#ffd447' : '#8cc4ff', 5, 65);
           this.audio.knifeSlash(false);
           if (target.hp <= 0) {
             this._killEnemy(targetIdx);
           } else {
             this.audio.xenosHit();
           }
-        } else if (dist <= 185 && a.fireCooldown <= 0 && !blocked) {
-          // Mid-range Reiver Bolt Carbine burst!
-          a.fireCooldown = 0.36;
+        } else if (dist <= (a.fireRange || 185) && a.fireCooldown <= 0 && !blocked) {
+          // Mid-range Reiver Bolt Carbine / Tacticus Bolt Rifle burst!
+          a.fireCooldown = a.boltCooldown || 0.36;
           a.muzzleTimer = 0.055;
-          const spread = (Math.random() - 0.5) * 0.06;
+          const spread = (Math.random() - 0.5) * 0.05;
           const shotAngle = a.aimAngle + spread;
           s.bullets.push({
             x: a.x + Math.cos(shotAngle) * 10,
             y: a.y + Math.sin(shotAngle) * 10,
-            vx: Math.cos(shotAngle) * 285,
-            vy: Math.sin(shotAngle) * 285,
-            damage: 20,
-            knockback: 50,
+            vx: Math.cos(shotAngle) * 295,
+            vy: Math.sin(shotAngle) * 295,
+            damage: a.boltDamage || 20,
+            knockback: a.kind === 'tacticus' ? 60 : 50,
             pierce: 1,
             hitIds: new Set(),
             kind: 'bolt',
             fromPlayer: true,
-            life: 1.15,
-            maxLife: 1.15,
+            life: 1.2,
+            maxLife: 1.2,
           });
           this.audio.bolter();
         }
@@ -2106,17 +2280,17 @@ export class GameEngine {
       a.facing = octant === 6 ? 'up' : octant === 2 ? 'down' : 'side';
       a.flip = octant === 3 || octant === 4 || octant === 5;
 
-      // Enemy contact damage against allied Reiver (benefits from Reiver -25% armour!)
+      // Enemy contact damage against allied Marine (Reiver -25% / Tacticus -30%)
       if (a.invulnTimer <= 0) {
         for (let ei = 0; ei < s.enemies.length; ei++) {
           const e = s.enemies[ei];
           const cd = Math.hypot(a.x - e.x, a.y - e.y);
           if (cd <= a.radius + e.radius + 2.5) {
-            const dmg = Math.max(1, Math.round(e.contactDamage * 0.75));
+            const dmg = Math.max(1, Math.round(e.contactDamage * (a.armourScale || 0.75)));
             a.hp = Math.max(0, a.hp - dmg);
             a.hitFlash = 0.12;
             a.invulnTimer = 0.55;
-            this._spawnParticles(a.x, a.y, '#8cc4ff', 5, 55);
+            this._spawnParticles(a.x, a.y, a.kind === 'tacticus' ? '#ffd447' : '#8cc4ff', 5, 55);
             const pushD = cd || 1;
             e.vx += ((e.x - a.x) / pushD) * 70;
             e.vy += ((e.y - a.y) / pushD) * 70;
@@ -2398,7 +2572,7 @@ export class GameEngine {
           const ally = s.allies[ai];
           if (Math.hypot(b.x - ally.x, b.y - ally.y) <= ally.radius + hitR) {
             if (ally.invulnTimer <= 0) {
-              ally.hp = Math.max(0, ally.hp - Math.max(1, Math.round(b.damage * 0.75)));
+              ally.hp = Math.max(0, ally.hp - Math.max(1, Math.round(b.damage * (ally.armourScale || 0.75))));
               ally.hitFlash = 0.12;
               ally.invulnTimer = 0.35;
             }
@@ -2449,7 +2623,13 @@ export class GameEngine {
         const gx = g.x;
         const gy = g.y;
         s.grenades.splice(i, 1);
-        this._detonateAoE(gx, gy, 56, Math.round(95 * (s.player.damageMult || 1)), 'FRAG!');
+        this._detonateAoE(
+          gx,
+          gy,
+          56,
+          Math.round(95 * (s.player.damageMult || 1)) + (s.player.flatDamageBonus || 0),
+          'FRAG!'
+        );
       }
     }
   }

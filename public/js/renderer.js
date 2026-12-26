@@ -633,7 +633,9 @@ export class PixelRenderer {
     const facing = p.lastFacing || 'down';
     const sprite = shipPlayerSheet[facing].frames[frameIdx];
     this._drawSprite(ctx, sprite, px, py, facing === 'side' && p.lastFlip);
-    if (p.rank === 'lieutenant') {
+    if (p.rank === 'captain') {
+      this._drawCaptainCrest(ctx, px, py, facing, p.lastFlip, frameIdx);
+    } else if (p.rank === 'lieutenant') {
       this._drawLieutenantStripe(ctx, px, py, facing, p.lastFlip, frameIdx);
     }
 
@@ -1138,8 +1140,12 @@ export class PixelRenderer {
 
     if (!invulnSkip) {
       this._drawSprite(ctx, sprite, px, py, facing === 'side' && flipBody);
-      if (player.rank === 'lieutenant' && player.hitFlash <= 0) {
-        this._drawLieutenantStripe(ctx, px, py, facing, flipBody, frameIdx);
+      if (player.hitFlash <= 0) {
+        if (player.rank === 'captain') {
+          this._drawCaptainCrest(ctx, px, py, facing, flipBody, frameIdx);
+        } else if (player.rank === 'lieutenant') {
+          this._drawLieutenantStripe(ctx, px, py, facing, flipBody, frameIdx);
+        }
       }
     }
 
@@ -1178,16 +1184,36 @@ export class PixelRenderer {
     }
   }
 
+  _drawCaptainCrest(ctx, px, py, facing, flip = false, frameIdx = 0) {
+    // Iconic Primaris Captain Golden Iron Halo & Crimson Helmet Plume
+    const sy = py - 11 + frameIdx;
+    // Golden Iron Halo arc behind helmet
+    ctx.fillStyle = '#080910';
+    ctx.fillRect(px - 4, sy, 8, 2);
+    ctx.fillStyle = '#ffd447';
+    ctx.fillRect(px - 3, sy, 6, 1);
+    ctx.fillStyle = '#fff4a3';
+    ctx.fillRect(px - 1, sy - 1, 2, 1);
+    // Bold crimson Centurion crest atop crown
+    const cx = facing === 'side' ? (flip ? px - 2 : px - 1) : px - 1;
+    ctx.fillStyle = '#c92039';
+    ctx.fillRect(cx, sy + 1, 3, 2);
+    ctx.fillStyle = '#ff475c';
+    ctx.fillRect(cx + 1, sy + 1, 1, 1);
+  }
+
   _drawAllyReiver(ctx, ally, state) {
     const ax = Math.round(ally.x);
     const ay = Math.round(ally.y);
     this._drawPixelShadow(ctx, ax, ay + 8, 12);
 
+    const isTacticus = ally.kind === 'tacticus';
     const octant = this._getAimOctant(ally.aimAngle);
     const facing = ally.facing || 'down';
     const flipBody = Boolean(ally.flip);
     const frameIdx = ally.moving ? (Math.floor(state.time * 10) & 1) : 0;
-    const sheet = this.sprites.reiver[facing];
+    const sheetGroup = isTacticus ? this.sprites.tacticus : this.sprites.reiver;
+    const sheet = sheetGroup[facing] || sheetGroup.down;
     const sprite = ally.hitFlash > 0 ? sheet.flash[frameIdx] : sheet.frames[frameIdx];
 
     const extractingBlink = ally.life < 2.5 && ((Math.floor(state.time * 14) & 1) === 0);
@@ -1205,18 +1231,18 @@ export class PixelRenderer {
       this._drawWeapon(ctx, ax, ay, octant, fakeWeaponHolder);
     }
 
-    // Crisp 16-bit emerald-cobalt friendly squad marker & mini HP bar above Reiver
-    const bw = 12;
+    // Crisp 16-bit friendly squad marker & mini HP bar (gold-trimmed for Captain's Tacticus Marines!)
+    const bw = isTacticus ? 14 : 12;
     const bx = ax - (bw >> 1);
     const by = ay - 14;
-    ctx.fillStyle = '#080910';
+    ctx.fillStyle = isTacticus ? '#ffd447' : '#080910';
     ctx.fillRect(bx, by, bw, 3);
     ctx.fillStyle = '#182438';
     ctx.fillRect(bx + 1, by + 1, bw - 2, 1);
     ctx.fillStyle = '#3df57d';
     ctx.fillRect(bx + 1, by + 1, Math.max(1, Math.round((bw - 2) * (ally.hp / ally.maxHp))), 1);
-    // Tiny cyan/emerald friendly chevron pip above bar
-    ctx.fillStyle = '#8cc4ff';
+    // Friendly chevron pip above bar (gold for Tacticus Honour Guard, cyan for Reivers)
+    ctx.fillStyle = isTacticus ? '#ffd447' : '#8cc4ff';
     ctx.fillRect(ax - 1, by - 2, 2, 1);
     ctx.restore();
   }
