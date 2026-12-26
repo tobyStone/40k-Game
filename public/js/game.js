@@ -103,6 +103,9 @@ export const ARMOURY_ARMOURS = [
 export const FINAL_TYRANID_WAVE = 5;
 export const GRENADE_CORE_COST = 2;
 export const VEHICLE_UNLOCK_CLEARS = 5;
+export const BOSS_TORRENT_DAMAGE_SCALE = 0.15;      // Wave Bosses resist continuous flame/torrent streams (85% fire resistance!)
+export const BOSS_MAX_SUSTAINED_DPS_PCT = 0.085;    // Universal anti-melt cap: non-anti-armor sustained DPS capped at 8.5% Boss MaxHP/sec
+export const BOSS_BURST_BUFFER_SEC = 0.25;          // Short burst allowance before rolling sustained DPS armor engages
 
 export const MISSION_DEFS = [
   {
@@ -1801,7 +1804,7 @@ export class GameEngine {
       if (proj < -e.radius || proj > segLen + e.radius) continue;
       const perp = Math.abs(-dx * uy + dy * ux);
       if (perp <= e.radius + 6) {
-        e.hp -= def.damage;
+        this._applyDamageToEnemy(e, def.damage, { antiArmor: true });
         e.hitFlash = 0.16;
         const kbScale = e.kind === 'carnifex'
           ? 0.22
@@ -1813,6 +1816,9 @@ export class GameEngine {
         this._spawnParticles(e.x, e.y, '#ffd447', 10, 95);
         this._spawnParticles(e.x, e.y, '#ff475c', 8, 80);
         this._spawnExplosion(e.x, e.y, 0.24, 1.15);
+        if (e.isWaveBoss && e.hp > 0) {
+          this._spawnPopup(e.x, e.y - (e.radius + 10), 'ARMOR PIERCE!', '#ffd447');
+        }
         if (e.hp <= 0) {
           this._killEnemy(j);
         } else {
@@ -2260,6 +2266,7 @@ export class GameEngine {
       barrel.hitFlash = Math.max(0, barrel.hitFlash - dt);
     }
 
+    this._refillBossDamageBudgets(dt);
     this._updatePlayer(dt);
     this._updateSpawning(dt);
     this._updateEnemies(dt);
@@ -2431,7 +2438,7 @@ export class GameEngine {
           if (!e || p.ramHitIds.has(e.id)) continue;
           if (Math.hypot(e.x - p.x, e.y - p.y) <= p.radius + e.radius + 5) {
             p.ramHitIds.add(e.id);
-            e.hp -= p.ramDamage || 95;
+            this._applyDamageToEnemy(e, p.ramDamage || 95, { antiArmor: true });
             e.hitFlash = 0.14;
             const kbScale = e.kind === 'carnifex'
               ? 0.25
@@ -2608,7 +2615,7 @@ export class GameEngine {
       if (diff > def.arcHalfAngle) continue;
       if (this._lineBlockedByObstacles(p.x, p.y, e.x, e.y)) continue;
 
-      e.hp -= dmg;
+      this._applyDamageToEnemy(e, dmg, { antiArmor: false });
       e.hitFlash = (def.isRelicBlade || def.isCrozius) ? 0.12 : 0.09;
       const nx = dist > 0.01 ? dx / dist : Math.cos(p.aimAngle);
       const ny = dist > 0.01 ? dy / dist : Math.sin(p.aimAngle);
@@ -2746,7 +2753,10 @@ export class GameEngine {
       }
     }
 
-    // Apply exact damagePerFrame (1 for Hand Flamer; 10 with NO cover protection for Flamestorm Cannon!)
+    // Apply 60Hz-normalized damagePerFrame (exact 1 for Hand Flamer; exact 10 with NO cover protection for Flamestorm Cannon
+    // on regular troops, automatically scaled by Universal Wave Boss Armour & Anti-Melt Protection on ALL bosses!)
+    const frameScale = Math.max(0.1, Math.min(2.0, dt * 60));
+    const torrentDmg = def.damagePerFrame * frameScale;
     for (let j = s.enemies.length - 1; j >= 0; j--) {
       const e = s.enemies[j];
       const dx = e.x - tx;
@@ -2760,7 +2770,7 @@ export class GameEngine {
         lateral <= Math.max(0, forward) * def.spreadPerPx + 1 + e.radius &&
         (def.ignoreObstacles || !this._lineBlockedByObstacles(tx, ty, e.x, e.y))
       ) {
-        e.hp -= def.damagePerFrame;
+        this._applyDamageToEnemy(e, torrentDmg, { isTorrent: true, antiArmor: false });
         if ((p.flamerFrameCount % (def.isFlamestorm ? 2 : 4)) === 0) {
           e.hitFlash = 0.05;
           this._spawnParticles(e.x, e.y, def.isFlamestorm ? '#ffd447' : '#ff8a24', def.isFlamestorm ? 2 : 1, 38);
@@ -2788,7 +2798,7 @@ export class GameEngine {
         lateral <= Math.max(0, forward) * def.spreadPerPx + 1 + barrel.radius &&
         (def.ignoreObstacles || !this._lineBlockedByObstacles(tx, ty, barrel.x, barrel.y))
       ) {
-        barrel.hp -= def.damagePerFrame;
+        barrel.hp -= torrentDmg;
         if ((p.flamerFrameCount % 3) === 0) barrel.hitFlash = 0.05;
         if (barrel.hp <= 0) {
           this._detonateBarrel(barrel);
@@ -3136,6 +3146,9 @@ export class GameEngine {
         : null
     );
 
+    const bossSustainedDps = isWaveBoss ? Math.max(85, spawnHp * BOSS_MAX_SUSTAINED_DPS_PCT) : 0;
+    const bossDamageBudgetMax = isWaveBoss ? bossSustainedDps * BOSS_BURST_BUFFER_SEC : 0;
+
     s.enemies.push({
       id: Math.random().toString(36).slice(2),
       kind,
@@ -3159,6 +3172,10 @@ export class GameEngine {
       isWaveBoss,
       bossTitle,
       bossPreview: cfg.bossPreview || kind,
+      bossSustainedDps,
+      bossDamageBudgetMax,
+      bossDamageBudget: bossDamageBudgetMax,
+      bossResistPopupTimer: 0,
       meleeCooldown: 0.6,
       bombCooldown: 2.2,
       venomCooldown: 3.4,
@@ -3172,6 +3189,63 @@ export class GameEngine {
       stunTimer: 0,
       facingLeft: vent.x > p.x,
     });
+  }
+
+  _refillBossDamageBudgets(dt) {
+    for (const e of this.state.enemies) {
+      if (!e || !e.isWaveBoss) continue;
+      const maxDps = e.bossSustainedDps || Math.max(85, e.maxHp * BOSS_MAX_SUSTAINED_DPS_PCT);
+      const maxBurst = e.bossDamageBudgetMax || maxDps * BOSS_BURST_BUFFER_SEC;
+      e.bossSustainedDps = maxDps;
+      e.bossDamageBudgetMax = maxBurst;
+      if (typeof e.bossDamageBudget !== 'number') {
+        e.bossDamageBudget = maxBurst;
+      } else {
+        e.bossDamageBudget = Math.min(maxBurst, e.bossDamageBudget + maxDps * dt);
+      }
+      e.bossResistPopupTimer = Math.max(0, (e.bossResistPopupTimer || 0) - dt);
+    }
+  }
+
+  // Centralized enemy damage pipeline: automatically enforces Wave Boss fire/torrent resistance &
+  // universal rolling anti-melt DPS cap on Carnifex and ALL current & future Wave Bosses!
+  _applyDamageToEnemy(e, rawDamage, { isTorrent = false, antiArmor = false } = {}) {
+    if (!e || rawDamage <= 0) return 0;
+    let dmg = rawDamage;
+
+    if (e.isWaveBoss) {
+      if (isTorrent) {
+        dmg *= BOSS_TORRENT_DAMAGE_SCALE;
+      }
+      if (!antiArmor) {
+        const maxDps = e.bossSustainedDps || Math.max(85, e.maxHp * BOSS_MAX_SUSTAINED_DPS_PCT);
+        const maxBurst = e.bossDamageBudgetMax || maxDps * BOSS_BURST_BUFFER_SEC;
+        e.bossSustainedDps = maxDps;
+        e.bossDamageBudgetMax = maxBurst;
+        if (typeof e.bossDamageBudget !== 'number') {
+          e.bossDamageBudget = maxBurst;
+        }
+        const allowed = Math.max(0, Math.min(dmg, e.bossDamageBudget));
+        const resisted = isTorrent || allowed < dmg * 0.9;
+        e.bossDamageBudget = Math.max(0, e.bossDamageBudget - allowed);
+        dmg = allowed;
+
+        if (resisted && (e.bossResistPopupTimer || 0) <= 0) {
+          e.bossResistPopupTimer = 1.05;
+          this._spawnPopup(
+            e.x,
+            e.y - ((e.radius || 14) + 10),
+            isTorrent ? 'FIRE RESIST!' : 'HEAVY ARMOR!',
+            '#ffd447'
+          );
+        }
+      }
+    }
+
+    if (dmg > 0) {
+      e.hp -= dmg;
+    }
+    return dmg;
   }
 
   _carnifexWideCleave(e) {
@@ -3712,7 +3786,7 @@ export class GameEngine {
         // Close-quarters melee cleave (Reiver Combat Knife / Tacticus Chainsword bash)!
         if (dist <= 30 + target.radius && a.meleeCooldown <= 0 && !blocked) {
           a.meleeCooldown = 0.45;
-          target.hp -= a.meleeDamage || 32;
+          this._applyDamageToEnemy(target, a.meleeDamage || 32, { antiArmor: false });
           target.hitFlash = 0.09;
           const kbScale = (target.kind === 'warrior' || target.kind === 'overlord') ? 0.45 : 1;
           target.vx += (dx / dist) * 110 * kbScale;
@@ -4042,7 +4116,7 @@ export class GameEngine {
               e.kind === 'bloodthirster'
             );
             const dmg = isCrit ? Math.round(b.damage * 1.35) : b.damage;
-            e.hp -= dmg;
+            this._applyDamageToEnemy(e, dmg, { isTorrent: b.kind === 'flame', antiArmor: b.kind === 'sniper' });
             e.hitFlash = 0.08;
 
             const len = Math.hypot(b.vx, b.vy) || 1;
@@ -4223,7 +4297,7 @@ export class GameEngine {
       const d = Math.hypot(e.x - x, e.y - y);
       if (d <= radius + e.radius) {
         const falloff = 1 - (d / (radius + e.radius)) * 0.45;
-        e.hp -= Math.round(damage * falloff);
+        this._applyDamageToEnemy(e, Math.round(damage * falloff), { antiArmor: true });
         e.hitFlash = 0.12;
         const push = Math.max(1, d);
         const kbMult = e.kind === 'carnifex' ? 0.25 : 1;
