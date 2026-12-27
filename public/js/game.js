@@ -3311,7 +3311,7 @@ export class GameEngine {
       leapVx: 0,
       leapVy: 0,
       leapGhostTimer: 0,
-      isStealthed: false,
+      isStealthed: kind === 'von_ryans_leaper',
       hitFlash: 0,
       stunTimer: 0,
       facingLeft: vent.x > p.x,
@@ -4166,16 +4166,19 @@ export class GameEngine {
         continue;
       }
 
-      // Von Ryan's Leaper: chameleonic bio-stealth at range + coiled mantis pounce ambush!
+      // Von Ryan's Leaper: spawns completely invisible until it attacks or dashes (mantis pounce)!
       if (e.kind === 'von_ryans_leaper') {
         e.leapCooldown = Math.max(0, (e.leapCooldown || 0) - dt);
         e.facingLeft = dx < 0;
-        e.isStealthed = dist > 95 && (e.leapTimer || 0) <= 0 && (e.leapWindup || 0) <= 0 && e.hitFlash <= 0;
 
         if ((e.leapWindup || 0) > 0) {
           e.leapWindup -= dt;
           if (e.leapWindup <= 0) {
             e.leapWindup = 0;
+            if (e.isStealthed) {
+              e.isStealthed = false;
+              this._spawnPopup(e.x, e.y - 14, 'AMBUSH!', '#eb8cff');
+            }
             const pounceSpd = Math.min(285, 235 * (e.speed / 84));
             e.leapVx = (dx / dist) * pounceSpd;
             e.leapVy = (dy / dist) * pounceSpd;
@@ -4183,7 +4186,7 @@ export class GameEngine {
             e.leapCooldown = 3.2;
             e.leapGhostTimer = 0;
             this.audio.leaperPounce();
-            this._spawnParticles(e.x, e.y, '#eb8cff', 6, 72);
+            this._spawnParticles(e.x, e.y, '#eb8cff', 8, 76);
           }
           e.x += e.vx * dt;
           e.y += e.vy * dt;
@@ -4194,6 +4197,7 @@ export class GameEngine {
         }
 
         if ((e.leapTimer || 0) > 0) {
+          e.isStealthed = false;
           e.leapTimer -= dt;
           e.x += e.leapVx * dt;
           e.y += e.leapVy * dt;
@@ -4218,7 +4222,9 @@ export class GameEngine {
 
         if (dist >= 58 && dist <= 135 && e.leapCooldown <= 0 && !this._lineBlockedByObstacles(e.x, e.y, p.x, p.y)) {
           e.leapWindup = 0.22;
-          this._spawnParticles(e.x, e.y, '#ff475c', 4, 52);
+          if (!e.isStealthed) {
+            this._spawnParticles(e.x, e.y, '#ff475c', 4, 52);
+          }
           continue;
         }
       }
@@ -4365,6 +4371,11 @@ export class GameEngine {
 
       // Melee strike when right at personal contact distance
       if (Math.hypot(p.x - e.x, p.y - e.y) <= e.radius + p.radius + 2.5) {
+        if (e.isStealthed) {
+          e.isStealthed = false;
+          this._spawnParticles(e.x, e.y, '#eb8cff', 8, 72);
+          this._spawnPopup(e.x, e.y - 14, 'AMBUSH!', '#eb8cff');
+        }
         const hitLanded = this._damagePlayer(e.contactDamage, e);
         if (hitLanded) {
           const pushDist = Math.hypot(e.x - p.x, e.y - p.y) || 1;
@@ -4566,6 +4577,11 @@ export class GameEngine {
           const e = s.enemies[ei];
           const cd = Math.hypot(a.x - e.x, a.y - e.y);
           if (cd <= a.radius + e.radius + 2.5) {
+            if (e.isStealthed) {
+              e.isStealthed = false;
+              this._spawnParticles(e.x, e.y, '#eb8cff', 8, 72);
+              this._spawnPopup(e.x, e.y - 14, 'AMBUSH!', '#eb8cff');
+            }
             const dmg = Math.max(1, Math.round(e.contactDamage * (a.armourScale || 0.75)));
             a.hp = Math.max(0, a.hp - dmg);
             a.hitFlash = 0.12;

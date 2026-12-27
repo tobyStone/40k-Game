@@ -1675,9 +1675,10 @@ export class PixelRenderer {
     ctx.strokeStyle = 'rgba(140, 196, 255, 0.45)';
     ctx.strokeRect(vx + 0.5, vy + 0.5, vw, vh);
 
-    // Enemy blips (Wave 8 Bosses pulse larger in bright crimson-gold!)
+    // Enemy blips (Wave 8 Bosses pulse larger in bright crimson-gold; invisible stealthed Leapers stay hidden!)
     const isNecron = state.missionId === 'necron_vehicle';
     for (const e of state.enemies) {
+      if (e.isStealthed) continue;
       const ex = rx + Math.round((e.x / worldW) * rw);
       const ey = ry + Math.round((e.y / worldH) * rh);
       if (e.isWaveBoss) {
@@ -1912,6 +1913,9 @@ export class PixelRenderer {
   }
 
   _drawTyranid(ctx, enemy, time) {
+    // Von Ryan's Leapers stay completely invisible from spawn until they attack or dash!
+    if (enemy.kind === 'von_ryans_leaper' && enemy.isStealthed) return;
+
     const px = Math.round(enemy.x);
     const py = Math.round(enemy.y);
     const sheet = this.sprites[enemy.kind];
@@ -1941,9 +1945,7 @@ export class PixelRenderer {
     const shadowW = (isCarnifex || isDoomstalker || isDaemonPrince) ? 28 : isBoss ? 19 : isElite ? 16 : isLeaper ? 14 : isFlanker ? 12 : 11;
     const shadowY = (isCarnifex || isDoomstalker || isDaemonPrince) ? 13 : isBoss ? 10 : isElite ? 8 : isLeaper ? 9 : isFlanker ? 8 : 7;
 
-    if (!isLeaper || !enemy.isStealthed) {
-      this._drawPixelShadow(ctx, px, py + shadowY, shadowW);
-    }
+    this._drawPixelShadow(ctx, px, py + shadowY, shadowW);
     if (isDaemonPrince && (enemy.daemonDashTelegraph || 0) > 0 && ((Math.floor(time * 24) & 1) === 0)) {
       const r = 18;
       ctx.fillStyle = '#ffd447';
@@ -1956,14 +1958,7 @@ export class PixelRenderer {
       ctx.fillRect(px + r - 5, py + r - 1, 6, 2);
       ctx.fillRect(px + r - 1, py + r - 5, 2, 6);
     }
-    if (isLeaper && enemy.isStealthed) {
-      ctx.save();
-      ctx.globalAlpha = 0.42 + Math.sin(time * 12 + enemy.animOffset) * 0.14;
-      this._drawSprite(ctx, sprite, px, py, enemy.facingLeft);
-      ctx.restore();
-    } else {
-      this._drawSprite(ctx, sprite, px, py, enemy.facingLeft);
-    }
+    this._drawSprite(ctx, sprite, px, py, enemy.facingLeft);
     if (isLeaper && (enemy.leapWindup || 0) > 0 && ((Math.floor(time * 26) & 1) === 0)) {
       ctx.fillStyle = '#ff475c';
       ctx.fillRect(px - 6, py - 12, 12, 2);
