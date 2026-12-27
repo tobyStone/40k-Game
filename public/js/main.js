@@ -59,6 +59,7 @@ const hud = {
   victoryWave: document.getElementById('victory-wave'),
   victoryKills: document.getElementById('victory-kills'),
   victoryCredits: document.getElementById('victory-credits'),
+  victoryTrophyLabel: document.getElementById('victory-trophy-label'),
   victorySkulls: document.getElementById('victory-skulls'),
   victoryScore: document.getElementById('victory-score'),
   victoryBest: document.getElementById('victory-best'),
@@ -1358,12 +1359,23 @@ function handleModeChange(mode) {
     hud.finalBest.textContent = padNumber(s.bestScore, 5);
   } else if (mode === 'victory') {
     const s = engine.state;
-    hud.victoryKicker.textContent = mission.victoryKicker;
+    hud.victoryKicker.textContent = s.victoryBonusText
+      ? `${mission.victoryKicker} // REWARD: ${s.victoryBonusText}`
+      : mission.victoryKicker;
     hud.victoryHeading.textContent = mission.victoryTitle;
     hud.victoryWave.textContent = `${padNumber(s.wave, 2)}/${padNumber(mission.waves, 2)}`;
     hud.victoryKills.textContent = String(s.kills);
     hud.victoryCredits.textContent = String(s.credits);
-    hud.victorySkulls.textContent = String(s.skulls);
+    if (mission.theme === 'necron') {
+      if (hud.victoryTrophyLabel) hud.victoryTrophyLabel.textContent = 'CORES';
+      hud.victorySkulls.textContent = String(s.gaussCores || 0);
+    } else if (mission.theme === 'chaos') {
+      if (hud.victoryTrophyLabel) hud.victoryTrophyLabel.textContent = 'HORNS';
+      hud.victorySkulls.textContent = String(s.demonHorns || 0);
+    } else {
+      if (hud.victoryTrophyLabel) hud.victoryTrophyLabel.textContent = 'SKULLS';
+      hud.victorySkulls.textContent = String(s.skulls);
+    }
     hud.victoryScore.textContent = padNumber(s.score, 5);
     hud.victoryBest.textContent = padNumber(s.bestScore, 5);
   }

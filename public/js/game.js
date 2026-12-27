@@ -103,6 +103,7 @@ export const ARMOURY_ARMOURS = [
 export const FINAL_TYRANID_WAVE = 5;
 export const GRENADE_CORE_COST = 2;
 export const VEHICLE_UNLOCK_CLEARS = 5;
+export const VEHICLE_CLEAR_TROPHY_BONUS = 100;
 export const BOSS_TORRENT_DAMAGE_SCALE = 0.15;      // Wave Bosses resist continuous flame/torrent streams (85% fire resistance!)
 export const BOSS_MAX_SUSTAINED_DPS_PCT = 0.085;    // Universal anti-melt cap: non-anti-armor sustained DPS capped at 8.5% Boss MaxHP/sec
 export const BOSS_BURST_BUFFER_SEC = 0.25;          // Short burst allowance before rolling sustained DPS armor engages
@@ -841,6 +842,7 @@ export class GameEngine {
       worldW,
       worldH,
       pendingVehicleMissionId: null,
+      victoryBonusText: null,
       completedMissions: { ...this.profile.completedMissions },
       missionClears: { ...this.profile.missionClears },
       cameraX: isVehicleMission ? (worldW - WORLD_W) / 2 : 0,
@@ -2898,6 +2900,31 @@ export class GameEngine {
           s.waveClearTimer = 2.2;
           this.profile.completedMissions[mission.id] = true;
           this.profile.missionClears[mission.id] = (this.profile.missionClears[mission.id] || 0) + 1;
+
+          // Beating a Razorback Vehicle Mission awards +100 extra faction trophies!
+          // (Tyranids -> +100 Skulls, Necrons -> +100 Gauss Cores, Chaos -> +100 Demon Horns)
+          let bonusColor = '#ffd447';
+          if (mission.isVehicle) {
+            if (mission.theme === 'necron') {
+              this.profile.gaussCores = (this.profile.gaussCores || 0) + VEHICLE_CLEAR_TROPHY_BONUS;
+              s.gaussCores = this.profile.gaussCores;
+              s.victoryBonusText = `+${VEHICLE_CLEAR_TROPHY_BONUS} GAUSS CORES!`;
+              bonusColor = '#3df57d';
+            } else if (mission.theme === 'chaos') {
+              this.profile.demonHorns = (this.profile.demonHorns || 0) + VEHICLE_CLEAR_TROPHY_BONUS;
+              s.demonHorns = this.profile.demonHorns;
+              s.victoryBonusText = `+${VEHICLE_CLEAR_TROPHY_BONUS} DEMON HORNS!`;
+              bonusColor = '#ff475c';
+            } else {
+              this.profile.skulls = (this.profile.skulls || 0) + VEHICLE_CLEAR_TROPHY_BONUS;
+              s.skulls = this.profile.skulls;
+              s.victoryBonusText = `+${VEHICLE_CLEAR_TROPHY_BONUS} SKULLS!`;
+              bonusColor = '#f2e4c4';
+            }
+          } else {
+            s.victoryBonusText = null;
+          }
+
           saveProfile(this.profile);
           s.completedMissions = { ...this.profile.completedMissions };
           s.missionClears = { ...this.profile.missionClears };
@@ -2918,6 +2945,10 @@ export class GameEngine {
             justUnlockedVehicle ? 'RAZORBACK ASSAULT!' : mission.clearPopup,
             '#ffd447'
           );
+          if (s.victoryBonusText) {
+            this._spawnPopup(popX, popY + 12, s.victoryBonusText, bonusColor);
+          }
+          this.hooks.onHudUpdate(s);
         } else {
           s.waveClearTimer -= dt;
           if (s.waveClearTimer <= 0) {
