@@ -104,6 +104,7 @@ export const FINAL_TYRANID_WAVE = 5;
 export const GRENADE_CORE_COST = 2;
 export const VEHICLE_UNLOCK_CLEARS = 5;
 export const VEHICLE_CLEAR_TROPHY_BONUS = 100;
+export const VON_RYAN_UNLOCK_CLEARS = 5;
 export const BOSS_TORRENT_DAMAGE_SCALE = 0.15;      // Wave Bosses resist continuous flame/torrent streams (85% fire resistance!)
 export const BOSS_MAX_SUSTAINED_DPS_PCT = 0.085;    // Universal anti-melt cap: non-anti-armor sustained DPS capped at 8.5% Boss MaxHP/sec
 export const BOSS_BURST_BUFFER_SEC = 0.25;          // Short burst allowance before rolling sustained DPS armor engages
@@ -824,6 +825,20 @@ export class GameEngine {
     const def = this.getMissionDef(missionId);
     if (!def.isVehicle) return true;
     return (this.profile.missionClears?.[def.baseMissionId] || 0) >= VEHICLE_UNLOCK_CLEARS;
+  }
+
+  getMissionDifficulty(missionId = this.state?.missionId) {
+    const clears = this.profile.missionClears?.[missionId] || 0;
+    return {
+      clears,
+      level: clears + 1,
+      hpScale: 1 + Math.min(clears, 20) * 0.08,       // +8% enemy HP per clear of that mission
+      damageScale: 1 + Math.min(clears, 20) * 0.06,   // +6% enemy damage per clear of that mission
+      speedScale: 1 + Math.min(clears, 12) * 0.025,   // +2.5% enemy movement speed per clear
+      scoreScale: 1 + Math.min(clears, 20) * 0.10,    // +10% score bonus per clear
+      extraCount: Math.min(6, Math.floor(clears / 2)), // +1 extra enemy every 2 wins on non-boss waves
+      useVonRyanLeapers: missionId === 'tyranid_outbreach' && clears >= VON_RYAN_UNLOCK_CLEARS,
+    };
   }
 
   _createInitialState(missionId = 'tyranid_outbreach') {
@@ -2201,6 +2216,34 @@ export class GameEngine {
       }
     }
 
+    // Progressive per-mission difficulty: each clear makes that mission a little harder!
+    // At 5+ wins on the normal Tyranid mission, Von Ryan's Leapers replace ALL Genestealers!
+    const diff = this.getMissionDifficulty(mission.id);
+    const isVehicleBossWave = mission.isVehicle && waveNum >= 8;
+    if (diff.extraCount > 0 && !isVehicleBossWave) {
+      const extraPools = mission.isVehicle
+        ? (isChaos
+            ? ['chaos_marine', 'berzerker', 'bloodthirster']
+            : isNecron
+              ? ['flayed_one', 'immortal', 'overlord']
+              : ['genestealer', 'barbgaunt', 'warrior'])
+        : isChaos
+          ? (waveNum >= 3 ? ['bloodletter', 'chaos_marine', 'berzerker'] : ['bloodletter', 'chaos_marine', 'flesh_hound'])
+          : isNecron
+            ? (waveNum >= 3 ? ['necron_warrior', 'flayed_one', 'immortal'] : ['scarab', 'necron_warrior', 'flayed_one'])
+            : (waveNum >= 2 ? ['hormagaunt', 'termagant', 'genestealer'] : ['hormagaunt']);
+      for (let ei = 0; ei < diff.extraCount; ei++) {
+        queue.push(extraPools[ei % extraPools.length]);
+      }
+    }
+    if (diff.useVonRyanLeapers) {
+      for (let qi = 0; qi < queue.length; qi++) {
+        if (queue[qi] === 'genestealer') {
+          queue[qi] = 'von_ryans_leaper';
+        }
+      }
+    }
+
     s.spawnQueue = queue;
     s.spawnTimer = mission.isVehicle ? 0.35 : isChaos ? 0.65 : 0.45;
     this.audio.waveStart();
@@ -3023,6 +3066,16 @@ export class GameEngine {
         animSpeed: 12,
         weaveSign: Math.random() > 0.5 ? 1 : -1,
       },
+      von_ryans_leaper: {
+        hp: 86 + wave * 6,
+        speed: 84 + Math.min(26, wave * 2.4),
+        radius: 8,
+        contactDamage: 26,
+        rangedDamage: 0,
+        score: 360,
+        animSpeed: 13,
+        weaveSign: Math.random() > 0.5 ? 1 : -1,
+      },
       barbgaunt: {
         hp: 120,             // Always survives 1 Combat Knife hit (even max Bolt Overcharge + Tacticus + Lieutenant = 109 dmg)
         speed: 26,           // Slow lumbering bio-artillery movement
@@ -3187,7 +3240,12 @@ export class GameEngine {
     };
 
     const cfg = templates[kind];
-    const spawnHp = cfg.hp;
+    const diff = this.getMissionDifficulty(s.missionId);
+    const spawnHp = Math.round(cfg.hp * diff.hpScale);
+    const spawnSpeed = cfg.speed * diff.speedScale;
+    const spawnContactDmg = Math.round(cfg.contactDamage * diff.damageScale);
+    const spawnRangedDmg = cfg.rangedDamage ? Math.round(cfg.rangedDamage * diff.damageScale) : 0;
+    const spawnScore = Math.round(cfg.score * diff.scoreScale);
     const isWaveBoss = Boolean(cfg.isWaveBoss);
     const bossTitle = cfg.bossTitle || null;
 
@@ -3203,11 +3261,12 @@ export class GameEngine {
       vy: 0,
       hp: spawnHp,
       maxHp: spawnHp,
-      speed: cfg.speed,
+      speed: spawnSpeed,
       radius: cfg.radius,
-      contactDamage: cfg.contactDamage,
-      rangedDamage: cfg.rangedDamage || 0,
-      score: cfg.score,
+      contactDamage: spawnContactDmg,
+      rangedDamage: spawnRangedDmg,
+      damageScale: diff.damageScale,
+      score: spawnScore,
       animSpeed: cfg.animSpeed,
       animOffset: Math.random() * 10,
       shootCooldown: cfg.shootCooldown || 0,
@@ -3246,6 +3305,13 @@ export class GameEngine {
       daemonDashGhostTimer: 0,
       comboPhase: 'idle', // 'idle' | 'wait_tail' (0.4s) | 'wait_sword' (0.5s)
       comboTimer: 0,
+      leapCooldown: 1.5 + Math.random() * 0.8,
+      leapWindup: 0,
+      leapTimer: 0,
+      leapVx: 0,
+      leapVy: 0,
+      leapGhostTimer: 0,
+      isStealthed: false,
       hitFlash: 0,
       stunTimer: 0,
       facingLeft: vent.x > p.x,
@@ -3341,7 +3407,7 @@ export class GameEngine {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       if (Math.abs(diff) <= arcHalfAngle) {
-        this._damagePlayer(55, e);
+        this._damagePlayer(Math.round(55 * (e.damageScale || 1)), e);
         const nx = dist > 0.01 ? dx / dist : Math.cos(angle);
         const ny = dist > 0.01 ? dy / dist : Math.sin(angle);
         p.x += nx * 12;
@@ -3370,7 +3436,7 @@ export class GameEngine {
         fuse: 3.0,    // Blows up after exact 3 seconds!
         maxFuse: 3.0,
         blastRadius: 48,
-        damage: 48,
+        damage: Math.round(48 * (e.damageScale || 1)),
         owner: e,
       });
     }
@@ -3427,7 +3493,7 @@ export class GameEngine {
     const proj = dx * ux + dy * uy;
     const perp = Math.abs(-dx * uy + dy * ux);
     if (p.dashTimer <= 0 && proj >= -p.radius && proj <= segLen + p.radius && perp <= p.radius + 7) {
-      this._damagePlayer(30, e);
+      this._damagePlayer(Math.round(30 * (e.damageScale || 1)), e);
       if (s.mode === 'playing') {
         p.venomTicksRemaining = 7; // Exact 7 seconds of 10 damage per second!
         p.venomTickTimer = 1.0;
@@ -3453,7 +3519,7 @@ export class GameEngine {
         e.y + Math.sin(ang) * 14,
         ang,
         178,
-        14,
+        Math.round(14 * (e.damageScale || 1)),
         'devourer',
         e
       );
@@ -3608,7 +3674,7 @@ export class GameEngine {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       if (Math.abs(diff) <= arcHalfAngle) {
-        this._damagePlayer(52, e);
+        this._damagePlayer(Math.round(52 * (e.damageScale || 1)), e);
         // Heavy metallic knockback pushes the Razorback back out to standoff range!
         const nx = dist > 0.01 ? dx / dist : Math.cos(angle);
         const ny = dist > 0.01 ? dy / dist : Math.sin(angle);
@@ -3629,7 +3695,7 @@ export class GameEngine {
       e.y + Math.sin(ang) * 16,
       ang,
       255,
-      14,
+      Math.round(14 * (e.damageScale || 1)),
       'tesla',
       e
     );
@@ -3699,7 +3765,7 @@ export class GameEngine {
     this.audio.doomsdayLaser();
     s.shake = Math.max(s.shake, 5.2);
     if (hitPlayer) {
-      this._damagePlayer(42, e);
+      this._damagePlayer(Math.round(42 * (e.damageScale || 1)), e);
       this._spawnParticles(p.x, p.y, '#3df57d', 12, 85);
       this._spawnParticles(p.x, p.y, '#b8ffd2', 6, 65);
     }
@@ -3862,7 +3928,7 @@ export class GameEngine {
         y: e.y + Math.sin(ang) * 16,
         vx: Math.cos(ang) * speed,
         vy: Math.sin(ang) * speed,
-        damage: 38,
+        damage: Math.round(38 * (e.damageScale || 1)),
         blastRadius: 46,
         isExplosive: true,
         kind: 'infernal_shell',
@@ -3906,7 +3972,7 @@ export class GameEngine {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       if (Math.abs(diff) <= arcHalfAngle) {
-        this._damagePlayer(54, e);
+        this._damagePlayer(Math.round(54 * (e.damageScale || 1)), e);
       }
     }
   }
@@ -3944,7 +4010,7 @@ export class GameEngine {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       if (Math.abs(diff) <= arcHalfAngle) {
-        this._damagePlayer(38, e);
+        this._damagePlayer(Math.round(38 * (e.damageScale || 1)), e);
       }
     }
   }
@@ -4100,6 +4166,63 @@ export class GameEngine {
         continue;
       }
 
+      // Von Ryan's Leaper: chameleonic bio-stealth at range + coiled mantis pounce ambush!
+      if (e.kind === 'von_ryans_leaper') {
+        e.leapCooldown = Math.max(0, (e.leapCooldown || 0) - dt);
+        e.facingLeft = dx < 0;
+        e.isStealthed = dist > 95 && (e.leapTimer || 0) <= 0 && (e.leapWindup || 0) <= 0 && e.hitFlash <= 0;
+
+        if ((e.leapWindup || 0) > 0) {
+          e.leapWindup -= dt;
+          if (e.leapWindup <= 0) {
+            e.leapWindup = 0;
+            const pounceSpd = Math.min(285, 235 * (e.speed / 84));
+            e.leapVx = (dx / dist) * pounceSpd;
+            e.leapVy = (dy / dist) * pounceSpd;
+            e.leapTimer = 0.24;
+            e.leapCooldown = 3.2;
+            e.leapGhostTimer = 0;
+            this.audio.leaperPounce();
+            this._spawnParticles(e.x, e.y, '#eb8cff', 6, 72);
+          }
+          e.x += e.vx * dt;
+          e.y += e.vy * dt;
+          e.vx *= Math.pow(0.02, dt);
+          e.vy *= Math.pow(0.02, dt);
+          this._constrainEntity(e);
+          continue;
+        }
+
+        if ((e.leapTimer || 0) > 0) {
+          e.leapTimer -= dt;
+          e.x += e.leapVx * dt;
+          e.y += e.leapVy * dt;
+          this._constrainEntity(e);
+          e.leapGhostTimer = (e.leapGhostTimer || 0) - dt;
+          if (e.leapGhostTimer <= 0) {
+            e.leapGhostTimer = 0.04;
+            s.dashGhosts.push({
+              x: e.x,
+              y: e.y,
+              enemyKind: 'von_ryans_leaper',
+              flip: e.facingLeft,
+              alpha: 0.72,
+            });
+          }
+          if (Math.hypot(p.x - e.x, p.y - e.y) <= e.radius + p.radius + 3) {
+            e.leapTimer = 0;
+            this._damagePlayer(e.contactDamage, e);
+          }
+          continue;
+        }
+
+        if (dist >= 58 && dist <= 135 && e.leapCooldown <= 0 && !this._lineBlockedByObstacles(e.x, e.y, p.x, p.y)) {
+          e.leapWindup = 0.22;
+          this._spawnParticles(e.x, e.y, '#ff475c', 4, 52);
+          continue;
+        }
+      }
+
       // Nearby summoned Reivers can draw local Tyranid aggro
       for (let ai = 0; ai < s.allies.length; ai++) {
         const ally = s.allies[ai];
@@ -4133,7 +4256,7 @@ export class GameEngine {
         if (dist < 104) moveScale = 0.25;
         else moveScale = 0.82;
       } else if (
-        (e.kind === 'genestealer' || e.kind === 'flayed_one' || e.kind === 'bloodletter' || e.kind === 'flesh_hound' || e.kind === 'berzerker') &&
+        (e.kind === 'genestealer' || e.kind === 'von_ryans_leaper' || e.kind === 'flayed_one' || e.kind === 'bloodletter' || e.kind === 'flesh_hound' || e.kind === 'berzerker') &&
         dist > 34
       ) {
         // Agile Space Hulk / Khorne Daemon flanking weave!
@@ -4680,6 +4803,7 @@ export class GameEngine {
               e.kind === 'carnifex' ||
               e.kind === 'doomstalker' ||
               e.kind === 'daemon_prince' ||
+              e.kind === 'von_ryans_leaper' ||
               e.kind === 'warrior' ||
               e.kind === 'barbgaunt' ||
               e.kind === 'immortal' ||
@@ -4725,7 +4849,9 @@ export class GameEngine {
                   ? '#ff475c'
                   : e.kind === 'genestealer'
                     ? '#6284f0'
-                    : e.kind === 'barbgaunt'
+                    : e.kind === 'von_ryans_leaper'
+                      ? '#ff475c'
+                      : e.kind === 'barbgaunt'
                       ? '#ff511c'
                       : '#eb8cff';
             this._spawnParticles(b.x, b.y, sparkColor, b.kind === 'flame' ? 2 : 5, b.kind === 'flame' ? 35 : 65);
@@ -4959,6 +5085,7 @@ export class GameEngine {
       hormagaunt: ['#5e1f85', '#b955eb'],
       termagant: ['#2d7a10', '#a8ff33'],
       genestealer: ['#1c2b66', '#6284f0'],
+      von_ryans_leaper: ['#5e1f85', '#ff475c'],
       barbgaunt: ['#6e1022', '#ff511c'],
       warrior: ['#6b1448', '#ff475c'],
       carnifex: ['#6b1448', '#a8ff33'],

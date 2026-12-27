@@ -41,6 +41,7 @@ const hud = {
   scoreValue: document.getElementById('score-value'),
   bestValue: document.getElementById('best-value'),
   waveBanner: document.getElementById('wave-banner'),
+  waveBannerKicker: document.querySelector('.wave-banner-kicker'),
   waveBannerTitle: document.getElementById('wave-banner-title'),
   bossHud: document.getElementById('boss-hud'),
   bossIcon: document.getElementById('boss-icon'),
@@ -150,6 +151,7 @@ function renderHtmlSpritePreviews() {
     hormagaunt: renderer.sprites.hormagaunt.frames[0],
     termagant: renderer.sprites.termagant.frames[0],
     genestealer: renderer.sprites.genestealer.frames[0],
+    von_ryans_leaper: renderer.sprites.von_ryans_leaper.frames[0],
     warrior: renderer.sprites.warrior.frames[0],
     carnifex: renderer.sprites.carnifex.frames[0],
     barbgaunt: renderer.sprites.barbgaunt.frames[0],
@@ -481,6 +483,7 @@ function updateHud(state) {
 }
 
 function showWaveBanner(waveNum, missionId = engine.state.missionId) {
+  const diff = engine.getMissionDifficulty(missionId);
   let subtitle;
   if (missionId === 'tyranid_vehicle') {
     subtitle = waveNum >= 8
@@ -524,10 +527,19 @@ function showWaveBanner(waveNum, missionId = engine.state.missionId) {
     subtitle = waveNum === 1
       ? 'HORMAGAUNT SWARM'
       : waveNum === 2
-        ? 'GENESTEALERS & TERMAGANTS'
+        ? (diff.useVonRyanLeapers ? "VON RYAN'S LEAPERS & TERMAGANTS" : 'GENESTEALERS & TERMAGANTS')
         : waveNum >= 5
           ? 'FINAL TYRANID ASSAULT - BARBGAUNTS!'
           : 'SYNAPSE WARRIOR BREACH';
+  }
+  if (hud.waveBannerKicker) {
+    if (diff.useVonRyanLeapers) {
+      hud.waveBannerKicker.textContent = `! THREAT LV.${diff.level} // VON RYAN'S LEAPERS !`;
+    } else if (diff.clears > 0) {
+      hud.waveBannerKicker.textContent = `! THREAT LV.${diff.level} (+${Math.round((diff.hpScale - 1) * 100)}% HP) !`;
+    } else {
+      hud.waveBannerKicker.textContent = '! AUSPEX BREACH ALERT !';
+    }
   }
   hud.waveBannerTitle.textContent = `WAVE ${padNumber(waveNum, 2)} - ${subtitle}`;
   hud.waveBanner.hidden = false;
@@ -1244,6 +1256,10 @@ function renderMissionList(state) {
   for (const m of ordered) {
     const cleared = Boolean(state.completedMissions?.[m.id]);
     const clears = state.missionClears?.[m.id] || 0;
+    const diff = engine.getMissionDifficulty(m.id);
+    const threatTag = diff.clears > 0
+      ? `<span class="mission-threat">THREAT LV.${diff.level} (+${Math.round((diff.hpScale - 1) * 100)}% HP)</span>`
+      : '';
     const accentClass = m.accent === 'necron' ? ' is-necron' : m.accent === 'chaos' ? ' is-chaos' : '';
 
     if (m.isVehicle) {
@@ -1259,7 +1275,8 @@ function renderMissionList(state) {
             <div class="mission-kicker-row">
               <span class="mission-code">${m.code}</span>
               <span class="mission-waves">${m.waves} WAVES</span>
-              <span class="mission-clears">${unlocked ? 'RAZORBACK READY' : `UNLOCK: ${baseClears}/${VEHICLE_UNLOCK_CLEARS}`}</span>
+              <span class="mission-clears">${unlocked ? `WINS ${clears}` : `UNLOCK: ${baseClears}/${VEHICLE_UNLOCK_CLEARS}`}</span>
+              ${unlocked ? threatTag : ''}
               ${cleared ? '<span class="mission-status">CLEARED</span>' : ''}
             </div>
             <strong>${m.name}</strong>
@@ -1272,20 +1289,29 @@ function renderMissionList(state) {
       `;
       hud.missionList.appendChild(card);
     } else {
+      const leaperTag = diff.useVonRyanLeapers
+        ? `<span class="mission-leaper-badge">VON RYAN'S LEAPERS</span>`
+        : '';
+      const missionDesc = diff.useVonRyanLeapers
+        ? "Purge 5 waves of Hormagaunts, Termagants, Von Ryan's Leapers, Synapse Warriors & Barbgaunts."
+        : m.desc;
+      const previewKey = diff.useVonRyanLeapers ? 'von_ryans_leaper' : m.preview;
       const card = document.createElement('div');
       card.className = `mission-card${accentClass}`;
       card.innerHTML = `
         <div class="mission-card-left">
-          <canvas class="mission-preview" data-preview="${m.preview}" width="26" height="26"></canvas>
+          <canvas class="mission-preview" data-preview="${previewKey}" width="26" height="26"></canvas>
           <div>
             <div class="mission-kicker-row">
               <span class="mission-code">${m.code}</span>
               <span class="mission-waves">${m.waves} WAVES</span>
-              <span class="mission-clears">CLEARS ${clears}/${VEHICLE_UNLOCK_CLEARS}</span>
+              <span class="mission-clears">WINS ${clears}</span>
+              ${threatTag}
+              ${leaperTag}
               ${cleared ? '<span class="mission-status">CLEARED</span>' : ''}
             </div>
             <strong>${m.name}</strong>
-            <small>${m.desc}</small>
+            <small>${missionDesc}</small>
           </div>
         </div>
         <button class="mission-deploy-btn" type="button" data-mission="${m.id}">► DEPLOY</button>

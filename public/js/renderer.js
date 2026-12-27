@@ -1933,14 +1933,17 @@ export class PixelRenderer {
     const isBerzerker = enemy.kind === 'berzerker';
     const isElite = isBarb || isImmortal || isChaosMarine || isBerzerker;
     const isStealer = enemy.kind === 'genestealer';
+    const isLeaper = enemy.kind === 'von_ryans_leaper';
     const isFlayed = enemy.kind === 'flayed_one';
     const isBloodletter = enemy.kind === 'bloodletter';
     const isFleshHound = enemy.kind === 'flesh_hound';
-    const isFlanker = isStealer || isFlayed || isBloodletter || isFleshHound;
-    const shadowW = (isCarnifex || isDoomstalker || isDaemonPrince) ? 28 : isBoss ? 19 : isElite ? 16 : isFlanker ? 12 : 11;
-    const shadowY = (isCarnifex || isDoomstalker || isDaemonPrince) ? 13 : isBoss ? 10 : isElite ? 8 : isFlanker ? 8 : 7;
+    const isFlanker = isStealer || isLeaper || isFlayed || isBloodletter || isFleshHound;
+    const shadowW = (isCarnifex || isDoomstalker || isDaemonPrince) ? 28 : isBoss ? 19 : isElite ? 16 : isLeaper ? 14 : isFlanker ? 12 : 11;
+    const shadowY = (isCarnifex || isDoomstalker || isDaemonPrince) ? 13 : isBoss ? 10 : isElite ? 8 : isLeaper ? 9 : isFlanker ? 8 : 7;
 
-    this._drawPixelShadow(ctx, px, py + shadowY, shadowW);
+    if (!isLeaper || !enemy.isStealthed) {
+      this._drawPixelShadow(ctx, px, py + shadowY, shadowW);
+    }
     if (isDaemonPrince && (enemy.daemonDashTelegraph || 0) > 0 && ((Math.floor(time * 24) & 1) === 0)) {
       const r = 18;
       ctx.fillStyle = '#ffd447';
@@ -1953,25 +1956,40 @@ export class PixelRenderer {
       ctx.fillRect(px + r - 5, py + r - 1, 6, 2);
       ctx.fillRect(px + r - 1, py + r - 5, 2, 6);
     }
-    this._drawSprite(ctx, sprite, px, py, enemy.facingLeft);
+    if (isLeaper && enemy.isStealthed) {
+      ctx.save();
+      ctx.globalAlpha = 0.42 + Math.sin(time * 12 + enemy.animOffset) * 0.14;
+      this._drawSprite(ctx, sprite, px, py, enemy.facingLeft);
+      ctx.restore();
+    } else {
+      this._drawSprite(ctx, sprite, px, py, enemy.facingLeft);
+    }
+    if (isLeaper && (enemy.leapWindup || 0) > 0 && ((Math.floor(time * 26) & 1) === 0)) {
+      ctx.fillStyle = '#ff475c';
+      ctx.fillRect(px - 6, py - 12, 12, 2);
+      ctx.fillStyle = '#f4f8ff';
+      ctx.fillRect(px - 2, py - 13, 4, 2);
+    }
 
     // 16-bit segmented health bar above damaged heavy enemies (Wave 8 Boss uses dedicated top Boss Health Bar HUD!)
     if (!enemy.isWaveBoss && enemy.hp < enemy.maxHp && (isBoss || isElite || isFlanker)) {
-      const w = isBloodthirster ? 24 : isBoss ? 22 : isElite ? 18 : 14;
+      const w = isBloodthirster ? 24 : isBoss ? 22 : (isElite || isLeaper) ? 18 : 14;
       const bx = px - (w >> 1);
-      const by = py - (isBoss ? 17 : isElite ? 15 : 13);
-      const goldTrim = isOverlord || isBloodthirster || isBerzerker || (isWarrior && enemy.maxHp > 260);
+      const by = py - (isBoss ? 17 : (isElite || isLeaper) ? 15 : 13);
+      const goldTrim = isOverlord || isBloodthirster || isBerzerker || isLeaper || (isWarrior && enemy.maxHp > 260);
       ctx.fillStyle = goldTrim ? '#ffd447' : '#080910';
       ctx.fillRect(bx, by, w, 4);
       ctx.fillStyle = '#182030';
       ctx.fillRect(bx + 1, by + 1, w - 2, 2);
       ctx.fillStyle = isOverlord || isImmortal
         ? '#3df57d'
-        : isBloodthirster || isBerzerker || isChaosMarine || isBloodletter || isFleshHound || isWarrior || isFlayed
-          ? '#ff475c'
-          : isBarb
-            ? '#ff511c'
-            : '#6284f0';
+        : isLeaper
+          ? '#eb8cff'
+          : isBloodthirster || isBerzerker || isChaosMarine || isBloodletter || isFleshHound || isWarrior || isFlayed
+            ? '#ff475c'
+            : isBarb
+              ? '#ff511c'
+              : '#6284f0';
       ctx.fillRect(bx + 1, by + 1, Math.max(1, Math.round((w - 2) * (enemy.hp / enemy.maxHp))), 2);
     }
 

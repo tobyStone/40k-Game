@@ -494,6 +494,13 @@ export class RetroAudio {
     this._noise(0.13, 0.10, 2200, 'highpass');
   }
 
+  leaperPounce() {
+    if (!this._allowSfx('leaperPounce', 0.09)) return;
+    // Predatory chittering Von Ryan's Leaper mantis ambush leap!
+    this._toneDrop('sawtooth', 780, 240, 0.14, 0.085);
+    this._noise(0.11, 0.08, 2400, 'highpass');
+  }
+
   playerHit() {
     this._toneDrop('sawtooth', 160, 44, 0.2, 0.11);
     this._noise(0.14, 0.09, 550, 'lowpass');

@@ -1551,6 +1551,57 @@ const STEALER_1 = [
   '....................',
 ];
 
+// Sleek 22x22 16-Bit Von Ryan's Leaper — Lictor-kin Mantis Assassin with giant Scything Talons & feeder tendrils!
+const VON_RYANS_LEAPER_0 = [
+  '.........KKKK.........',
+  '........KMMmMK........',
+  '..KKK..KMmPPmMK..KKK..',
+  '.KWttK.KMPppPMK.KttWK.',
+  'KWtRRK.KPpKKpPK.KRRtWK',
+  'KtRRK..KPEppEPK..KRRtK',
+  'KrRKKPKMMppppMMKPKKRrK',
+  '.KKPppKMmKrKtKrKmMKppK',
+  '....KPPpKrtKtrKpPPK...',
+  '...KppPpqNKKNqppPppK..',
+  '..KTTKpKqNNnnNqKpKTTK.',
+  '.KWtRK..KqNnnqK..KRtWK',
+  'KWtRK...KqNNnqK...KRtW',
+  'KtRK....KqqNNqK....KRt',
+  'KrK.....KqNKKqK.....Kr',
+  '.K.....KPPnKKnPPK....K',
+  '......KppnK..KnppK....',
+  '.....KRRnK....KnRRK...',
+  '....KttRK......KRttK..',
+  '....KTTK........KTTK..',
+  '....KKK..........KKK..',
+  '......................',
+];
+
+const VON_RYANS_LEAPER_1 = [
+  '......................',
+  '.........KKKK.........',
+  '........KMMmMK........',
+  '...KKK.KMmPPmMK.KKK...',
+  '..KWttKKMPppPMKKttWK..',
+  '.KWtRRKKPpKKpPKKRRtWK.',
+  '.KtRRK.KPEppEPK.KRRtK.',
+  '..KrRKPKMMppMMKPKRrK..',
+  '...KKpKMmKrKrKmMKpKK..',
+  '.....KPPprKtrKpPPK....',
+  '...KttPpqNKKNqppPttK..',
+  '..KWtRK.KqNnnqK.KRtWK.',
+  '.KWtRK..KqNNnqK..KRtWK',
+  '.KtRK...KqqNNqK...KRtK',
+  '..KK....KqNKKqK....KK.',
+  '.......KPPnKKnPPK.....',
+  '......KppnK..KnppK....',
+  '......KRRK....KRRK....',
+  '.....KttRK....KRttK...',
+  '.....KTTK......KTTK...',
+  '.....KKK........KKK...',
+  '......................',
+];
+
 // Towering 26x26 16-Bit Tyranid Warrior — Horned Leviathan crest + boneswords + venom cannons
 const WARRIOR_0 = [
   '.....KKKK........KKKK.....',
@@ -3298,6 +3349,7 @@ export const RAW_SPRITES = {
   GAUNT_0, GAUNT_1,
   TERMAGANT_0, TERMAGANT_1,
   STEALER_0, STEALER_1,
+  VON_RYANS_LEAPER_0, VON_RYANS_LEAPER_1,
   WARRIOR_0, WARRIOR_1,
   BARBGAUNT_0, BARBGAUNT_1,
   CARNIFEX_0, CARNIFEX_1,
@@ -3433,6 +3485,7 @@ export function createSpriteSheet() {
     hormagaunt: bakeAnim([GAUNT_0, GAUNT_1]),
     termagant: bakeAnim([TERMAGANT_0, TERMAGANT_1]),
     genestealer: bakeAnim([STEALER_0, STEALER_1]),
+    von_ryans_leaper: bakeAnim([VON_RYANS_LEAPER_0, VON_RYANS_LEAPER_1]),
     warrior: bakeAnim([WARRIOR_0, WARRIOR_1]),
     barbgaunt: bakeAnim([BARBGAUNT_0, BARBGAUNT_1]),
     carnifex: bakeAnim([CARNIFEX_0, CARNIFEX_1]),
