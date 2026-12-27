@@ -132,9 +132,9 @@ export const MISSION_DEFS = [
     code: 'MISSION 02',
     name: 'NECRON INCURSION',
     subtitle: 'AWAKENED TOMB VAULT // SECTOR 04',
-    desc: 'Crush 5 waves of Canoptek Scarabs, Gauss Warriors, Flayed Ones, Immortals & Tomb Overlords.',
+    desc: 'Crush 5 waves of Canoptek Scarabs, Gauss Warriors, Flayed Ones, Immortals & Necron Crypteks.',
     waves: 5,
-    preview: 'overlord',
+    preview: 'cryptek',
     accent: 'necron',
     theme: 'necron',
     isVehicle: false,
@@ -180,7 +180,7 @@ export const MISSION_DEFS = [
     code: 'VEHICLE 02',
     name: 'RAZORBACK: NECRON PHALANX',
     subtitle: 'ARMORED ASSAULT // WIDE TOMB SECTOR 04',
-    desc: '8 waves of huge Flayed One, Immortal & Overlord phalanxes + Wave 8 Canoptek Doomstalker Boss! Pilot a 1000 HP Razorback.',
+    desc: '8 waves of huge Flayed One, Immortal & Cryptek phalanxes + Wave 8 Canoptek Doomstalker Boss! Pilot a 1000 HP Razorback.',
     waves: 8,
     preview: 'razorback',
     accent: 'necron',
@@ -1827,7 +1827,7 @@ export class GameEngine {
         e.hitFlash = 0.16;
         const kbScale = (e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
           ? 0.22
-          : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
+          : (e.kind === 'warrior' || e.kind === 'cryptek' || e.kind === 'bloodthirster')
             ? 0.45
             : 1;
         e.vx += ux * def.knockback * kbScale;
@@ -2137,13 +2137,13 @@ export class GameEngine {
           pushInterleaved(chaosVehicleRosters[waveNum] || chaosVehicleRosters[7]);
         } else if (isNecron) {
           const necronVehicleRosters = {
-            1: [['flayed_one', 8], ['immortal', 7], ['overlord', 3]],
-            2: [['flayed_one', 9], ['immortal', 9], ['overlord', 4]],
-            3: [['flayed_one', 10], ['immortal', 11], ['overlord', 5]],
-            4: [['flayed_one', 11], ['immortal', 13], ['overlord', 6]],
-            5: [['flayed_one', 12], ['immortal', 14], ['overlord', 8]],
-            6: [['flayed_one', 13], ['immortal', 16], ['overlord', 9]],
-            7: [['flayed_one', 14], ['immortal', 18], ['overlord', 12]],
+            1: [['flayed_one', 8], ['immortal', 7], ['cryptek', 3]],
+            2: [['flayed_one', 9], ['immortal', 9], ['cryptek', 4]],
+            3: [['flayed_one', 10], ['immortal', 11], ['cryptek', 5]],
+            4: [['flayed_one', 11], ['immortal', 13], ['cryptek', 6]],
+            5: [['flayed_one', 12], ['immortal', 14], ['cryptek', 8]],
+            6: [['flayed_one', 13], ['immortal', 16], ['cryptek', 9]],
+            7: [['flayed_one', 14], ['immortal', 18], ['cryptek', 12]],
           };
           pushInterleaved(necronVehicleRosters[waveNum] || necronVehicleRosters[7]);
         } else {
@@ -2172,18 +2172,18 @@ export class GameEngine {
     } else if (isNecron) {
       if (waveNum >= mission.waves) {
         // Wave 5 Final Necron Incursion (20 Necrons):
-        // 5 Scarabs, 5 Necron Warriors, 3 Flayed Ones, 5 Immortals, 2 Tomb Overlords
+        // 5 Scarabs, 5 Necron Warriors, 3 Flayed Ones, 5 Immortals, 2 Necron Crypteks
         queue.push(
           'scarab', 'necron_warrior', 'immortal', 'scarab', 'necron_warrior',
-          'flayed_one', 'immortal', 'overlord', 'scarab', 'necron_warrior',
+          'flayed_one', 'immortal', 'cryptek', 'scarab', 'necron_warrior',
           'immortal', 'flayed_one', 'scarab', 'necron_warrior', 'immortal',
-          'overlord', 'scarab', 'flayed_one', 'necron_warrior', 'immortal'
+          'cryptek', 'scarab', 'flayed_one', 'necron_warrior', 'immortal'
         );
       } else {
         const total = 7 + waveNum * 3;
         for (let i = 0; i < total; i++) {
           if (waveNum >= 4 && i === total - 2) {
-            queue.push('overlord');
+            queue.push('cryptek');
           } else if (waveNum >= 3 && i > 0 && i % 5 === 0) {
             queue.push('immortal');
           } else if (waveNum >= 2 && i > 0 && i % 4 === 0) {
@@ -2227,7 +2227,7 @@ export class GameEngine {
         ? (isChaos
             ? ['chaos_marine', 'berzerker', 'bloodthirster']
             : isNecron
-              ? ['flayed_one', 'immortal', 'overlord']
+              ? ['flayed_one', 'immortal', 'cryptek']
               : ['genestealer', 'barbgaunt', 'warrior'])
         : isChaos
           ? (waveNum >= 3 ? ['bloodletter', 'chaos_marine', 'berzerker'] : ['bloodletter', 'chaos_marine', 'flesh_hound'])
@@ -2489,7 +2489,7 @@ export class GameEngine {
             e.hitFlash = 0.14;
             const kbScale = (e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
               ? 0.25
-              : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
+              : (e.kind === 'warrior' || e.kind === 'cryptek' || e.kind === 'bloodthirster')
                 ? 0.55
                 : 1;
             e.vx += rx * 240 * kbScale;
@@ -2668,7 +2668,7 @@ export class GameEngine {
       const ny = dist > 0.01 ? dy / dist : Math.sin(p.aimAngle);
       const kbScale = (e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
         ? 0.20
-        : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
+        : (e.kind === 'warrior' || e.kind === 'cryptek' || e.kind === 'bloodthirster')
           ? 0.45
           : 1;
       e.vx += nx * def.knockback * kbScale;
@@ -2822,7 +2822,7 @@ export class GameEngine {
           e.hitFlash = 0.05;
           this._spawnParticles(e.x, e.y, def.isFlamestorm ? '#ffd447' : '#ff8a24', def.isFlamestorm ? 2 : 1, 38);
         }
-        const kbScale = (e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.25 : 1;
+        const kbScale = (e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince' || e.kind === 'warrior' || e.kind === 'cryptek' || e.kind === 'bloodthirster') ? 0.25 : 1;
         e.vx += cos * def.knockback * kbScale * dt * 8;
         e.vy += sin * def.knockback * kbScale * dt * 8;
 
@@ -3165,7 +3165,7 @@ export class GameEngine {
         shootCooldown: 1.6 + Math.random() * 0.6,
         canReanimate: true,
       },
-      overlord: {
+      cryptek: {
         hp: 195 + wave * 22,
         speed: 34 + Math.min(12, wave * 1.1),
         radius: 10,
@@ -4483,14 +4483,14 @@ export class GameEngine {
         e.kind === 'barbgaunt' ||
         e.kind === 'necron_warrior' ||
         e.kind === 'immortal' ||
-        e.kind === 'overlord' ||
+        e.kind === 'cryptek' ||
         e.kind === 'chaos_marine' ||
         e.kind === 'bloodthirster'
       ) {
         e.shootCooldown -= dt;
         const fireRange = e.kind === 'barbgaunt'
           ? 260
-          : (e.kind === 'immortal' || e.kind === 'overlord' || e.kind === 'chaos_marine' || e.kind === 'bloodthirster')
+          : (e.kind === 'immortal' || e.kind === 'cryptek' || e.kind === 'chaos_marine' || e.kind === 'bloodthirster')
             ? 245
             : 215;
         if (e.shootCooldown <= 0 && dist < fireRange) {
@@ -4513,8 +4513,8 @@ export class GameEngine {
             this._fireAcid(e.x, e.y, baseAngle + 0.08, 195, e.rangedDamage || 20, 'gauss', e);
             e.shootCooldown = 2.05 + Math.random() * 0.55;
             this.audio.gaussHeavy();
-          } else if (e.kind === 'overlord') {
-            // Triple Necron Overlord Gauss/Tachyon Orb salvo!
+          } else if (e.kind === 'cryptek') {
+            // Triple Necron Cryptek Eldritch / Gauss Orb salvo!
             const oDmg = e.rangedDamage || 24;
             this._fireAcid(e.x, e.y, baseAngle - 0.22, 145, oDmg, 'gauss_orb', e);
             this._fireAcid(e.x, e.y, baseAngle, 150, oDmg, 'gauss_orb', e);
@@ -4657,7 +4657,7 @@ export class GameEngine {
           a.meleeCooldown = 0.45;
           this._applyDamageToEnemy(target, a.meleeDamage || 32, { antiArmor: false });
           target.hitFlash = 0.09;
-          const kbScale = (target.kind === 'warrior' || target.kind === 'overlord') ? 0.45 : 1;
+          const kbScale = (target.kind === 'warrior' || target.kind === 'cryptek') ? 0.45 : 1;
           target.vx += (dx / dist) * 110 * kbScale;
           target.vy += (dy / dist) * 110 * kbScale;
           s.slashes.push({
@@ -5002,7 +5002,7 @@ export class GameEngine {
               e.kind === 'warrior' ||
               e.kind === 'barbgaunt' ||
               e.kind === 'immortal' ||
-              e.kind === 'overlord' ||
+              e.kind === 'cryptek' ||
               e.kind === 'chaos_marine' ||
               e.kind === 'berzerker' ||
               e.kind === 'bloodthirster'
@@ -5014,7 +5014,7 @@ export class GameEngine {
             const len = Math.hypot(b.vx, b.vy) || 1;
             const kbScale = (e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
               ? 0.18
-              : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
+              : (e.kind === 'warrior' || e.kind === 'cryptek' || e.kind === 'bloodthirster')
                 ? 0.30
                 : (e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'chaos_marine' || e.kind === 'berzerker')
                   ? 0.50
@@ -5027,7 +5027,7 @@ export class GameEngine {
               e.kind === 'necron_warrior' ||
               e.kind === 'flayed_one' ||
               e.kind === 'immortal' ||
-              e.kind === 'overlord' ||
+              e.kind === 'cryptek' ||
               e.kind === 'doomstalker';
             const isChaosEnemy =
               e.kind === 'bloodletter' ||
@@ -5261,7 +5261,7 @@ export class GameEngine {
       e.kind === 'necron_warrior' ||
       e.kind === 'flayed_one' ||
       e.kind === 'immortal' ||
-      e.kind === 'overlord' ||
+      e.kind === 'cryptek' ||
       e.kind === 'doomstalker';
 
     const gained = e.score * s.combo;
@@ -5289,7 +5289,7 @@ export class GameEngine {
       necron_warrior: ['#103b24', '#3df57d'],
       flayed_one: ['#6e1022', '#3df57d'],
       immortal: ['#165934', '#b8ffd2'],
-      overlord: ['#165934', '#ffd447'],
+      cryptek: ['#165934', '#ffd447'],
       doomstalker: ['#103b24', '#3df57d'],
       bloodletter: ['#6e1022', '#ff475c'],
       flesh_hound: ['#6e1022', '#ff511c'],
@@ -5300,7 +5300,7 @@ export class GameEngine {
     };
     const [ichorMain, ichorHi] = ichorColors[e.kind] || ichorColors.hormagaunt;
 
-    const isBoss = e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster';
+    const isBoss = e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince' || e.kind === 'warrior' || e.kind === 'cryptek' || e.kind === 'bloodthirster';
     const isElite = e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'chaos_marine' || e.kind === 'berzerker';
     const isHeavy = isBoss || isElite;
     this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, e.isWaveBoss ? 22 : isBoss ? 15 : isElite ? 11 : 8);

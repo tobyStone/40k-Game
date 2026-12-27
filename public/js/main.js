@@ -161,7 +161,7 @@ function renderHtmlSpritePreviews() {
     necron_warrior: renderer.sprites.necron_warrior.frames[0],
     flayed_one: renderer.sprites.flayed_one.frames[0],
     immortal: renderer.sprites.immortal.frames[0],
-    overlord: renderer.sprites.overlord.frames[0],
+    cryptek: renderer.sprites.cryptek.frames[0],
     doomstalker: renderer.sprites.doomstalker.frames[0],
     bloodletter: renderer.sprites.bloodletter.frames[0],
     flesh_hound: renderer.sprites.flesh_hound.frames[0],
@@ -466,7 +466,7 @@ function updateHud(state) {
       const bossPct = Math.max(0, Math.min(100, (activeBoss.hp / activeBoss.maxHp) * 100));
       const bossPreview = activeBoss.bossPreview || activeBoss.kind;
       hud.bossHud.hidden = false;
-      hud.bossHud.classList.toggle('is-necron', activeBoss.kind === 'overlord' || activeBoss.kind === 'doomstalker');
+      hud.bossHud.classList.toggle('is-necron', activeBoss.kind === 'cryptek' || activeBoss.kind === 'doomstalker');
       if (hud.bossTag) {
         hud.bossTag.textContent = activeBoss.isStealthed ? 'WAVE 08 BOSS • CLOAKED' : 'WAVE 08 BOSS';
       }
@@ -526,7 +526,7 @@ function showWaveBanner(waveNum, missionId = engine.state.missionId) {
         : waveNum === 3
           ? 'IMMORTAL GAUSS PHALANX'
           : waveNum === 4
-            ? 'TOMB OVERLORD AWAKENS'
+            ? 'NECRON CRYPTEK AWAKENS'
             : 'FINAL NECRON INCURSION!';
   } else {
     subtitle = waveNum === 1

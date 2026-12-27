@@ -1939,9 +1939,9 @@ export class PixelRenderer {
     const isDoomstalker = enemy.kind === 'doomstalker';
     const isDaemonPrince = enemy.kind === 'daemon_prince';
     const isWarrior = enemy.kind === 'warrior';
-    const isOverlord = enemy.kind === 'overlord';
+    const isCryptek = enemy.kind === 'cryptek';
     const isBloodthirster = enemy.kind === 'bloodthirster';
-    const isBoss = isCarnifex || isDeathleaper || isDoomstalker || isDaemonPrince || isWarrior || isOverlord || isBloodthirster;
+    const isBoss = isCarnifex || isDeathleaper || isDoomstalker || isDaemonPrince || isWarrior || isCryptek || isBloodthirster;
     const isBarb = enemy.kind === 'barbgaunt';
     const isImmortal = enemy.kind === 'immortal';
     const isChaosMarine = enemy.kind === 'chaos_marine';
@@ -1982,12 +1982,12 @@ export class PixelRenderer {
       const w = isBloodthirster ? 24 : isBoss ? 22 : (isElite || isLeaper) ? 18 : 14;
       const bx = px - (w >> 1);
       const by = py - (isBoss ? 17 : (isElite || isLeaper) ? 15 : 13);
-      const goldTrim = isOverlord || isBloodthirster || isBerzerker || isLeaper || (isWarrior && enemy.maxHp > 260);
+      const goldTrim = isCryptek || isBloodthirster || isBerzerker || isLeaper || (isWarrior && enemy.maxHp > 260);
       ctx.fillStyle = goldTrim ? '#ffd447' : '#080910';
       ctx.fillRect(bx, by, w, 4);
       ctx.fillStyle = '#182030';
       ctx.fillRect(bx + 1, by + 1, w - 2, 2);
-      ctx.fillStyle = isOverlord || isImmortal
+      ctx.fillStyle = isCryptek || isImmortal
         ? '#3df57d'
         : isLeaper
           ? '#eb8cff'
