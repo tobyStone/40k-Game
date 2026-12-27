@@ -161,6 +161,7 @@ function renderHtmlSpritePreviews() {
     necron_warrior: renderer.sprites.necron_warrior.frames[0],
     flayed_one: renderer.sprites.flayed_one.frames[0],
     immortal: renderer.sprites.immortal.frames[0],
+    skorpekh_destroyer: renderer.sprites.skorpekh_destroyer.frames[0],
     cryptek: renderer.sprites.cryptek.frames[0],
     doomstalker: renderer.sprites.doomstalker.frames[0],
     bloodletter: renderer.sprites.bloodletter.frames[0],
@@ -524,7 +525,7 @@ function showWaveBanner(waveNum, missionId = engine.state.missionId) {
       : waveNum === 2
         ? 'FLAYED ONE AMBUSH'
         : waveNum === 3
-          ? 'IMMORTAL GAUSS PHALANX'
+          ? (diff.useSkorpekhDestroyers ? 'SKORPEKH DESTROYER ASSAULT!' : 'IMMORTAL GAUSS PHALANX')
           : waveNum === 4
             ? 'NECRON CRYPTEK AWAKENS'
             : 'FINAL NECRON INCURSION!';
@@ -540,6 +541,8 @@ function showWaveBanner(waveNum, missionId = engine.state.missionId) {
   if (hud.waveBannerKicker) {
     if (diff.useVonRyanLeapers) {
       hud.waveBannerKicker.textContent = `! THREAT LV.${diff.level} // VON RYAN'S LEAPERS !`;
+    } else if (diff.useSkorpekhDestroyers) {
+      hud.waveBannerKicker.textContent = `! THREAT LV.${diff.level} // SKORPEKH DESTROYERS !`;
     } else if (diff.clears > 0) {
       hud.waveBannerKicker.textContent = `! THREAT LV.${diff.level} (+${Math.round((diff.hpScale - 1) * 100)}% HP) !`;
     } else {
@@ -1303,11 +1306,19 @@ function renderMissionList(state) {
     } else {
       const leaperTag = diff.useVonRyanLeapers
         ? `<span class="mission-leaper-badge">VON RYAN'S LEAPERS</span>`
-        : '';
+        : diff.useSkorpekhDestroyers
+          ? `<span class="mission-skorpekh-badge">SKORPEKH DESTROYERS</span>`
+          : '';
       const missionDesc = diff.useVonRyanLeapers
         ? "Purge 5 waves of Hormagaunts, Termagants, Von Ryan's Leapers, Synapse Warriors & Barbgaunts."
-        : m.desc;
-      const previewKey = diff.useVonRyanLeapers ? 'von_ryans_leaper' : m.preview;
+        : diff.useSkorpekhDestroyers
+          ? 'Crush 5 waves of Canoptek Scarabs, Gauss Warriors, Flayed Ones, Skorpekh Destroyers & Necron Crypteks.'
+          : m.desc;
+      const previewKey = diff.useVonRyanLeapers
+        ? 'von_ryans_leaper'
+        : diff.useSkorpekhDestroyers
+          ? 'skorpekh_destroyer'
+          : m.preview;
       const card = document.createElement('div');
       card.className = `mission-card${accentClass}`;
       card.innerHTML = `

@@ -1177,20 +1177,30 @@ export class PixelRenderer {
       const headA = startA + (endA - startA) * Math.min(1, prog * 1.35);
       const tailA = startA + (endA - startA) * Math.max(0, prog * 1.1 - 0.55);
 
-      const steps = sl.isDaemonTail ? 38 : sl.isDeathleaperSlash ? 36 : (sl.isDoomstalkerSwing || sl.isDaemonSword) ? 34 : sl.isCarnifexCleave ? 32 : sl.isRelicBlade ? 28 : sl.isCrozius ? 22 : sl.isDual ? 20 : 16;
+      const steps = sl.isDaemonTail ? 38 : sl.isDeathleaperSlash ? 36 : (sl.isDoomstalkerSwing || sl.isDaemonSword) ? 34 : sl.isCarnifexCleave ? 32 : sl.isRelicBlade ? 28 : (sl.isCrozius || sl.isSkorpekhSlash) ? 22 : sl.isDual ? 20 : 16;
       for (let i = 0; i <= steps; i++) {
         const f = i / steps;
         const a = tailA + (headA - tailA) * f;
         const rOuter = sl.range - 3 + Math.sin(f * Math.PI) * ((sl.isCarnifexCleave || sl.isDeathleaperSlash || sl.isDoomstalkerSwing || sl.isDaemonSword || sl.isDaemonTail) ? 5 : sl.isRelicBlade ? 4 : 3);
-        const rInner = rOuter - ((sl.isDoomstalkerSwing || sl.isDaemonSword || sl.isDeathleaperSlash) ? 14 : sl.isCarnifexCleave ? 13 : (sl.isRelicBlade || sl.isDaemonTail) ? 10 : sl.isCrozius ? 8 : sl.isDual ? 7 : 5);
+        const rInner = rOuter - ((sl.isDoomstalkerSwing || sl.isDaemonSword || sl.isDeathleaperSlash) ? 14 : sl.isCarnifexCleave ? 13 : (sl.isRelicBlade || sl.isDaemonTail) ? 10 : (sl.isCrozius || sl.isSkorpekhSlash) ? 8 : sl.isDual ? 7 : 5);
 
         const ox = Math.round(sl.x + Math.cos(a) * rOuter);
         const oy = Math.round(sl.y + Math.sin(a) * rOuter);
         const ix = Math.round(sl.x + Math.cos(a) * rInner);
         const iy = Math.round(sl.y + Math.sin(a) * rInner);
 
-        // Trailing Deathleaper, Daemon Sword/Tail, Doomstalker, Carnifex, Relic Blade, Crozius, Dual Knives, or Knife
-        if (sl.isDeathleaperSlash) {
+        // Trailing Deathleaper, Daemon Sword/Tail, Doomstalker, Skorpekh, Carnifex, Relic Blade, Crozius, Dual Knives, or Knife
+        if (sl.isSkorpekhSlash) {
+          const rMid = (rOuter + rInner) * 0.5;
+          const mx = Math.round(sl.x + Math.cos(a) * rMid);
+          const my = Math.round(sl.y + Math.sin(a) * rMid);
+          ctx.fillStyle = f > 0.55 ? '#ffffff' : f > 0.25 ? '#b8ffd2' : '#3df57d';
+          ctx.fillRect(ox - 1, oy - 1, f > 0.40 ? 4 : 3, f > 0.40 ? 4 : 3);
+          ctx.fillStyle = f > 0.45 ? '#3df57d' : '#167a42';
+          ctx.fillRect(mx - 1, my - 1, 3, 3);
+          ctx.fillStyle = f > 0.50 ? '#167a42' : '#0a2617';
+          ctx.fillRect(ix, iy, 2, 2);
+        } else if (sl.isDeathleaperSlash) {
           const rMid = (rOuter + rInner) * 0.5;
           const mx = Math.round(sl.x + Math.cos(a) * rMid);
           const my = Math.round(sl.y + Math.sin(a) * rMid);
@@ -1944,17 +1954,18 @@ export class PixelRenderer {
     const isBoss = isCarnifex || isDeathleaper || isDoomstalker || isDaemonPrince || isWarrior || isCryptek || isBloodthirster;
     const isBarb = enemy.kind === 'barbgaunt';
     const isImmortal = enemy.kind === 'immortal';
+    const isSkorpekh = enemy.kind === 'skorpekh_destroyer';
     const isChaosMarine = enemy.kind === 'chaos_marine';
     const isBerzerker = enemy.kind === 'berzerker';
-    const isElite = isBarb || isImmortal || isChaosMarine || isBerzerker;
+    const isElite = isBarb || isImmortal || isSkorpekh || isChaosMarine || isBerzerker;
     const isStealer = enemy.kind === 'genestealer';
     const isLeaper = enemy.kind === 'von_ryans_leaper';
     const isFlayed = enemy.kind === 'flayed_one';
     const isBloodletter = enemy.kind === 'bloodletter';
     const isFleshHound = enemy.kind === 'flesh_hound';
     const isFlanker = isStealer || isLeaper || isFlayed || isBloodletter || isFleshHound;
-    const shadowW = (isCarnifex || isDeathleaper || isDoomstalker || isDaemonPrince) ? 28 : isBoss ? 19 : isElite ? 16 : isLeaper ? 14 : isFlanker ? 12 : 11;
-    const shadowY = (isCarnifex || isDeathleaper || isDoomstalker || isDaemonPrince) ? 13 : isBoss ? 10 : isElite ? 8 : isLeaper ? 9 : isFlanker ? 8 : 7;
+    const shadowW = (isCarnifex || isDeathleaper || isDoomstalker || isDaemonPrince) ? 28 : isBoss ? 19 : isSkorpekh ? 18 : isElite ? 16 : isLeaper ? 14 : isFlanker ? 12 : 11;
+    const shadowY = (isCarnifex || isDeathleaper || isDoomstalker || isDaemonPrince) ? 13 : isBoss ? 10 : isSkorpekh ? 10 : isElite ? 8 : isLeaper ? 9 : isFlanker ? 8 : 7;
 
     this._drawPixelShadow(ctx, px, py + shadowY, shadowW);
     if (isDaemonPrince && (enemy.daemonDashTelegraph || 0) > 0 && ((Math.floor(time * 24) & 1) === 0)) {
@@ -1982,12 +1993,12 @@ export class PixelRenderer {
       const w = isBloodthirster ? 24 : isBoss ? 22 : (isElite || isLeaper) ? 18 : 14;
       const bx = px - (w >> 1);
       const by = py - (isBoss ? 17 : (isElite || isLeaper) ? 15 : 13);
-      const goldTrim = isCryptek || isBloodthirster || isBerzerker || isLeaper || (isWarrior && enemy.maxHp > 260);
+      const goldTrim = isCryptek || isSkorpekh || isBloodthirster || isBerzerker || isLeaper || (isWarrior && enemy.maxHp > 260);
       ctx.fillStyle = goldTrim ? '#ffd447' : '#080910';
       ctx.fillRect(bx, by, w, 4);
       ctx.fillStyle = '#182030';
       ctx.fillRect(bx + 1, by + 1, w - 2, 2);
-      ctx.fillStyle = isCryptek || isImmortal
+      ctx.fillStyle = isCryptek || isImmortal || isSkorpekh
         ? '#3df57d'
         : isLeaper
           ? '#eb8cff'

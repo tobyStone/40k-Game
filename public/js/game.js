@@ -106,6 +106,7 @@ export const VEHICLE_UNLOCK_CLEARS = 5;
 export const VEHICLE_CLEAR_TROPHY_BONUS = 100;
 export const VON_RYAN_UNLOCK_CLEARS = 5;
 export const DEATHLEAPER_UNLOCK_CLEARS = 5;
+export const SKORPEKH_UNLOCK_CLEARS = 5;
 export const BOSS_TORRENT_DAMAGE_SCALE = 0.15;      // Wave Bosses resist continuous flame/torrent streams (85% fire resistance!)
 export const BOSS_MAX_SUSTAINED_DPS_PCT = 0.085;    // Universal anti-melt cap: non-anti-armor sustained DPS capped at 8.5% Boss MaxHP/sec
 export const BOSS_BURST_BUFFER_SEC = 0.25;          // Short burst allowance before rolling sustained DPS armor engages
@@ -840,6 +841,7 @@ export class GameEngine {
       extraCount: Math.min(6, Math.floor(clears / 2)), // +1 extra enemy every 2 wins on non-boss waves
       useVonRyanLeapers: missionId === 'tyranid_outbreach' && clears >= VON_RYAN_UNLOCK_CLEARS,
       useDeathleaperBoss: missionId === 'tyranid_vehicle' && clears >= DEATHLEAPER_UNLOCK_CLEARS,
+      useSkorpekhDestroyers: missionId === 'necron_incursion' && clears >= SKORPEKH_UNLOCK_CLEARS,
     };
   }
 
@@ -2245,6 +2247,13 @@ export class GameEngine {
         }
       }
     }
+    if (diff.useSkorpekhDestroyers) {
+      for (let qi = 0; qi < queue.length; qi++) {
+        if (queue[qi] === 'immortal') {
+          queue[qi] = 'skorpekh_destroyer';
+        }
+      }
+    }
 
     s.spawnQueue = queue;
     s.spawnTimer = mission.isVehicle ? 0.35 : isChaos ? 0.65 : 0.45;
@@ -3163,6 +3172,17 @@ export class GameEngine {
         score: 340,
         animSpeed: 6,
         shootCooldown: 1.6 + Math.random() * 0.6,
+        canReanimate: true,
+      },
+      skorpekh_destroyer: {
+        hp: 155 + wave * 10,                // Semi-high health durable Necron Destroyer chassis!
+        speed: 78 + Math.min(22, wave * 2.0), // Fast tripedal melee hunter!
+        radius: 9,
+        contactDamage: 38,                  // Heavy Hyperphase Thresher melee damage!
+        rangedDamage: 0,                    // Melee attacks ONLY!
+        score: 480,
+        animSpeed: 11,
+        weaveSign: Math.random() > 0.5 ? 1 : -1,
         canReanimate: true,
       },
       cryptek: {
@@ -4440,7 +4460,7 @@ export class GameEngine {
         if (dist < 104) moveScale = 0.25;
         else moveScale = 0.82;
       } else if (
-        (e.kind === 'genestealer' || e.kind === 'von_ryans_leaper' || e.kind === 'flayed_one' || e.kind === 'bloodletter' || e.kind === 'flesh_hound' || e.kind === 'berzerker') &&
+        (e.kind === 'genestealer' || e.kind === 'von_ryans_leaper' || e.kind === 'flayed_one' || e.kind === 'skorpekh_destroyer' || e.kind === 'bloodletter' || e.kind === 'flesh_hound' || e.kind === 'berzerker') &&
         dist > 34
       ) {
         // Agile Space Hulk / Khorne Daemon flanking weave!
@@ -4544,6 +4564,30 @@ export class GameEngine {
             e.shootCooldown = 2.35 + Math.random() * 0.6;
             this.audio.acidSpit();
           }
+        }
+      }
+
+      // Skorpekh Destroyer: fast, heavy-hitting Hyperphase Thresher melee-only cleave!
+      if (e.kind === 'skorpekh_destroyer') {
+        e.meleeCooldown = Math.max(0, (e.meleeCooldown || 0) - dt);
+        const pDist = Math.hypot(p.x - e.x, p.y - e.y);
+        if (pDist <= 40 && e.meleeCooldown <= 0) {
+          const swingAngle = Math.atan2(p.y - e.y, p.x - e.x);
+          e.meleeCooldown = 1.05;
+          this.audio.skorpekhSlash();
+          s.slashes.push({
+            x: e.x,
+            y: e.y,
+            angle: swingAngle,
+            range: 42,
+            arcHalfAngle: 1.35,
+            isSkorpekhSlash: true,
+            dir: (Math.floor(s.time * 6) & 1) === 0 ? 1 : -1,
+            life: 0.16,
+            maxLife: 0.16,
+          });
+          this._spawnParticles(e.x + Math.cos(swingAngle) * 16, e.y + Math.sin(swingAngle) * 16, '#3df57d', 7, 78);
+          this._damagePlayer(e.contactDamage, e);
         }
       }
 
@@ -5002,6 +5046,7 @@ export class GameEngine {
               e.kind === 'warrior' ||
               e.kind === 'barbgaunt' ||
               e.kind === 'immortal' ||
+              e.kind === 'skorpekh_destroyer' ||
               e.kind === 'cryptek' ||
               e.kind === 'chaos_marine' ||
               e.kind === 'berzerker' ||
@@ -5016,7 +5061,7 @@ export class GameEngine {
               ? 0.18
               : (e.kind === 'warrior' || e.kind === 'cryptek' || e.kind === 'bloodthirster')
                 ? 0.30
-                : (e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'chaos_marine' || e.kind === 'berzerker')
+                : (e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'skorpekh_destroyer' || e.kind === 'chaos_marine' || e.kind === 'berzerker')
                   ? 0.50
                   : 1;
             e.vx += (b.vx / len) * (b.knockback || 60) * kbScale;
@@ -5027,6 +5072,7 @@ export class GameEngine {
               e.kind === 'necron_warrior' ||
               e.kind === 'flayed_one' ||
               e.kind === 'immortal' ||
+              e.kind === 'skorpekh_destroyer' ||
               e.kind === 'cryptek' ||
               e.kind === 'doomstalker';
             const isChaosEnemy =
@@ -5261,6 +5307,7 @@ export class GameEngine {
       e.kind === 'necron_warrior' ||
       e.kind === 'flayed_one' ||
       e.kind === 'immortal' ||
+      e.kind === 'skorpekh_destroyer' ||
       e.kind === 'cryptek' ||
       e.kind === 'doomstalker';
 
@@ -5289,6 +5336,7 @@ export class GameEngine {
       necron_warrior: ['#103b24', '#3df57d'],
       flayed_one: ['#6e1022', '#3df57d'],
       immortal: ['#165934', '#b8ffd2'],
+      skorpekh_destroyer: ['#165934', '#3df57d'],
       cryptek: ['#165934', '#ffd447'],
       doomstalker: ['#103b24', '#3df57d'],
       bloodletter: ['#6e1022', '#ff475c'],
@@ -5301,7 +5349,7 @@ export class GameEngine {
     const [ichorMain, ichorHi] = ichorColors[e.kind] || ichorColors.hormagaunt;
 
     const isBoss = e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince' || e.kind === 'warrior' || e.kind === 'cryptek' || e.kind === 'bloodthirster';
-    const isElite = e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'chaos_marine' || e.kind === 'berzerker';
+    const isElite = e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'skorpekh_destroyer' || e.kind === 'chaos_marine' || e.kind === 'berzerker';
     const isHeavy = isBoss || isElite;
     this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, e.isWaveBoss ? 22 : isBoss ? 15 : isElite ? 11 : 8);
     this._spawnExplosion(e.x, e.y, e.isWaveBoss ? 0.5 : isBoss ? 0.36 : isElite ? 0.28 : 0.24, e.isWaveBoss ? 2.6 : isBoss ? 1.8 : isElite ? 1.25 : 1.0);

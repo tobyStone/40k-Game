@@ -695,6 +695,14 @@ body {
   border: 1px solid #eb8cff;
 }
 
+.mission-skorpekh-badge {
+  padding: 2px 5px;
+  font-size: 6px;
+  color: #b8ffd2;
+  background: rgba(22, 122, 66, 0.35);
+  border: 1px solid var(--auspex);
+}
+
 .mission-card strong {
   display: block;
   font-size: 10px;

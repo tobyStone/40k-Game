@@ -515,6 +515,13 @@ export class RetroAudio {
     this._noise(0.16, 0.11, 2100, 'highpass');
   }
 
+  skorpekhSlash() {
+    if (!this._allowSfx('skorpekhSlash', 0.08)) return;
+    // Resonant emerald Necron Hyperphase blade slice!
+    this._toneDrop('sawtooth', 760, 140, 0.16, 0.10);
+    this._noise(0.12, 0.08, 2500, 'bandpass');
+  }
+
   playerHit() {
     this._toneDrop('sawtooth', 160, 44, 0.2, 0.11);
     this._noise(0.14, 0.09, 550, 'lowpass');
