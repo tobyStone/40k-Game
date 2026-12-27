@@ -3111,7 +3111,7 @@ export class GameEngine {
         bossPreview: 'carnifex',
       },
       deathleaper: {
-        hp: 1300,
+        hp: 800,
         speed: 92,          // Quick apex Lictor assassin!
         radius: 15,
         contactDamage: 46,
@@ -3256,7 +3256,11 @@ export class GameEngine {
 
     const cfg = templates[kind];
     const diff = this.getMissionDifficulty(s.missionId);
-    const spawnHp = Math.round(cfg.hp * diff.hpScale);
+    // Deathleaper debuts at 5 wins with exact 800 HP, then scales tougher on subsequent wins (6, 7, 8+)!
+    const hpScaleForEnemy = kind === 'deathleaper'
+      ? 1 + Math.min(Math.max(0, diff.clears - DEATHLEAPER_UNLOCK_CLEARS), 20) * 0.08
+      : diff.hpScale;
+    const spawnHp = Math.round(cfg.hp * hpScaleForEnemy);
     const spawnSpeed = cfg.speed * diff.speedScale;
     const spawnContactDmg = Math.round(cfg.contactDamage * diff.damageScale);
     const spawnRangedDmg = cfg.rangedDamage ? Math.round(cfg.rangedDamage * diff.damageScale) : 0;
