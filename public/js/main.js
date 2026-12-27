@@ -44,6 +44,7 @@ const hud = {
   waveBannerKicker: document.querySelector('.wave-banner-kicker'),
   waveBannerTitle: document.getElementById('wave-banner-title'),
   bossHud: document.getElementById('boss-hud'),
+  bossTag: document.querySelector('.boss-hud-tag'),
   bossIcon: document.getElementById('boss-icon'),
   bossName: document.getElementById('boss-name'),
   bossHpText: document.getElementById('boss-hp-text'),
@@ -154,6 +155,7 @@ function renderHtmlSpritePreviews() {
     von_ryans_leaper: renderer.sprites.von_ryans_leaper.frames[0],
     warrior: renderer.sprites.warrior.frames[0],
     carnifex: renderer.sprites.carnifex.frames[0],
+    deathleaper: renderer.sprites.deathleaper.frames[0],
     barbgaunt: renderer.sprites.barbgaunt.frames[0],
     scarab: renderer.sprites.scarab.frames[0],
     necron_warrior: renderer.sprites.necron_warrior.frames[0],
@@ -465,6 +467,9 @@ function updateHud(state) {
       const bossPreview = activeBoss.bossPreview || activeBoss.kind;
       hud.bossHud.hidden = false;
       hud.bossHud.classList.toggle('is-necron', activeBoss.kind === 'overlord' || activeBoss.kind === 'doomstalker');
+      if (hud.bossTag) {
+        hud.bossTag.textContent = activeBoss.isStealthed ? 'WAVE 08 BOSS • CLOAKED' : 'WAVE 08 BOSS';
+      }
       hud.bossName.textContent = activeBoss.bossTitle || 'WAVE 08 BOSS';
       hud.bossHpText.textContent = `${Math.max(0, Math.ceil(activeBoss.hp))} / ${activeBoss.maxHp}`;
       hud.bossHpFill.style.setProperty('--pct', `${bossPct.toFixed(1)}%`);
@@ -487,7 +492,7 @@ function showWaveBanner(waveNum, missionId = engine.state.missionId) {
   let subtitle;
   if (missionId === 'tyranid_vehicle') {
     subtitle = waveNum >= 8
-      ? 'BOSS: HIVE FLEET CARNIFEX!'
+      ? (diff.useDeathleaperBoss ? 'BOSS: HIVE FLEET DEATHLEAPER!' : 'BOSS: HIVE FLEET CARNIFEX!')
       : waveNum === 7
         ? 'HEAVY RAZORBACK TYRANID SWARM!'
         : 'RAZORBACK ARMORED SPEARHEAD';
@@ -1266,6 +1271,12 @@ function renderMissionList(state) {
       const baseClears = state.missionClears?.[m.baseMissionId] || 0;
       const unlocked = baseClears >= VEHICLE_UNLOCK_CLEARS;
       const baseDef = MISSION_DEFS.find((b) => b.id === m.baseMissionId);
+      const deathleaperTag = diff.useDeathleaperBoss
+        ? `<span class="mission-leaper-badge">DEATHLEAPER BOSS</span>`
+        : '';
+      const vehicleDesc = diff.useDeathleaperBoss
+        ? '8 waves of massive Tyranid swarms + Wave 8 Invisible Deathleaper Boss! Pilot a 1000 HP Razorback.'
+        : m.desc;
       const card = document.createElement('div');
       card.className = `mission-card is-vehicle${accentClass}${unlocked ? '' : ' is-locked'}`;
       card.innerHTML = `
@@ -1277,10 +1288,11 @@ function renderMissionList(state) {
               <span class="mission-waves">${m.waves} WAVES</span>
               <span class="mission-clears">${unlocked ? `WINS ${clears}` : `UNLOCK: ${baseClears}/${VEHICLE_UNLOCK_CLEARS}`}</span>
               ${unlocked ? threatTag : ''}
+              ${unlocked ? deathleaperTag : ''}
               ${cleared ? '<span class="mission-status">CLEARED</span>' : ''}
             </div>
             <strong>${m.name}</strong>
-            <small>${unlocked ? m.desc : `Beat ${baseDef?.name || 'base mission'} ${VEHICLE_UNLOCK_CLEARS} times to start & unlock this ${m.waves}-wave Razorback assault + Boss.`}</small>
+            <small>${unlocked ? vehicleDesc : `Beat ${baseDef?.name || 'base mission'} ${VEHICLE_UNLOCK_CLEARS} times to start & unlock this ${m.waves}-wave Razorback assault + Boss.`}</small>
           </div>
         </div>
         <button class="mission-deploy-btn" type="button" data-mission="${m.id}" ${unlocked ? '' : 'disabled'}>

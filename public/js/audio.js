@@ -501,6 +501,20 @@ export class RetroAudio {
     this._noise(0.11, 0.08, 2400, 'highpass');
   }
 
+  deathleaperDash() {
+    if (!this._allowSfx('deathleaperDash', 0.1)) return;
+    // Razor-fast shadowed Lictor apex predator burst out of invisibility!
+    this._toneDrop('sawtooth', 940, 180, 0.2, 0.11);
+    this._noise(0.18, 0.1, 2600, 'bandpass');
+  }
+
+  deathleaperSlash() {
+    if (!this._allowSfx('deathleaperSlash', 0.08)) return;
+    // Savage wide dual mantis-scythe cleave!
+    this._toneDrop('sawtooth', 620, 82, 0.22, 0.12);
+    this._noise(0.16, 0.11, 2100, 'highpass');
+  }
+
   playerHit() {
     this._toneDrop('sawtooth', 160, 44, 0.2, 0.11);
     this._noise(0.14, 0.09, 550, 'lowpass');

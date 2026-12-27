@@ -105,6 +105,7 @@ export const GRENADE_CORE_COST = 2;
 export const VEHICLE_UNLOCK_CLEARS = 5;
 export const VEHICLE_CLEAR_TROPHY_BONUS = 100;
 export const VON_RYAN_UNLOCK_CLEARS = 5;
+export const DEATHLEAPER_UNLOCK_CLEARS = 5;
 export const BOSS_TORRENT_DAMAGE_SCALE = 0.15;      // Wave Bosses resist continuous flame/torrent streams (85% fire resistance!)
 export const BOSS_MAX_SUSTAINED_DPS_PCT = 0.085;    // Universal anti-melt cap: non-anti-armor sustained DPS capped at 8.5% Boss MaxHP/sec
 export const BOSS_BURST_BUFFER_SEC = 0.25;          // Short burst allowance before rolling sustained DPS armor engages
@@ -838,6 +839,7 @@ export class GameEngine {
       scoreScale: 1 + Math.min(clears, 20) * 0.10,    // +10% score bonus per clear
       extraCount: Math.min(6, Math.floor(clears / 2)), // +1 extra enemy every 2 wins on non-boss waves
       useVonRyanLeapers: missionId === 'tyranid_outbreach' && clears >= VON_RYAN_UNLOCK_CLEARS,
+      useDeathleaperBoss: missionId === 'tyranid_vehicle' && clears >= DEATHLEAPER_UNLOCK_CLEARS,
     };
   }
 
@@ -1823,7 +1825,7 @@ export class GameEngine {
       if (perp <= e.radius + 6) {
         this._applyDamageToEnemy(e, def.damage, { antiArmor: true });
         e.hitFlash = 0.16;
-        const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
+        const kbScale = (e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
           ? 0.22
           : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
             ? 0.45
@@ -2091,6 +2093,7 @@ export class GameEngine {
     }
 
     const mission = this.getMissionDef();
+    const diff = this.getMissionDifficulty(mission.id);
     const theme = mission.theme || (mission.id === 'necron_incursion' ? 'necron' : mission.id === 'chaos_incursion' ? 'chaos' : 'tyranid');
     const isNecron = theme === 'necron';
     const isChaos = theme === 'chaos';
@@ -2104,7 +2107,7 @@ export class GameEngine {
         } else if (isNecron) {
           queue.push('doomstalker');
         } else {
-          queue.push('carnifex');
+          queue.push(diff.useDeathleaperBoss ? 'deathleaper' : 'carnifex');
         }
       } else {
         const pushInterleaved = (groups) => {
@@ -2218,7 +2221,6 @@ export class GameEngine {
 
     // Progressive per-mission difficulty: each clear makes that mission a little harder!
     // At 5+ wins on the normal Tyranid mission, Von Ryan's Leapers replace ALL Genestealers!
-    const diff = this.getMissionDifficulty(mission.id);
     const isVehicleBossWave = mission.isVehicle && waveNum >= 8;
     if (diff.extraCount > 0 && !isVehicleBossWave) {
       const extraPools = mission.isVehicle
@@ -2253,7 +2255,7 @@ export class GameEngine {
     const popX = s.isVehicleMission ? s.player.x : WORLD_W / 2;
     const popY = s.isVehicleMission ? s.player.y - 26 : WORLD_H / 2 - 22;
     const waveLabel = isVehicleBoss
-      ? (isChaos ? 'BOSS: DAEMON PRINCE!' : isNecron ? 'BOSS: DOOMSTALKER!' : 'BOSS: CARNIFEX!')
+      ? (isChaos ? 'BOSS: DAEMON PRINCE!' : isNecron ? 'BOSS: DOOMSTALKER!' : diff.useDeathleaperBoss ? 'BOSS: DEATHLEAPER!' : 'BOSS: CARNIFEX!')
       : isFinalWave
         ? `FINAL WAVE ${waveNum}!`
         : `WAVE ${waveNum}!`;
@@ -2485,7 +2487,7 @@ export class GameEngine {
             p.ramHitIds.add(e.id);
             this._applyDamageToEnemy(e, p.ramDamage || 95, { antiArmor: true });
             e.hitFlash = 0.14;
-            const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
+            const kbScale = (e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
               ? 0.25
               : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
                 ? 0.55
@@ -2664,7 +2666,7 @@ export class GameEngine {
       e.hitFlash = (def.isRelicBlade || def.isCrozius) ? 0.12 : 0.09;
       const nx = dist > 0.01 ? dx / dist : Math.cos(p.aimAngle);
       const ny = dist > 0.01 ? dy / dist : Math.sin(p.aimAngle);
-      const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
+      const kbScale = (e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
         ? 0.20
         : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
           ? 0.45
@@ -2820,7 +2822,7 @@ export class GameEngine {
           e.hitFlash = 0.05;
           this._spawnParticles(e.x, e.y, def.isFlamestorm ? '#ffd447' : '#ff8a24', def.isFlamestorm ? 2 : 1, 38);
         }
-        const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.25 : 1;
+        const kbScale = (e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster') ? 0.25 : 1;
         e.vx += cos * def.knockback * kbScale * dt * 8;
         e.vy += sin * def.knockback * kbScale * dt * 8;
 
@@ -3028,7 +3030,7 @@ export class GameEngine {
     const s = this.state;
     const p = s.player;
 
-    const minVentDist = (kind === 'carnifex' || kind === 'doomstalker' || kind === 'daemon_prince' || (s.isVehicleMission && s.wave >= 8)) ? 145 : 72;
+    const minVentDist = (kind === 'carnifex' || kind === 'deathleaper' || kind === 'doomstalker' || kind === 'daemon_prince' || (s.isVehicleMission && s.wave >= 8)) ? 145 : 72;
     const candidates = s.spawnVents.filter((v) => Math.hypot(v.x - p.x, v.y - p.y) > minVentDist);
     const pool = candidates.length > 0 ? candidates : s.spawnVents;
     const vent = pool[Math.floor(Math.random() * pool.length)];
@@ -3107,6 +3109,19 @@ export class GameEngine {
         isWaveBoss: true,
         bossTitle: 'HIVE FLEET CARNIFEX',
         bossPreview: 'carnifex',
+      },
+      deathleaper: {
+        hp: 1300,
+        speed: 92,          // Quick apex Lictor assassin!
+        radius: 15,
+        contactDamage: 46,
+        rangedDamage: 0,
+        score: 6000,
+        animSpeed: 9,
+        isWaveBoss: true,
+        bossTitle: 'HIVE FLEET DEATHLEAPER',
+        bossPreview: 'deathleaper',
+        weaveSign: Math.random() > 0.5 ? 1 : -1,
       },
       // ---------- NECRON INCURSION ENEMIES ----------
       scarab: {
@@ -3311,7 +3326,13 @@ export class GameEngine {
       leapVx: 0,
       leapVy: 0,
       leapGhostTimer: 0,
-      isStealthed: kind === 'von_ryans_leaper',
+      isStealthed: kind === 'von_ryans_leaper' || kind === 'deathleaper',
+      revealTimer: 0,
+      deathDashCooldown: 1.6,
+      deathDashTimer: 0,
+      deathDashVx: 0,
+      deathDashVy: 0,
+      deathDashGhostTimer: 0,
       hitFlash: 0,
       stunTimer: 0,
       facingLeft: vent.x > p.x,
@@ -4130,6 +4151,155 @@ export class GameEngine {
     }
   }
 
+  _revealDeathleaper(e) {
+    const wasHidden = Boolean(e.isStealthed);
+    e.revealTimer = 3.0; // Exact 3.0 seconds visibility after attacking or dashing!
+    e.isStealthed = false;
+    if (wasHidden) {
+      this._spawnParticles(e.x, e.y, '#eb8cff', 10, 82);
+      this._spawnParticles(e.x, e.y, '#ff475c', 8, 72);
+    }
+  }
+
+  _deathleaperWideSlash(e) {
+    const s = this.state;
+    const p = s.player;
+    const angle = Math.atan2(p.y - e.y, p.x - e.x);
+    const range = 88;          // Wide sweeping mantis-scythe boss slash!
+    const arcHalfAngle = 1.72; // ~197° ultra-wide slash arc!
+
+    this._revealDeathleaper(e);
+    e.meleeCooldown = 1.25;
+    s.shake = Math.max(s.shake, 4.4);
+    this.audio.deathleaperSlash();
+    s.slashes.push({
+      x: e.x,
+      y: e.y,
+      angle,
+      range,
+      arcHalfAngle,
+      isDeathleaperSlash: true,
+      dir: (Math.floor(s.time * 5) & 1) === 0 ? 1 : -1,
+      life: 0.22,
+      maxLife: 0.22,
+    });
+    this._spawnParticles(e.x + Math.cos(angle) * 28, e.y + Math.sin(angle) * 28, '#eb8cff', 12, 96);
+    this._spawnParticles(e.x + Math.cos(angle) * 28, e.y + Math.sin(angle) * 28, '#ff475c', 10, 88);
+
+    const dx = p.x - e.x;
+    const dy = p.y - e.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= range + p.radius) {
+      let diff = Math.atan2(dy, dx) - angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) <= arcHalfAngle) {
+        this._damagePlayer(Math.round(52 * (e.damageScale || 1)), e);
+      }
+    }
+  }
+
+  _updateDeathleaperBoss(e, dt, dx, dy, dist) {
+    const s = this.state;
+    const p = s.player;
+    e.meleeCooldown = Math.max(0, (e.meleeCooldown || 0) - dt);
+    e.deathDashCooldown = Math.max(0, (e.deathDashCooldown || 0) - dt);
+    e.facingLeft = dx < 0;
+
+    // Stays completely invisible for the entire battle EXCEPT for 3 seconds after attacking or dashing!
+    if ((e.revealTimer || 0) > 0) {
+      e.revealTimer = Math.max(0, e.revealTimer - dt);
+      e.isStealthed = e.revealTimer <= 0;
+      if (e.isStealthed) {
+        this._spawnParticles(e.x, e.y, '#5e1f85', 6, 48);
+      }
+    } else {
+      e.isStealthed = true;
+    }
+
+    // 1. Active Shadow Dash -> visible & leaves afterimages, chains into Wide Slash on arrival!
+    if ((e.deathDashTimer || 0) > 0) {
+      this._revealDeathleaper(e);
+      e.deathDashTimer -= dt;
+      e.x += e.deathDashVx * dt;
+      e.y += e.deathDashVy * dt;
+      this._constrainEntity(e);
+
+      e.deathDashGhostTimer = (e.deathDashGhostTimer || 0) - dt;
+      if (e.deathDashGhostTimer <= 0) {
+        e.deathDashGhostTimer = 0.032;
+        s.dashGhosts.push({
+          x: e.x,
+          y: e.y,
+          enemyKind: 'deathleaper',
+          flip: e.facingLeft,
+          alpha: 0.85,
+        });
+      }
+
+      const curDist = Math.hypot(p.x - e.x, p.y - e.y);
+      if (curDist <= 68 || e.deathDashTimer <= 0) {
+        e.deathDashTimer = 0;
+        if (curDist <= 96 && e.meleeCooldown <= 0) {
+          this._deathleaperWideSlash(e);
+        }
+      }
+      return;
+    }
+
+    // 2. Quick predatory stalking movement with flanking weave & bunker avoidance
+    const dirX = dx / dist;
+    const dirY = dy / dist;
+    const perpX = -dirY * (e.weaveSign || 1);
+    const perpY = dirX * (e.weaveSign || 1);
+    const strafe = dist > 55 ? Math.sin(s.time * 4.5 + e.animOffset) * 0.48 : 0;
+    let moveX = dirX + perpX * strafe;
+    let moveY = dirY + perpY * strafe;
+    const aheadBlocked = this._lineBlockedByObstacles(e.x, e.y, e.x + dirX * 28, e.y + dirY * 28);
+    if (aheadBlocked && dist > 55) {
+      moveX = dirX * 0.35 + perpX * 0.94;
+      moveY = dirY * 0.35 + perpY * 0.94;
+    }
+    const mLen = Math.hypot(moveX, moveY) || 1;
+    const moveScale = dist < 42 ? 0.35 : 1.0;
+    e.x += ((moveX / mLen) * e.speed * moveScale + e.vx) * dt;
+    e.y += ((moveY / mLen) * e.speed * moveScale + e.vy) * dt;
+    e.vx *= Math.pow(0.02, dt);
+    e.vy *= Math.pow(0.02, dt);
+    this._constrainEntity(e);
+
+    const postDist = Math.hypot(p.x - e.x, p.y - e.y);
+
+    // 3. Wide Slash when close (reveals for exact 3 seconds!)
+    if (postDist <= 84 && e.meleeCooldown <= 0) {
+      this._deathleaperWideSlash(e);
+      return;
+    }
+
+    // 4. High-Speed Shadow Dash to close gap (reveals for exact 3 seconds!)
+    if (postDist >= 78 && postDist <= 280 && e.deathDashCooldown <= 0) {
+      const ddx = p.x - e.x;
+      const ddy = p.y - e.y;
+      const dLen = Math.hypot(ddx, ddy) || 1;
+      const dashSpd = 385;
+      e.deathDashVx = (ddx / dLen) * dashSpd;
+      e.deathDashVy = (ddy / dLen) * dashSpd;
+      e.deathDashTimer = 0.36;
+      e.deathDashCooldown = 3.2;
+      e.deathDashGhostTimer = 0;
+      this._revealDeathleaper(e);
+      this.audio.deathleaperDash();
+      this._spawnPopup(e.x, e.y - 22, 'DEATHLEAPER!', '#eb8cff');
+      return;
+    }
+
+    // 5. Contact strike also reveals for 3 seconds!
+    if (postDist <= e.radius + p.radius + 2.5) {
+      this._revealDeathleaper(e);
+      this._damagePlayer(e.contactDamage, e);
+    }
+  }
+
   _updateEnemies(dt) {
     const s = this.state;
     const p = s.player;
@@ -4155,6 +4325,10 @@ export class GameEngine {
 
       if (e.kind === 'carnifex') {
         this._updateCarnifexBoss(e, dt, dx, dy, dist);
+        continue;
+      }
+      if (e.kind === 'deathleaper') {
+        this._updateDeathleaperBoss(e, dt, dx, dy, dist);
         continue;
       }
       if (e.kind === 'doomstalker') {
@@ -4817,6 +4991,7 @@ export class GameEngine {
             b.hitIds.add(e.id);
             const isCrit = b.kind === 'sniper' && (
               e.kind === 'carnifex' ||
+              e.kind === 'deathleaper' ||
               e.kind === 'doomstalker' ||
               e.kind === 'daemon_prince' ||
               e.kind === 'von_ryans_leaper' ||
@@ -4833,7 +5008,7 @@ export class GameEngine {
             e.hitFlash = 0.08;
 
             const len = Math.hypot(b.vx, b.vy) || 1;
-            const kbScale = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
+            const kbScale = (e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince')
               ? 0.18
               : (e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster')
                 ? 0.30
@@ -5025,7 +5200,7 @@ export class GameEngine {
         this._applyDamageToEnemy(e, Math.round(damage * falloff), { antiArmor: true });
         e.hitFlash = 0.12;
         const push = Math.max(1, d);
-        const kbMult = (e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince') ? 0.25 : 1;
+        const kbMult = (e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince') ? 0.25 : 1;
         e.vx += ((e.x - x) / push) * 140 * kbMult;
         e.vy += ((e.y - y) / push) * 140 * kbMult;
         if (e.hp <= 0) {
@@ -5105,6 +5280,7 @@ export class GameEngine {
       barbgaunt: ['#6e1022', '#ff511c'],
       warrior: ['#6b1448', '#ff475c'],
       carnifex: ['#6b1448', '#a8ff33'],
+      deathleaper: ['#5e1f85', '#ff475c'],
       scarab: ['#103b24', '#3df57d'],
       necron_warrior: ['#103b24', '#3df57d'],
       flayed_one: ['#6e1022', '#3df57d'],
@@ -5120,7 +5296,7 @@ export class GameEngine {
     };
     const [ichorMain, ichorHi] = ichorColors[e.kind] || ichorColors.hormagaunt;
 
-    const isBoss = e.kind === 'carnifex' || e.kind === 'doomstalker' || e.kind === 'daemon_prince' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster';
+    const isBoss = e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'doomstalker' || e.kind === 'daemon_prince' || e.kind === 'warrior' || e.kind === 'overlord' || e.kind === 'bloodthirster';
     const isElite = e.kind === 'barbgaunt' || e.kind === 'immortal' || e.kind === 'chaos_marine' || e.kind === 'berzerker';
     const isHeavy = isBoss || isElite;
     this.renderer.stampIchor(e.x, e.y, ichorMain, ichorHi, e.isWaveBoss ? 22 : isBoss ? 15 : isElite ? 11 : 8);
@@ -5153,7 +5329,7 @@ export class GameEngine {
     const droppedTrophy = Math.random() < trophyChance;
     if (droppedTrophy) {
       const trophyType = isChaos ? 'demon_horn' : (isNecron ? 'gauss_core' : 'skull');
-      const trophyCount = (e.kind === 'carnifex' || e.kind === 'daemon_prince')
+      const trophyCount = (e.kind === 'carnifex' || e.kind === 'deathleaper' || e.kind === 'daemon_prince')
         ? 5
         : (e.isWaveBoss && isNecron)
           ? 5
